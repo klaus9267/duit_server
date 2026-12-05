@@ -43,7 +43,7 @@ class FindEventsWithIncorrectStatusTest {
 
     private fun persistEvent(
         status: EventStatus,
-        startAt: LocalDateTime,
+        startAt: LocalDateTime?,
         endAt: LocalDateTime? = null,
         recruitmentStartAt: LocalDateTime? = null,
         recruitmentEndAt: LocalDateTime? = null,
@@ -427,6 +427,86 @@ class FindEventsWithIncorrectStatusTest {
             assertEquals(2, result.size)
             assertTrue(resultIds.contains(wrongShouldBeFinished.id))
             assertTrue(resultIds.contains(wrongShouldBeRecruiting.id))
+        }
+    }
+
+    @Nested
+    @DisplayName("행사 기간이 없는 행사 (공모전·서포터즈)")
+    inner class NoEventPeriodTests {
+
+        private fun persistRecruitmentOnly(
+            status: EventStatus,
+            recruitmentStartAt: LocalDateTime? = null,
+            recruitmentEndAt: LocalDateTime?,
+        ): Event = persistEvent(
+            status = status,
+            startAt = null,
+            endAt = null,
+            recruitmentStartAt = recruitmentStartAt,
+            recruitmentEndAt = recruitmentEndAt,
+        )
+
+        @Test
+        @DisplayName("관리자 등록 직후 RECRUITMENT_WAITING 으로 들어온 모집 중 행사를 RECRUITING 대상으로 찾는다")
+        fun detectsRecruitingAfterAdminCreate() {
+            val event = persistRecruitmentOnly(EventStatus.RECRUITMENT_WAITING, recruitmentEndAt = now.plusDays(3))
+
+            assertEquals(listOf(event.id), eventRepository.findEventsWithIncorrectStatus(now).map { it.id })
+        }
+
+        @Test
+        @DisplayName("모집 마감이 지난 RECRUITING 행사를 종료 대상으로 찾는다")
+        fun detectsFinishedAfterRecruitmentEnd() {
+            val event = persistRecruitmentOnly(EventStatus.RECRUITING, now.minusDays(10), now.minusMinutes(1))
+
+            assertEquals(listOf(event.id), eventRepository.findEventsWithIncorrectStatus(now).map { it.id })
+        }
+
+        @Test
+        @DisplayName("recruitmentEndAt == now → FINISHED 대상 (행사 기간이 있으면 EVENT_WAITING 이 되는 시각)")
+        fun recruitmentEndAtEqualsNow() {
+            val event = persistRecruitmentOnly(EventStatus.RECRUITING, now.minusDays(10), now)
+
+            assertEquals(listOf(event.id), eventRepository.findEventsWithIncorrectStatus(now).map { it.id })
+        }
+
+        @Test
+        @DisplayName("상태가 맞는 행사는 찾지 않는다")
+        fun skipsCorrectStatuses() {
+            persistRecruitmentOnly(EventStatus.RECRUITMENT_WAITING, now.plusDays(1), now.plusDays(5))
+            persistRecruitmentOnly(EventStatus.RECRUITING, now.minusDays(1), now.plusDays(5))
+            persistRecruitmentOnly(EventStatus.RECRUITING, recruitmentEndAt = now.plusDays(5))
+            persistRecruitmentOnly(EventStatus.FINISHED, now.minusDays(9), now.minusDays(1))
+
+            assertTrue(eventRepository.findEventsWithIncorrectStatus(now).isEmpty())
+        }
+
+        @Test
+        @DisplayName("어떤 상태·일정 조합이든 쿼리가 찾는 행사와 엔티티 계산으로 상태가 바뀌는 행사가 같다")
+        fun queryAgreesWithEntity() {
+            val recruitmentPeriods = listOf(
+                now.plusDays(1) to now.plusDays(5),
+                now to now.plusDays(5),
+                now.minusDays(1) to now.plusDays(5),
+                now.minusDays(5) to now,
+                now.minusDays(5) to now.minusDays(1),
+                null to now.plusDays(1),
+                null to now,
+                null to now.minusDays(1),
+            )
+            val statuses = EventStatus.entries - EventStatus.PENDING
+            val events = recruitmentPeriods.flatMap { (start, end) ->
+                statuses.map { status -> persistRecruitmentOnly(status, start, end) }
+            }
+
+            val found = eventRepository.findEventsWithIncorrectStatus(now).map { it.id }.toSet()
+            val changed = events.filter { event ->
+                val before = event.status
+                event.updateStatus(now)
+                event.status != before
+            }.map { it.id }.toSet()
+
+            assertEquals(changed, found)
         }
     }
 }

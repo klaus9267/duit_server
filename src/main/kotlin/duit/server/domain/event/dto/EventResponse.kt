@@ -9,7 +9,8 @@ import java.time.LocalDateTime
 data class EventResponse(
     val id: Long,
     val title: String,
-    val startAt: LocalDateTime,
+    @field:Schema(description = "행사 시작 일시. 공모전·서포터즈처럼 행사 기간이 없는 행사는 null", nullable = true)
+    val startAt: LocalDateTime?,
     val endAt: LocalDateTime?,
     val recruitmentStartAt: LocalDateTime?,
     val recruitmentEndAt: LocalDateTime?,

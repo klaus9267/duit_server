@@ -409,10 +409,11 @@ class EventRepositoryImpl(
             .fetch()
     }
 
-    /** Entity: time > (endAt ?: startAt) */
+    /** Entity: time > (endAt ?: startAt), 행사 기간이 없으면 time >= recruitmentEndAt */
     private fun shouldBeFinished(now: LocalDateTime): BooleanExpression =
         event.endAt.isNotNull.and(event.endAt.lt(now))
             .or(event.endAt.isNull.and(event.startAt.lt(now)))
+            .or(event.startAt.isNull.and(event.recruitmentEndAt.loe(now)))
             .and(event.status.ne(EventStatus.FINISHED))
 
     /** Entity: startAt <= now AND endAt != null AND endAt >= now */
@@ -432,8 +433,8 @@ class EventRepositoryImpl(
             .and(event.status.ne(EventStatus.EVENT_WAITING))
 
     /**
-     * Entity isRecruiting 3가지 케이스, 행사 시작 전
-     * end > now (gt) 사용 — end == now인 경우 eventWaiting 우선
+     * Entity isRecruiting 3가지 케이스, 행사 시작 전 (행사 기간이 없으면 시작 전으로 본다)
+     * end > now (gt) 사용 — end == now인 경우 eventWaiting(행사 기간이 없으면 finished) 우선
      */
     private fun shouldBeRecruiting(now: LocalDateTime): BooleanExpression {
         // Case 1: 시작/종료일 모두 있는 경우
@@ -452,15 +453,19 @@ class EventRepositoryImpl(
             .and(event.recruitmentStartAt.loe(now))
             .and(event.recruitmentEndAt.isNull)
 
-        return event.startAt.gt(now)
+        return beforeEventStart(now)
             .and(case1.or(case2).or(case3))
             .and(event.status.ne(EventStatus.RECRUITING))
     }
 
     /** Entity: recruitmentStartAt > now, 행사 시작 전. gt — recruitmentStartAt == now면 recruiting 우선 */
     private fun shouldBeRecruitmentWaiting(now: LocalDateTime): BooleanExpression =
-        event.startAt.gt(now)
+        beforeEventStart(now)
             .and(event.recruitmentStartAt.isNotNull)
             .and(event.recruitmentStartAt.gt(now))
             .and(event.status.ne(EventStatus.RECRUITMENT_WAITING))
+
+    // 모집 상태를 따질 수 있는 구간: 행사 시작 전이거나, 행사 기간이 없어 모집 마감이 곧 끝인 행사
+    private fun beforeEventStart(now: LocalDateTime): BooleanExpression =
+        event.startAt.gt(now).or(event.startAt.isNull)
 }

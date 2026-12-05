@@ -148,6 +148,13 @@ class GlobalExceptionHandler(
                 rejectedValue = fieldError.rejectedValue,
                 message = fieldError.defaultMessage ?: "Invalid value"
             )
+        } + ex.bindingResult.globalErrors.map { objectError ->
+            // 클래스 단위 검증(@ValidDateRange 의 날짜 규칙 등)은 필드가 아니라 객체 오류로 들어온다. 빠뜨리면 거절 사유가 응답에 안 남는다
+            FieldError(
+                field = objectError.objectName,
+                rejectedValue = null,
+                message = objectError.defaultMessage ?: "Invalid value"
+            )
         }
         
         val errorResponse = ErrorResponse(

@@ -19,7 +19,7 @@ import java.time.LocalDate
  * @property status 이벤트 상태 필터 (statusGroup과 둘 중 하나만 사용)
  * @property statusGroup 이벤트 상태 그룹 필터 (status와 둘 중 하나만 사용, 기본값: ACTIVE)
  * @property bookmarked 북마크한 이벤트만 조회 (기본값: false)
- * @property eventDateFrom·eventDateTo 행사일 범위 (선택, 행사 기간과 겹치는 행사)
+ * @property eventDateFrom·eventDateTo 행사일 범위 (선택, 행사 기간과 겹치는 행사. 행사 기간이 없는 행사는 제외)
  * @property recruitmentDateFrom·recruitmentDateTo 모집일 범위 (선택, 모집 기간과 겹치는 행사)
  */
 @Schema(description = "Event API v2 커서 기반 페이지네이션 파라미터")
@@ -37,8 +37,8 @@ data class EventCursorPaginationParam(
     @get:Parameter(
         description = """정렬 필드
 - CREATED_AT: 등록일 (최신순)
-- START_DATE: 시작일 (임박순/종료순 - 상태에 따라 동적 변경)
-- RECRUITMENT_DEADLINE: 모집 마감일 (임박순/종료순 - 상태에 따라 동적 변경)
+- START_DATE: 시작일 (임박순/종료순 - 상태에 따라 동적 변경). 행사 기간이 없는 행사는 제외
+- RECRUITMENT_DEADLINE: 모집 마감일 (임박순/종료순 - 상태에 따라 동적 변경). 모집 마감일이 없는 행사는 제외
 - VIEW_COUNT: 조회수 (많은순)
 - ID: ID (최신순)""",
         example = "CREATED_AT"
@@ -73,7 +73,7 @@ data class EventCursorPaginationParam(
     val hostId: Long? = null,
 
     @get:Parameter(
-        description = "행사일 범위 시작 (yyyy-MM-dd, 이 날 포함). 행사 기간(시작일~종료일, 종료일이 없으면 시작일)이 범위와 겹치는 행사만 조회. eventDateTo 만 쓰거나 둘 다 생략 가능",
+        description = "행사일 범위 시작 (yyyy-MM-dd, 이 날 포함). 행사 기간(시작일~종료일, 종료일이 없으면 시작일)이 범위와 겹치는 행사만 조회. 행사 기간이 없는 행사는 제외. eventDateTo 만 쓰거나 둘 다 생략 가능",
         example = "2026-11-01"
     )
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)

@@ -163,7 +163,7 @@ class EventAlarmSchedulerUnitTest {
 
             assertEquals(1, capturedInstants.size)
             assertEquals(
-                event.startAt.toLocalDate().minusDays(1).atTime(20, 0).atZone(zoneId).toInstant(),
+                event.startAt!!.toLocalDate().minusDays(1).atTime(20, 0).atZone(zoneId).toInstant(),
                 capturedInstants.first()
             )
         }
@@ -184,7 +184,7 @@ class EventAlarmSchedulerUnitTest {
 
             assertEquals(1, capturedInstants.size)
             assertEquals(
-                event.startAt.toLocalDate().minusDays(1).atTime(20, 0).atZone(zoneId).toInstant(),
+                event.startAt!!.toLocalDate().minusDays(1).atTime(20, 0).atZone(zoneId).toInstant(),
                 capturedInstants.first()
             )
         }
@@ -205,7 +205,7 @@ class EventAlarmSchedulerUnitTest {
 
             assertEquals(1, capturedInstants.size)
             assertEquals(
-                event.startAt.toLocalDate().minusDays(1).atTime(20, 0).atZone(zoneId).toInstant(),
+                event.startAt!!.toLocalDate().minusDays(1).atTime(20, 0).atZone(zoneId).toInstant(),
                 capturedInstants.first()
             )
         }
@@ -226,7 +226,7 @@ class EventAlarmSchedulerUnitTest {
 
             assertEquals(1, capturedInstants.size)
             assertEquals(
-                event.startAt.minusDays(1).atZone(zoneId).toInstant(),
+                event.startAt!!.minusDays(1).atZone(zoneId).toInstant(),
                 capturedInstants.first()
             )
         }

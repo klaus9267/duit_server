@@ -149,10 +149,9 @@ data class EventCreateRequest(
     @field:Schema(description = "행사 제목", example = "2025 AI 컨퍼런스")
     val title: String,
 
-    @field:NotNull(message = "행사 시작일은 필수입니다")
-    @field:Schema(description = "행사 시작 일시", example = "2025-02-15T09:00:00")
-    val startAt: LocalDateTime,
-) {
+    @field:Schema(description = "행사 시작 일시 (선택)", example = "2025-02-15T09:00:00")
+    override val startAt: LocalDateTime?,
+) : EventScheduleSource {
     fun toEntity(hosts: List<Host>): Event = Event(
         title = title,
         startAt = startAt,
@@ -173,11 +172,11 @@ data class EventCreateRequest(
 | 어노테이션 | 용도 | 예시 |
 |-----------|------|-----|
 | `@field:NotBlank` | 필수 문자열 | title, uri |
-| `@field:NotNull` | 필수 non-null | startAt, eventType |
+| `@field:NotNull` | 필수 non-null | eventType |
 | `@field:NotEmpty` | 필수 컬렉션 | hostIds (List) |
 | `@field:Size(min, max)` | 문자열 길이 | nickname(2~20), password(8~100) |
 | `@field:Min` / `@field:Max` | 숫자 범위 | year, month |
-| `@ValidDateRange` | 날짜 교차 검증 | EventCreateRequest |
+| `@ValidDateRange` | 날짜 교차 검증 (`EventScheduleSource` 구현 클래스에) | EventCreateRequest, EventUpdateRequest |
 
 ---
 
@@ -188,7 +187,7 @@ data class EventCreateRequest(
 data class EventResponseV2(
     val id: Long,
     val title: String,
-    val startAt: LocalDateTime,
+    val startAt: LocalDateTime?,     // 행사 기간이 없는 행사(공모전·서포터즈)는 null
     val eventType: EventType,
     val host: HostResponse,          // Deprecated: hosts 의 첫 번째 (구 클라이언트 호환)
     val hosts: List<HostResponse>,
@@ -317,6 +316,7 @@ fun createEvent(
     "path": "/api/v1/events"
 }
 ```
+- 클래스 단위 검증(`@ValidDateRange` 등) 위반도 `fieldErrors` 에 담는다. 이때 `field` 는 요청 객체 이름(`eventCreateRequest`), `rejectedValue` 는 null (2026-12-05 전에는 빠져서 거절 사유가 응답에 없었다)
 
 ### ErrorCode 매핑
 
@@ -361,3 +361,11 @@ fun createEvent(
 ### 행사 목록 날짜 범위
 - `GET /api/v2/events`의 `eventDateFrom`, `eventDateTo`, `recruitmentDateFrom`, `recruitmentDateTo`는 선택 날짜(`yyyy-MM-dd`)이며 양 끝 날짜를 포함한다. 각 범위는 한쪽만 지정할 수 있고 역순은 400이다.
 - 행사 기간은 시작부터 종료까지이며 종료가 없으면 시작 시각을 쓴다. 모집 기간은 시작이 없으면 시작 제한이 없고, 마감이 없으면 행사 시작 시각을 마감으로 포함한다. 시작과 마감이 모두 없어도 이 규칙을 적용한다. 이 조회 규칙은 행사 상태 판정과 별개다.
+
+### 행사 기간이 없는 행사 (2026-12-05~)
+- 생성/수정 요청의 `startAt` 은 선택이다. 비우면 `recruitmentEndAt` 필수, `endAt` 은 넣을 수 없다 (400, `fieldErrors` 에 사유)
+- 응답(v1·v2)의 `startAt` 은 null 이 될 수 있다. 앱은 출시 버전(1.6.0)부터 null 을 처리한다. 웹(duty-it-web)은 zod 스키마·더보기 응답 검사가 `startAt` 을 문자열로 요구하므로 웹을 먼저 고쳐 배포해야 한다
+- v2 목록: START_DATE 정렬과 `eventDateFrom/To` 필터는 이런 행사를 뺀다 (RECRUITMENT_DEADLINE 정렬이 마감 없는 행사를 빼는 것과 같은 규칙). 최신순·조회수순·모집 마감순·`recruitmentDateFrom/To` 에는 나온다
+- `GET /api/v1/events/calendar`: 행사 기간이 있으면 그 달에 시작하는 행사, 없으면 모집 기간이 그 달과 겹치는 행사. 정렬은 COALESCE(행사 시작, 모집 시작, 모집 마감) 순 (앱 캘린더가 이런 행사를 모집 기간으로 그린다)
+- v1 목록(`GET /api/v1/events`)은 이런 행사의 행사일을 모집 마감으로 보고, 시작일 정렬에서는 맨 뒤로 보낸다
+- 행사 시작 알림(EVENT_START)은 보내지 않는다. 모집 시작·마감 알림은 그대로

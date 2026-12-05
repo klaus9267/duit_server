@@ -61,7 +61,7 @@ object TestFixtures {
 
     fun event(
         title: String = "테스트 행사",
-        startAt: LocalDateTime = LocalDateTime.now().plusDays(7),
+        startAt: LocalDateTime? = LocalDateTime.now().plusDays(7),
         endAt: LocalDateTime? = LocalDateTime.now().plusDays(8),
         recruitmentStartAt: LocalDateTime? = null,
         recruitmentEndAt: LocalDateTime? = null,

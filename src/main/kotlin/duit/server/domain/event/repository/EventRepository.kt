@@ -15,6 +15,7 @@ interface EventRepository : JpaRepository<Event, Long>, EventRepositoryCustom {
 
     // todo - v2로 옮기면 삭제 예정
     // 목록 쿼리의 event_hosts 존재 조건은 주최 없는 행사를 hosts inner join 시절처럼 제외한다 (EventRepositoryImpl 도 같음)
+    // 행사 기간이 없는 행사는 모집 마감을 행사일로 보고 묶고, 시작일 정렬에서는 맨 뒤로 보낸다
     @Query(
         value = """
         SELECT e.*
@@ -24,16 +25,16 @@ interface EventRepository : JpaRepository<Event, Long>, EventRepositoryCustom {
         WHERE EXISTS (SELECT 1 FROM event_hosts eh0 WHERE eh0.event_id = e.id)
         AND (:#{#filter.excludePending} = false OR e.status_group <> 'PENDING')
         AND (:#{#filter.eventTypesToString()} IS NULL OR FIND_IN_SET(e.event_type, :#{#filter.eventTypesToString()}) > 0)
-        AND (:#{#filter.includeFinished} = 1 OR (e.end_at IS NOT NULL AND e.end_at <= CURDATE()) OR (e.end_at IS NULL AND e.start_at <= CURDATE()))
+        AND (:#{#filter.includeFinished} = 1 OR (e.end_at IS NOT NULL AND e.end_at <= CURDATE()) OR (e.end_at IS NULL AND COALESCE(e.start_at, e.recruitment_end_at) <= CURDATE()))
         AND (:#{#filter.isBookmarked} = 0 OR b.id IS NOT NULL)
         ORDER BY
             CASE
-                WHEN e.start_at >= CURDATE() THEN 0
+                WHEN COALESCE(e.start_at, e.recruitment_end_at) >= CURDATE() THEN 0
                 ELSE 1
             END ASC,
             CASE
                 WHEN :#{#filter.sortFieldName()} = 'startAt' THEN
-                    ABS(TIMESTAMPDIFF(SECOND, NOW(), e.start_at))
+                    COALESCE(ABS(TIMESTAMPDIFF(SECOND, NOW(), e.start_at)), 999999999)
                 WHEN :#{#filter.sortFieldName()} = 'recruitmentEndAt' THEN 
                     (CASE 
                         WHEN e.recruitment_end_at IS NULL 
@@ -55,7 +56,7 @@ interface EventRepository : JpaRepository<Event, Long>, EventRepositoryCustom {
         WHERE EXISTS (SELECT 1 FROM event_hosts eh0 WHERE eh0.event_id = e.id)
         AND (:#{#filter.excludePending} = false OR e.status_group <> 'PENDING')
         AND (:#{#filter.eventTypesToString()} IS NULL OR FIND_IN_SET(e.event_type, :#{#filter.eventTypesToString()}) > 0)
-        AND (:#{#filter.includeFinished} = 1 OR (e.end_at IS NOT NULL AND e.end_at <= CURDATE()) OR (e.end_at IS NULL AND e.start_at <= CURDATE()))
+        AND (:#{#filter.includeFinished} = 1 OR (e.end_at IS NOT NULL AND e.end_at <= CURDATE()) OR (e.end_at IS NULL AND COALESCE(e.start_at, e.recruitment_end_at) <= CURDATE()))
         AND (:#{#filter.isBookmarked} = 0 OR b.id IS NOT NULL)
         """
     )
@@ -83,6 +84,10 @@ interface EventRepository : JpaRepository<Event, Long>, EventRepositoryCustom {
     ): List<Event>
 
 
+    /**
+     * 북마크 달력. 행사 기간이 있으면 그 달에 시작하는 행사, 없으면 모집 기간이 그 달과 겹치는 행사 (앱은 이런 행사를 모집 기간으로 그린다).
+     * 정렬도 앱이 그리는 시작일(행사 시작, 없으면 모집 시작·마감) 순서다
+     */
     @Query(
         """
         SELECT DISTINCT e
@@ -94,9 +99,16 @@ interface EventRepository : JpaRepository<Event, Long>, EventRepositoryCustom {
         WHERE b.user.id = :userId
         AND EXISTS (SELECT 1 FROM EventHost eh0 WHERE eh0.event = e)
         AND e.status != EventStatus.PENDING
-        AND e.startAt BETWEEN :start AND :end
+        AND (
+            e.startAt BETWEEN :start AND :end
+            OR (
+                e.startAt IS NULL
+                AND COALESCE(e.recruitmentStartAt, e.recruitmentEndAt) <= :end
+                AND e.recruitmentEndAt >= :start
+            )
+        )
         AND (:eventType IS NULL OR e.eventType = :eventType)
-        ORDER BY e.startAt ASC
+        ORDER BY COALESCE(e.startAt, e.recruitmentStartAt, e.recruitmentEndAt) ASC, e.id ASC
         """
     )
     fun findEvents4Calendar(

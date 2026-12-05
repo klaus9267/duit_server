@@ -58,14 +58,15 @@ class EventAlarmScheduler(
         val events = eventRepository.findEventsByDateField(eventDate.name, tomorrow, nextDay)
 
         events.forEach { event ->
+            val targetDateTime = when (eventDate) {
+                EventDate.START_AT -> event.startAt
+                EventDate.RECRUITMENT_START_AT -> event.recruitmentStartAt
+                EventDate.RECRUITMENT_END_AT -> event.recruitmentEndAt
+            } ?: return@forEach
+
             val scheduleKey = "${event.id}-${alarmType}"
             if (!scheduledKeys.add(scheduleKey)) return@forEach
 
-            val targetDateTime = when (eventDate) {
-                EventDate.START_AT -> event.startAt
-                EventDate.RECRUITMENT_START_AT -> event.recruitmentStartAt!!
-                EventDate.RECRUITMENT_END_AT -> event.recruitmentEndAt!!
-            }
             val alarmTime = calculateAlarmTime(targetDateTime)
 
             if (alarmTime.isAfter(LocalDateTime.now())) {
