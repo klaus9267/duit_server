@@ -74,14 +74,17 @@ class SecurityConfig(
                     // 회사 북마크 목록은 인증 필요 — `{companyId}` 와일드카드보다 먼저 평가되어야 함
                     .requestMatchers(HttpMethod.GET, "/api/v1/companies/bookmarked")
                     .authenticated()
+                    // 달력은 bookmarked=true 일 때만 로그인이 필요해 서비스가 401 을 낸다
                     .requestMatchers(
                         HttpMethod.GET,
                         "/api/v1/events",
                         "/",
+                        "/api/v1/events/calendar",
                         "/api/v2/events",
                         "/api/v2/events/{eventId}",
                         "/api/v1/hosts",
                         "/api/v1/job-postings",
+                        "/api/v1/job-postings/calendar",
                         "/api/v1/job-postings/{jobPostingId}",
                         "/api/v1/companies/{companyId}",
                     ).permitAll()

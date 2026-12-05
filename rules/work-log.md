@@ -9,13 +9,55 @@
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
  **마지막 작업일**: 2026-12-05
- **진행 중인 작업**: 행사 기간 선택 입력 운영 배포 (feat/optional-event-period → dev → main). 웹(duty-it-web `claude/optional-event-period`)을 서버보다 먼저 배포한다 — 이전 운영 웹은 `startAt` null 을 받으면 더보기 목록이 실패한다. 운영 도구(duit-surfer) 입력 폼이 행사 시작일 없이도 받도록 하는 작업은 서버 배포 뒤 이어서 한다. 잡알리오 간호사 공고 수집은 운영 배포 완료 (#172 → #173, 2026-12-05, `.env` 백업 `.env.bak-20261205`), 웹 출처 로고 분기는 남았다. 행사 다중 주최 남은 단계는 P-15 (레거시 주최 필드, 클라이언트 전환 후). 다음은 `users.device_token` 컬럼 삭제. iOS 앱 FCM 토큰 미등록은 앱 쪽 Linear P-16
+ **진행 중인 작업**: 달력 확장(북마크 없이 전체 행사·채용공고 일정 보기) 운영 배포 (feat/calendar-expansion → dev → main). 행사 기간 선택 입력은 운영 배포 완료 (#174 → #175, 2026-12-05). 운영 도구(duit-surfer) 입력 폼이 행사 시작일 없이도 받도록 하는 작업이 남았다. 잡알리오 간호사 공고 수집은 운영 배포 완료 (#172 → #173, 2026-12-05, `.env` 백업 `.env.bak-20261205`), 웹 출처 로고 분기는 남았다. 행사 다중 주최 남은 단계는 P-15 (레거시 주최 필드, 클라이언트 전환 후). 다음은 `users.device_token` 컬럼 삭제. iOS 앱 FCM 토큰 미등록은 앱 쪽 Linear P-16
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
- **브랜치**: feat/optional-event-period
+ **브랜치**: feat/calendar-expansion
  **신규 의존성**: 없음
  **신규 env**: 없음 (직전 작업에서 `ALIO_SERVICE_KEY` 추가, 선택. 비어 있으면 잡알리오 수집만 건너뜀)
+
+## 2026-12-05 (달력 확장: 전체 행사·채용공고 일정)
+
+**분류**: feature | api | test | docs
+
+### 작업 내용
+- `GET /api/v1/events/calendar` 에 `bookmarked`(기본 true) 추가. `false` 면 승인된 행사 전체를 로그인 없이도 준다. 로그인하면 `isBookmarked` 를 북마크 ID 캐시로 덧입힌다
+- 행사 달력 포함 조건을 "행사 시작일이 그 달" 에서 "행사 기간이나 모집 기간이 그 달에 걸침" 으로 바꿨다. 여러 달에 걸친 행사(예: 11/28~12/3)가 12월 달력에서 빠지던 문제도 같이 고쳐진다. 쿼리를 JPQL(`findEvents4Calendar`)에서 QueryDSL(`findCalendarEvents`)로 옮겨 v2 목록 날짜 필터의 행사 기간 겹침 조건(`overlapsEventPeriod`)을 같이 쓴다
+- `GET /api/v1/job-postings/calendar` 신설: 등록일이나 마감일이 그 달에 있는 공고. 달력 전용 DTO `JobPostingCalendarResponse`
+- 공고 목록·달력 공통 노출 조건(활성, 간호사 공고, 겹친 잡알리오 숨김)을 `listedConditions` 로 뺐다. 목록 쿼리 조건은 그대로다
+- `SecurityConfig`: 두 달력 경로를 GET permitAll 로 열었다. `bookmarked=true` 를 로그인 없이 부르면 서비스가 401 을 낸다
+- 캐시 2개 추가: `event-calendar`(TTL 5분, 행사 캐시와 함께 `evictAll` 로 비움), `job-calendar`(TTL 10분, `JobSyncService.syncAll` 끝에 비움). 조회 서비스는 `EventQueryService`·`JobPostingQueryService`, 바깥 메서드는 `Propagation.SUPPORTS` (D-027)
+
+### 기술적 결정
+- 공고 달력 날짜는 등록일·마감일 둘 다 (사용자 결정). 활성 공고 1,354건 중 마감일 있는 공고는 319건, 채용시까지 1,035건이라 마감일만 쓰면 대부분이 달력에 안 나온다
+- 행사 달력의 모집 기간은 알려진 날짜만 쓴다(한쪽만 있으면 그 날 하루). v2 목록 필터 규칙(시작이 없으면 열림, 마감이 없으면 행사 시작)을 그대로 쓰면 모집 시작일이 없는 행사가 지난 모든 달에 나온다
+- 행사 `bookmarked` 기본값이 true 인 이유: 스토어 앱(release)이 year·month 만 보내므로 그 요청은 계속 북마크한 행사만 받아야 한다. 공고는 새 API 라 목록 API 와 같은 false
+- 행사 달력은 달마다 캐시 하나: 그 달 승인된 행사 전체를 캐시하고, 유형 필터·북마크 달력·`isBookmarked` 는 캐시한 목록과 `BookmarkedEventIdsCache` 로 메모리에서 만든다. 처음에는 유형까지 캐시 키에 넣었는데, 유형 탭(11개)마다 events 를 따로 훑게 돼 뺐다. 북마크 달력도 예전처럼 북마크 조인으로 따로 읽지 않으니, 캐시가 맞으면 어느 달력이든 DB 를 보지 않는다
+- 행사 SQL 은 주최·조회수를 fetch join 한 1개다. DISTINCT 를 쓰지 않는다 (Hibernate 6 이 컬렉션 fetch join 중복을 메모리에서 합친다). 조회수는 목록·상세와 같이 left join. 기간 겹침(행사 기간 OR 모집 기간)을 묻는 조건이라 어느 인덱스로도 범위를 좁힐 수 없어 events 를 전부 읽는다. 운영 규모(1천 건)에서 3ms 라 캐시 미스 비용으로 충분하다. 행사가 1만 건을 넘어 캐시 미스가 문제가 되면 "달력 마지막 날짜"(행사 종료·모집 마감 중 가장 늦은 날) 컬럼과 인덱스를 두고 `>= 달 시작` 범위로 좁힌다. 지금 하지 않은 이유: 마이그레이션이 필요하고, 행사 기간이 없는 행사(`start_at` null)까지 계산에 넣어야 해서 지금 규모에서는 얻는 것보다 복잡해진다
+- 공고 전체 달력도 달마다 캐시한다. 공고는 3시간마다 도는 수집으로만 바뀌어 수집 뒤 비우고, TTL 10분은 비우기가 실패했을 때의 상한이다. SQL 은 `(is_active, posted_at DESC, id DESC)` 인덱스로 활성 공고만 역순으로 읽어 정렬 없이 등록일 순으로 나온다. 비활성 공고가 쌓여도 읽는 양이 늘지 않는다
+- 공고 `isBookmarked` 는 사용자의 공고 북마크 ID 전체를 `uq_job_bookmark_user_job` 커버링 인덱스로 읽어 덧입힌다. 목록처럼 결과 ID 를 IN 으로 넘기면 한 달 수백 개가 된다
+- 공고 북마크 달력은 캐시하지 않는다. 목록과 같이 겹친 잡알리오 공고도 보여 줘서 전체 달력(캐시)으로 만들 수 없다. 대신 `job_bookmarks(user_id)` 에서 출발해 공고를 PK 로 찾는 조인이라 북마크 수에만 비례한다
+- 공고 달력은 마감이 지난 공고도 보여 준다(달력은 지난 날짜도 그린다). 비활성 공고는 빼므로 지난 달일수록 적게 나온다
+
+### 구버전 클라이언트 호환
+- 앱 release·develop 모두 `/v1/events/calendar` 를 year·month(·type)로 부르고 `List<Event>` 로 파싱한다. 응답 모양은 그대로이고, 여러 달에 걸친 행사와 모집 기간만 그 달에 걸친 행사가 더 나온다. 앱은 행사 기간 막대만 그리므로 모집 기간만 걸친 행사는 지금 앱 화면에는 보이지 않는다
+- 웹(duty-it-web)은 달력 API 를 쓰지 않는다
+
+### 행사 기간 선택 입력(#174)과 합친 내용
+- #174 가 먼저 dev·main 에 들어가 이 작업을 그 위로 다시 얹었다. #174 가 고친 북마크 달력 JPQL(`findEvents4Calendar`)은 지우고 `findCalendarEvents` 로 대신한다
+- 행사 기간이 없는 행사는 모집 기간이 그 달에 걸치면 나온다. #174 의 북마크 달력 규칙과 같은 결과이고, 정렬도 #174 와 같은 COALESCE(행사 시작, 모집 시작, 모집 마감), id 를 SQL 에서 한다 (`EventWithoutPeriodIntegrationTest` 의 달력 테스트가 그대로 통과)
+- #174 의 MySQL 테스트(북마크 달력의 DISTINCT + COALESCE 정렬)는 `findCalendarEvents` 를 MySQL 에서 돌리는 테스트로 바꿨다. 새 쿼리에는 DISTINCT 가 없다
+
+### 검증
+- #174 위로 다시 얹은 뒤 전체 테스트 835개 통과 (MySQL Testcontainers 포함, skip 2개는 원래 skip 되는 v1 목록 테스트). 새로 고친 테스트: 행사·공고 달력 통합 테스트, `EventServiceUnitTest`, `CacheIoOutsideTransactionIntegrationTest`(행사 전체·북마크 달력, 공고 달력의 캐시 I/O 가 커넥션 없이), `CacheConfigTest`(캐시 6개)
+- 테스트 캐시는 직렬화를 하지 않으므로, 두 달력 캐시 값을 운영 Redis 직렬화기(`CacheConfig`)로 썼다 읽어 같은 값이 나오는 것을 일회성 테스트로 확인했다 (커밋 안 함)
+- MySQL 8.0 컨테이너에 엔티티 스키마(ddl-auto)를 만들고 운영 모양 데이터를 넣어 Hibernate 가 실제로 보내는 SQL 을 general log 로 떠서 `EXPLAIN ANALYZE` 했다 (2026-12월, 서버 실행 시간). 측정용 테스트·컨테이너는 지웠다
+  - 운영 규모(행사 1천, 공고 6천 중 활성 1.4천, 공고 본문 약 5KB): 행사 달력 3.2ms(전체 스캔, 50행), 공고 전체 5.8ms(활성 1.4천 행 인덱스 역순, 정렬 없음), 공고 북마크 0.17ms(북마크 30개에서 출발), 북마크 ID 0.02ms(커버링 인덱스)
+  - 50배 규모(행사 5만, 공고 6만 중 활성 1.5천): 행사 달력 130ms(전체 스캔이라 행사 수에 비례), 공고 전체 5.3ms·북마크 0.15ms(활성 공고·북마크 수에만 비례)
+  - 응답 크기(운영 규모): 행사 한 달 약 30KB, 공고 한 달 약 110KB JSON. 운영은 Cloudflare 가 gzip 으로 보낸다(응답 헤더 확인)
+
+---
 
 ## 2026-12-05 (행사 기간 선택 입력: 공모전·서포터즈)
 
@@ -41,6 +83,8 @@
 ### 확인
 - 전체 테스트 817개 통과 (실패 0, 건너뜀 2, MySQL Testcontainers 포함). 새 테스트: 엔티티 상태 7, 상태 보정 쿼리 5 (상태×일정 조합에서 쿼리 결과와 엔티티 계산이 같은지 포함), 요청 검증 9, API 통합 10, MySQL 3 (조회수 정렬 native 경로의 날짜 필터, 캘린더의 DISTINCT + COALESCE 정렬, v1 목록)
 - H2·MySQL 8 모두 `SELECT DISTINCT ... ORDER BY COALESCE(...)` 를 받는다 (MySQL 은 정렬식 컬럼이 SELECT 목록에 있어야 하는데 엔티티 조회라 모두 들어 있다)
+
+---
 
 ## 2026-12-05 (잡알리오 간호사 공고 수집, 작업 시작 2026-11-16)
 

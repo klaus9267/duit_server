@@ -1,5 +1,7 @@
 package duit.server.domain.job.controller
 
+import duit.server.domain.job.dto.JobPostingCalendarRequest
+import duit.server.domain.job.dto.JobPostingCalendarResponse
 import duit.server.domain.job.dto.JobPostingCursorPaginationParam
 import duit.server.domain.job.service.JobPostingService
 import io.swagger.v3.oas.annotations.Operation
@@ -36,6 +38,24 @@ class JobPostingController(private val jobPostingService: JobPostingService) {
     @ResponseStatus(HttpStatus.OK)
     fun getJobPostings(@Valid @ParameterObject param: JobPostingCursorPaginationParam) =
         jobPostingService.getJobPostings(param)
+
+    @GetMapping("calendar")
+    @Operation(
+        summary = "채용공고 달력 조회",
+        description = """
+            월별 달력에 그릴 채용공고를 조회합니다. 페이지네이션 없이 한 달 치를 모두 줍니다.
+
+            - 등록일(postedAt)이나 마감일(expiresAt)이 그 달에 있는 공고를 포함합니다. 달력에는 두 날짜에 각각 표시합니다
+            - 채용시까지·상시 공고는 마감일이 없어 등록일에만 표시합니다
+            - 노출 조건은 목록과 같습니다 (활성 공고, 간호사 공고, 고용24와 겹치는 잡알리오 공고 숨김). 다만 마감이 지난 공고도 빼지 않습니다
+            - bookmarked=false (기본값): 로그인하지 않아도 되고, 로그인하면 isBookmarked 가 채워집니다
+            - bookmarked=true: 로그인 필요 (없으면 401). 북마크한 공고만 나오고 isBookmarked 는 모두 true
+            - 등록일 순으로 정렬합니다
+        """
+    )
+    @ResponseStatus(HttpStatus.OK)
+    fun getCalendarJobPostings(@Valid @ParameterObject param: JobPostingCalendarRequest): List<JobPostingCalendarResponse> =
+        jobPostingService.getCalendarJobPostings(param)
 
     @GetMapping("{jobPostingId}")
     @Operation(summary = "채용공고 상세 조회", description = "채용공고 상세 정보를 조회합니다.")

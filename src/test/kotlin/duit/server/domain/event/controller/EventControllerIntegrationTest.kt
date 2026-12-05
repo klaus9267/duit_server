@@ -303,6 +303,73 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
     @DisplayName("GET /api/v1/events/calendar - 캘린더용 행사 조회")
     inner class GetEventsForCalendarTests {
 
+        private fun calendarEvent(
+            title: String,
+            startAt: LocalDateTime,
+            endAt: LocalDateTime? = null,
+            recruitmentStartAt: LocalDateTime? = null,
+            recruitmentEndAt: LocalDateTime? = null,
+            status: EventStatus = EventStatus.RECRUITING,
+            eventType: EventType = EventType.CONFERENCE,
+            hosts: List<Host> = listOf(host),
+        ): Event = TestFixtures.event(
+            title = title,
+            startAt = startAt,
+            endAt = endAt,
+            recruitmentStartAt = recruitmentStartAt,
+            recruitmentEndAt = recruitmentEndAt,
+            status = status,
+            statusGroup = if (status == EventStatus.PENDING) EventStatusGroup.PENDING else EventStatusGroup.ACTIVE,
+            eventType = eventType,
+            hosts = hosts,
+        ).also(entityManager::persist)
+
+        private fun calendar(year: Int, month: Int, vararg params: Pair<String, String>, userId: Long? = null) =
+            mockMvc.perform(
+                get("/api/v1/events/calendar")
+                    .param("year", year.toString())
+                    .param("month", month.toString())
+                    .apply { params.forEach { (name, value) -> param(name, value) } }
+                    .apply { userId?.let { header("Authorization", authHeader(it)) } }
+            ).andDo(print())
+
+        @BeforeEach
+        fun setUpCalendarEvents() {
+            val coHost = TestFixtures.host(name = "달력테스트 공동주최").also(entityManager::persist)
+            val acrossMonths = calendarEvent(
+                "달력테스트 2월말~3월초 행사",
+                startAt = LocalDateTime.of(2031, 2, 27, 10, 0),
+                endAt = LocalDateTime.of(2031, 3, 2, 18, 0),
+                hosts = listOf(host, coHost),
+            )
+            val recruitingInMarch = calendarEvent(
+                "달력테스트 3월 모집 4월 행사",
+                startAt = LocalDateTime.of(2031, 4, 10, 10, 0),
+                recruitmentStartAt = LocalDateTime.of(2031, 3, 5, 0, 0),
+                recruitmentEndAt = LocalDateTime.of(2031, 3, 20, 23, 59),
+            )
+            calendarEvent(
+                "달력테스트 3월 모집 마감만",
+                startAt = LocalDateTime.of(2031, 5, 10, 10, 0),
+                recruitmentEndAt = LocalDateTime.of(2031, 3, 25, 23, 59),
+            )
+            calendarEvent(
+                "달력테스트 2월~4월 모집",
+                startAt = LocalDateTime.of(2031, 5, 20, 10, 0),
+                recruitmentStartAt = LocalDateTime.of(2031, 2, 20, 0, 0),
+                recruitmentEndAt = LocalDateTime.of(2031, 4, 5, 23, 59),
+            )
+            calendarEvent("달력테스트 3월 세미나", startAt = LocalDateTime.of(2031, 3, 15, 14, 0), eventType = EventType.SEMINAR)
+            calendarEvent("달력테스트 모집일 없는 6월 행사", startAt = LocalDateTime.of(2031, 6, 1, 10, 0))
+            calendarEvent("달력테스트 승인 대기 3월 행사", startAt = LocalDateTime.of(2031, 3, 10, 10, 0), status = EventStatus.PENDING)
+            calendarEvent("달력테스트 1월 행사", startAt = LocalDateTime.of(2031, 1, 10, 10, 0))
+
+            entityManager.persist(TestFixtures.bookmark(user = user, event = acrossMonths))
+            entityManager.persist(TestFixtures.bookmark(user = user, event = recruitingInMarch))
+            entityManager.flush()
+            entityManager.clear()
+        }
+
         @Nested
         @DisplayName("성공")
         inner class Success {
@@ -312,15 +379,74 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
             fun getCalendarEvents() {
                 val now = LocalDateTime.now()
 
-                mockMvc.perform(
-                    get("/api/v1/events/calendar")
-                        .header("Authorization", authHeader(user.id!!))
-                        .param("year", now.year.toString())
-                        .param("month", now.monthValue.toString())
-                )
-                    .andDo(print())
+                calendar(now.year, now.monthValue, userId = user.id!!)
                     .andExpect(status().isOk)
                     .andExpect(jsonPath("$").isArray)
+            }
+
+            @Test
+            @DisplayName("기본값은 북마크 달력 - 행사 기간이나 모집 기간이 그 달에 걸치는 북마크 행사를 시작 순으로")
+            fun bookmarkedByDefault() {
+                calendar(2031, 3, userId = user.id!!)
+                    .andExpect(status().isOk)
+                    .andExpect(jsonPath("$[*].title").value(contains("달력테스트 2월말~3월초 행사", "달력테스트 3월 모집 4월 행사")))
+                    .andExpect(jsonPath("$[*].isBookmarked").value(contains(true, true)))
+            }
+
+            @Test
+            @DisplayName("여러 달에 걸친 행사는 걸친 달마다 나오고, 주최가 여럿이어도 한 번만 나온다")
+            fun eventAcrossMonths() {
+                listOf(2, 3).forEach { month ->
+                    calendar(2031, month, userId = user.id!!)
+                        .andExpect(status().isOk)
+                        .andExpect(
+                            jsonPath("$[?(@.title == '달력테스트 2월말~3월초 행사')].hosts[*].name")
+                                .value(contains(host.name, "달력테스트 공동주최"))
+                        )
+                }
+            }
+
+            @Test
+            @DisplayName("bookmarked=false 는 로그인 없이 승인된 행사 전체 - 승인 대기, 모집일 없이 다른 달에 열리는 행사는 빠진다")
+            fun allEventsWithoutLogin() {
+                calendar(2031, 3, "bookmarked" to "false")
+                    .andExpect(status().isOk)
+                    .andExpect(
+                        jsonPath("$[*].title").value(
+                            contains(
+                                "달력테스트 2월말~3월초 행사",
+                                "달력테스트 3월 세미나",
+                                "달력테스트 3월 모집 4월 행사",
+                                "달력테스트 3월 모집 마감만",
+                                "달력테스트 2월~4월 모집",
+                            )
+                        )
+                    )
+                    .andExpect(jsonPath("$[*].isBookmarked").value(contains(false, false, false, false, false)))
+            }
+
+            @Test
+            @DisplayName("bookmarked=false 를 로그인해서 보면 북마크한 행사에 isBookmarked=true")
+            fun allEventsWithLogin() {
+                calendar(2031, 2, "bookmarked" to "false", userId = user.id!!)
+                    .andExpect(status().isOk)
+                    .andExpect(jsonPath("$[*].title").value(contains("달력테스트 2월말~3월초 행사", "달력테스트 2월~4월 모집")))
+                    .andExpect(jsonPath("$[*].isBookmarked").value(contains(true, false)))
+            }
+
+            @Test
+            @DisplayName("type 으로 행사 유형을 거른다 - 같은 달 캐시 하나를 요청마다 거르므로 유형끼리 섞이지 않는다")
+            fun filterByType() {
+                calendar(2031, 3, "bookmarked" to "false", "type" to "SEMINAR")
+                    .andExpect(status().isOk)
+                    .andExpect(jsonPath("$[*].title").value(contains("달력테스트 3월 세미나")))
+                calendar(2031, 3, "bookmarked" to "false", "type" to "CONFERENCE")
+                    .andExpect(status().isOk)
+                    .andExpect(jsonPath("$.length()").value(4))
+                    .andExpect(jsonPath("$[?(@.title == '달력테스트 3월 세미나')]").isEmpty)
+                calendar(2031, 3, "bookmarked" to "false")
+                    .andExpect(status().isOk)
+                    .andExpect(jsonPath("$.length()").value(5))
             }
         }
 
@@ -329,15 +455,17 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
         inner class Failure {
 
             @Test
-            @DisplayName("인증 없이 접근하면 401을 반환한다")
+            @DisplayName("북마크 달력(기본값)을 인증 없이 요청하면 401을 반환한다")
             fun unauthorized() {
-                mockMvc.perform(
-                    get("/api/v1/events/calendar")
-                        .param("year", "2026")
-                        .param("month", "6")
-                )
-                    .andDo(print())
+                calendar(2026, 6)
                     .andExpect(status().isUnauthorized)
+            }
+
+            @Test
+            @DisplayName("월이 범위를 벗어나면 400을 반환한다")
+            fun invalidMonth() {
+                calendar(2031, 13, "bookmarked" to "false")
+                    .andExpect(status().isBadRequest)
             }
         }
     }

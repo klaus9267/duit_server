@@ -3,6 +3,7 @@ package duit.server.domain.job.service
 import duit.server.infrastructure.external.discord.DiscordService
 import duit.server.infrastructure.external.job.JobFetcher
 import org.slf4j.LoggerFactory
+import org.springframework.cache.annotation.CacheEvict
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -25,6 +26,8 @@ class JobSyncService(
 
     private val log = LoggerFactory.getLogger(javaClass)
 
+    // 달력 캐시는 수집 결과만 바뀌므로 수집이 끝나면 비운다. 트랜잭션 밖이라 커넥션을 쥔 채 Redis 를 부르지 않는다
+    @CacheEvict(cacheNames = [JobPostingQueryService.CALENDAR_CACHE], allEntries = true)
     fun syncAll() {
         val createdIds = fetchers.flatMap(::sync)
 

@@ -21,8 +21,10 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException
 import org.springframework.web.multipart.MultipartFile
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.util.*
 
 @DisplayName("EventService 단위 테스트")
@@ -795,71 +797,86 @@ class EventServiceUnitTest {
     inner class GetEvents4CalendarTests {
         private lateinit var eventRepository: EventRepository
         private lateinit var securityUtil: SecurityUtil
-        private lateinit var discordService: DiscordService
-        private lateinit var hostService: HostService
-        private lateinit var fileStorageService: FileStorageService
         private lateinit var eventService: EventService
+
+        private val february = YearMonth.of(2026, 2)
+        private val host = createHost()
+        private val events = listOf(
+            createEvent(id = 1L, host = host, startAt = LocalDateTime.of(2026, 2, 15, 9, 0), eventType = EventType.CONFERENCE),
+            createEvent(id = 2L, host = host, startAt = LocalDateTime.of(2026, 2, 20, 10, 0), eventType = EventType.SEMINAR),
+        )
 
         @BeforeEach
         fun setUp() {
             eventRepository = mockk()
             securityUtil = mockk()
-            discordService = mockk()
-            hostService = mockk()
-            fileStorageService = mockk()
-            eventService = createEventService(eventRepository, securityUtil, discordService, hostService, fileStorageService)
+            eventService = createEventService(
+                eventRepository, securityUtil, mockk(), mockk(), mockk(),
+                eventQueryService = EventQueryService(eventRepository),
+            )
         }
 
         @Test
-        @DisplayName("getCurrentUserId 호출하여 모든 결과에 isBookmarked=true")
-        fun getEvents4CalendarSuccess() {
-            val request = Event4CalendarRequest(month = 2, year = 2026, type = null)
-            val host = createHost()
-            val events = listOf(
-                createEvent(id = 1L, host = host, startAt = LocalDateTime.of(2026, 2, 15, 9, 0)),
-                createEvent(id = 2L, host = host, startAt = LocalDateTime.of(2026, 2, 20, 10, 0)),
-            )
+        @DisplayName("북마크 달력(기본값) - 그 달 행사 중 북마크 ID 캐시에 있는 행사만 남기고 isBookmarked=true")
+        fun bookmarkedCalendar() {
+            every { securityUtil.getCurrentUserIdOrNull() } returns 100L
+            every { eventRepository.findCalendarEvents(february) } returns events
+            every { bookmarkedEventIdsCache.get(100L) } returns setOf(2L, 999L)
 
-            every { securityUtil.getCurrentUserId() } returns 100L
-            every {
-                eventRepository.findEvents4Calendar(
-                    100L,
-                    LocalDateTime.of(2026, 2, 1, 0, 0),
-                    LocalDateTime.of(2026, 2, 28, 23, 59, 59, 999999999),
-                    null
-                )
-            } returns events
+            val result = eventService.getEvents4Calendar(Event4CalendarRequest(month = 2, year = 2026))
 
-            val result = eventService.getEvents4Calendar(request)
-
-            assertEquals(2, result.size)
-            assertTrue(result[0].isBookmarked)
-            assertTrue(result[1].isBookmarked)
+            assertEquals(listOf(2L), result.map { it.id })
+            assertTrue(result.all { it.isBookmarked })
         }
 
         @Test
-        @DisplayName("특정 EventType으로 필터링")
-        fun getEvents4CalendarWithType() {
-            val request = Event4CalendarRequest(month = 2, year = 2026, type = EventType.CONFERENCE)
-            val host = createHost()
-            val events = listOf(
-                createEvent(id = 1L, host = host, startAt = LocalDateTime.of(2026, 2, 15, 9, 0)),
-            )
+        @DisplayName("특정 EventType으로 필터링 - 그 달 행사 전체를 한 번 읽고 유형은 메모리에서 거른다")
+        fun bookmarkedCalendarWithType() {
+            every { securityUtil.getCurrentUserIdOrNull() } returns 100L
+            every { eventRepository.findCalendarEvents(february) } returns events
+            every { bookmarkedEventIdsCache.get(100L) } returns setOf(1L, 2L)
 
-            every { securityUtil.getCurrentUserId() } returns 100L
-            every {
-                eventRepository.findEvents4Calendar(
-                    100L,
-                    LocalDateTime.of(2026, 2, 1, 0, 0),
-                    LocalDateTime.of(2026, 2, 28, 23, 59, 59, 999999999),
-                    EventType.CONFERENCE
-                )
-            } returns events
+            val result = eventService.getEvents4Calendar(Event4CalendarRequest(month = 2, year = 2026, type = EventType.CONFERENCE))
 
-            val result = eventService.getEvents4Calendar(request)
-
-            assertEquals(1, result.size)
+            assertEquals(listOf(1L), result.map { it.id })
             assertTrue(result[0].isBookmarked)
+            verify(exactly = 1) { eventRepository.findCalendarEvents(february) }
+        }
+
+        @Test
+        @DisplayName("북마크 달력을 비로그인으로 요청하면 조회 없이 인증 예외(401)")
+        fun bookmarkedCalendarWithoutLogin() {
+            every { securityUtil.getCurrentUserIdOrNull() } returns null
+
+            assertThrows<AuthenticationCredentialsNotFoundException> {
+                eventService.getEvents4Calendar(Event4CalendarRequest(month = 2, year = 2026))
+            }
+            verify(exactly = 0) { eventRepository.findCalendarEvents(any()) }
+        }
+
+        @Test
+        @DisplayName("전체 달력 - 로그인하면 북마크 ID 캐시로 isBookmarked 를 채운다")
+        fun allEventsCalendarWithLogin() {
+            every { securityUtil.getCurrentUserIdOrNull() } returns 100L
+            every { eventRepository.findCalendarEvents(february) } returns events
+            every { bookmarkedEventIdsCache.get(100L) } returns setOf(2L)
+
+            val result = eventService.getEvents4Calendar(Event4CalendarRequest(month = 2, year = 2026, bookmarked = false))
+
+            assertEquals(listOf(1L, 2L), result.map { it.id })
+            assertEquals(listOf(false, true), result.map { it.isBookmarked })
+        }
+
+        @Test
+        @DisplayName("전체 달력 - 비로그인이면 캐시를 보지 않고 isBookmarked=false")
+        fun allEventsCalendarWithoutLogin() {
+            every { securityUtil.getCurrentUserIdOrNull() } returns null
+            every { eventRepository.findCalendarEvents(february) } returns events
+
+            val result = eventService.getEvents4Calendar(Event4CalendarRequest(month = 2, year = 2026, bookmarked = false))
+
+            assertTrue(result.none { it.isBookmarked })
+            verify(exactly = 0) { bookmarkedEventIdsCache.get(any()) }
         }
     }
 

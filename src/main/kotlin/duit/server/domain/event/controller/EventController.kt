@@ -1,7 +1,6 @@
 package duit.server.domain.event.controller
 
 import duit.server.application.common.RequireAdmin
-import duit.server.application.common.RequireAuth
 import duit.server.domain.event.dto.*
 import duit.server.domain.event.service.EventService
 import io.swagger.v3.oas.annotations.Operation
@@ -66,8 +65,20 @@ class EventController(
     ) = eventService.getEvents(param, isBookmarked, includeFinished)
 
     @GetMapping("calendar")
-    @Operation(summary = "북마크한 행사 달력 조회", description = "북마크한 행사들을 월별 달력 형태로 조회합니다. 행사 기간이 있으면 그 달에 시작하는 행사, 행사 기간이 없으면(공모전·서포터즈 등) 모집 기간이 그 달과 겹치는 행사를 돌려줍니다")
-    @RequireAuth
+    @Operation(
+        summary = "행사 달력 조회",
+        description = """
+            월별 달력에 그릴 행사를 조회합니다.
+
+            - 행사 기간이나 모집 기간이 그 달에 걸치는 행사를 모두 포함합니다. 여러 달에 걸친 행사는 걸친 달마다 나옵니다
+              - 행사 기간: 시작~종료. 종료가 없으면 시작일 하루
+              - 모집 기간: 모집 시작~모집 마감. 한쪽만 있으면 그 날 하루, 둘 다 없으면 모집 기간으로는 포함하지 않습니다
+              - 행사 기간이 없는 행사(공모전·서포터즈 등)는 모집 기간으로만 나옵니다
+            - bookmarked=true (기본값): 로그인 필요 (없으면 401). 북마크한 행사만 나오고 isBookmarked 는 모두 true
+            - bookmarked=false: 승인된 행사 전체. 로그인하지 않아도 되고, 로그인하면 isBookmarked 가 채워집니다
+            - 승인 대기 행사는 나오지 않습니다. 행사 시작 시각 순으로 정렬하고, 행사 기간이 없으면 모집 시작(없으면 모집 마감) 시각을 씁니다
+        """
+    )
     @ResponseStatus(HttpStatus.OK)
     fun getEvents4Calendar(
         @Valid @ParameterObject

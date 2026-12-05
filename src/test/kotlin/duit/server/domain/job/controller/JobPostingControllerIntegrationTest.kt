@@ -9,6 +9,7 @@ import duit.server.domain.user.entity.User
 import duit.server.support.IntegrationTestSupport
 import duit.server.support.fixture.TestFixtures
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers.contains
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
@@ -17,6 +18,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers.print
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.time.LocalDateTime
 import java.util.Base64
 
 @DisplayName("채용공고 API 통합 테스트")
@@ -885,6 +887,113 @@ class JobPostingControllerIntegrationTest : IntegrationTestSupport() {
             assertThat(titlesOf("FULL_TIME")).containsExactly("잡알리오테스트 무기계약직")
             assertThat(titlesOf("CONTRACT")).containsExactly("잡알리오테스트 비정규직")
             assertThat(titlesOf("PART_TIME")).isEmpty()
+        }
+    }
+
+    @Nested
+    @DisplayName("GET /api/v1/job-postings/calendar")
+    inner class GetCalendarJobPostings {
+
+        @BeforeEach
+        fun setUpCalendarPostings() {
+            fun persist(
+                title: String,
+                postedAt: LocalDateTime,
+                expiresAt: LocalDateTime?,
+                closeType: CloseType = CloseType.FIXED,
+                jobsCd: String = "304000",
+                isActive: Boolean = true,
+            ) = TestFixtures.jobPosting(
+                title = title,
+                companyName = "달력테스트병원",
+                jobsCd = jobsCd,
+                postedAt = postedAt,
+                expiresAt = expiresAt,
+                closeType = closeType,
+                isActive = isActive,
+            ).also(entityManager::persist)
+
+            val postedInMarch = persist("달력테스트 3월 등록 4월 마감", march(10), LocalDateTime.of(2031, 4, 5, 0, 0))
+            val closingInMarch = persist("달력테스트 2월 등록 3월 마감", LocalDateTime.of(2031, 2, 20, 0, 0), march(15))
+            persist("달력테스트 3월 등록 채용시까지", march(12), null, closeType = CloseType.ON_HIRE)
+            persist("달력테스트 2월 등록 4월 마감", LocalDateTime.of(2031, 2, 25, 0, 0), LocalDateTime.of(2031, 4, 30, 0, 0))
+            persist("달력테스트 비활성", march(5), march(25), isActive = false)
+            persist("달력테스트 간호조무사", march(6), march(26), jobsCd = "307500")
+            entityManager.flush()
+            val duplicate = TestFixtures.alioJobPosting(
+                title = "달력테스트 겹친 잡알리오",
+                postedAt = march(11),
+                expiresAt = LocalDateTime.of(2031, 4, 5, 0, 0),
+                duplicateOfId = postedInMarch.id,
+            ).also(entityManager::persist)
+
+            entityManager.persist(TestFixtures.jobBookmark(user1, closingInMarch))
+            entityManager.persist(TestFixtures.jobBookmark(user1, duplicate))
+            entityManager.flush()
+            entityManager.clear()
+        }
+
+        private fun march(day: Int): LocalDateTime = LocalDateTime.of(2031, 3, day, 0, 0)
+
+        private fun calendar(month: Int, vararg params: Pair<String, String>, userId: Long? = null) =
+            mockMvc.perform(
+                get("/api/v1/job-postings/calendar")
+                    .param("year", "2031")
+                    .param("month", month.toString())
+                    .apply { params.forEach { (name, value) -> param(name, value) } }
+                    .apply { userId?.let { header("Authorization", authHeader(it)) } }
+            ).andDo(print())
+
+        @Test
+        fun `등록일이나 마감일이 그 달에 있는 공고를 등록일 순으로 - 비활성·간호조무사·겹친 잡알리오 공고는 빠진다`() {
+            calendar(3)
+                .andExpect(status().isOk)
+                .andExpect(
+                    jsonPath("$[*].wantedTitle").value(
+                        contains("달력테스트 2월 등록 3월 마감", "달력테스트 3월 등록 4월 마감", "달력테스트 3월 등록 채용시까지")
+                    )
+                )
+                .andExpect(jsonPath("$[0].corpNm").value("달력테스트병원"))
+                .andExpect(jsonPath("$[0].sourceType").value("WORK24"))
+                .andExpect(jsonPath("$[0].postedAt").value("2031-02-20T00:00:00"))
+                .andExpect(jsonPath("$[0].expiresAt").value("2031-03-15T00:00:00"))
+                .andExpect(jsonPath("$[2].expiresAt").doesNotExist())
+                .andExpect(jsonPath("$[2].receiptCloseDt").value("채용시까지"))
+                .andExpect(jsonPath("$[*].isBookmarked").value(contains(false, false, false)))
+        }
+
+        @Test
+        fun `마감일만 그 달에 있는 공고도 포함한다`() {
+            calendar(4)
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$[*].wantedTitle").value(contains("달력테스트 2월 등록 4월 마감", "달력테스트 3월 등록 4월 마감")))
+        }
+
+        @Test
+        fun `로그인하면 북마크한 공고에 isBookmarked=true`() {
+            calendar(3, userId = user1.id!!)
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$[*].isBookmarked").value(contains(true, false, false)))
+        }
+
+        @Test
+        fun `bookmarked=true 는 북마크한 공고만, 겹친 잡알리오 공고도 그대로 보여 준다`() {
+            calendar(3, "bookmarked" to "true", userId = user1.id!!)
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$[*].wantedTitle").value(contains("달력테스트 2월 등록 3월 마감", "달력테스트 겹친 잡알리오")))
+                .andExpect(jsonPath("$[*].isBookmarked").value(contains(true, true)))
+        }
+
+        @Test
+        fun `bookmarked=true 를 로그인 없이 요청하면 401`() {
+            calendar(3, "bookmarked" to "true")
+                .andExpect(status().isUnauthorized)
+        }
+
+        @Test
+        fun `월이 범위를 벗어나면 400`() {
+            calendar(0)
+                .andExpect(status().isBadRequest)
         }
     }
 

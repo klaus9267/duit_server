@@ -4,7 +4,10 @@ import duit.server.domain.bookmark.service.BookmarkedEventIdsCache
 import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
+import duit.server.domain.event.service.EventQueryService
 import duit.server.domain.host.entity.Host
+import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.job.service.JobPostingQueryService
 import duit.server.domain.user.entity.User
 import duit.server.support.CacheConnectionProbe
 import duit.server.support.CacheConnectionProbe.CacheCall
@@ -48,6 +51,7 @@ class CacheIoOutsideTransactionIntegrationTest : IntegrationTestSupport() {
     private lateinit var host: Host
     private lateinit var event: Event
     private lateinit var user: User
+    private lateinit var jobPosting: JobPosting
 
     @BeforeEach
     fun setUpCommittedFixtures() {
@@ -61,6 +65,8 @@ class CacheIoOutsideTransactionIntegrationTest : IntegrationTestSupport() {
             ).also(entityManager::persist)
             user = TestFixtures.user(providerId = "cache-io-user", nickname = "캐시IO").also(entityManager::persist)
             entityManager.persist(TestFixtures.bookmark(user = user, event = event))
+            jobPosting = TestFixtures.jobPosting(title = "캐시 I/O 공고").also(entityManager::persist)
+            entityManager.persist(TestFixtures.jobBookmark(user = user, jobPosting = jobPosting))
         }
         CacheConnectionProbe.reset()
     }
@@ -68,6 +74,9 @@ class CacheIoOutsideTransactionIntegrationTest : IntegrationTestSupport() {
     @AfterEach
     fun deleteCommittedFixtures() {
         transactionTemplate.executeWithoutResult {
+            entityManager.createQuery("DELETE FROM JobBookmark jb WHERE jb.user.id = :id").setParameter("id", user.id).executeUpdate()
+            entityManager.createQuery("DELETE FROM JobPosting jp WHERE jp.id = :id").setParameter("id", jobPosting.id).executeUpdate()
+            entityManager.createQuery("DELETE FROM Company c WHERE c.id = :id").setParameter("id", jobPosting.company!!.id).executeUpdate()
             entityManager.createQuery("DELETE FROM Bookmark b WHERE b.user.id = :id").setParameter("id", user.id).executeUpdate()
             entityManager.createQuery("DELETE FROM View v WHERE v.event.id = :id").setParameter("id", event.id).executeUpdate()
             entityManager.createQuery("DELETE FROM Event e WHERE e.id = :id").setParameter("id", event.id).executeUpdate()
@@ -103,6 +112,38 @@ class CacheIoOutsideTransactionIntegrationTest : IntegrationTestSupport() {
         assertCacheIoWithoutConnection(expected = setOf("get $BOOKMARKS", "put $BOOKMARKS"))
     }
 
+    @Test
+    fun `로그인 전체 행사 달력 캐시 미스 - 달력 조회·저장과 북마크 ID 조회·저장 모두 커넥션 없이`() {
+        perform(calendarOf(event).param("bookmarked", "false"))
+            .andExpect(jsonPath("$[?(@.id == ${event.id})].isBookmarked").value(true))
+
+        assertCacheIoWithoutConnection(expected = setOf("get $EVENT_CALENDAR", "put $EVENT_CALENDAR", "get $BOOKMARKS", "put $BOOKMARKS"))
+    }
+
+    @Test
+    fun `북마크 행사 달력 캐시 미스 - 전체 달력을 북마크 ID 로 거르는 것도 커넥션 없이`() {
+        perform(calendarOf(event))
+            .andExpect(jsonPath("$[?(@.id == ${event.id})].isBookmarked").value(true))
+
+        assertCacheIoWithoutConnection(expected = setOf("get $EVENT_CALENDAR", "put $EVENT_CALENDAR", "get $BOOKMARKS", "put $BOOKMARKS"))
+    }
+
+    @Test
+    fun `로그인 채용공고 달력 캐시 미스 - 달력 조회·저장은 커넥션 없이, 북마크 ID 는 그 뒤 따로 조회`() {
+        perform(
+            get("/api/v1/job-postings/calendar")
+                .param("year", jobPosting.postedAt.year.toString())
+                .param("month", jobPosting.postedAt.monthValue.toString())
+        ).andExpect(jsonPath("$[?(@.id == ${jobPosting.id})].isBookmarked").value(true))
+
+        assertCacheIoWithoutConnection(expected = setOf("get $JOB_CALENDAR", "put $JOB_CALENDAR"))
+    }
+
+    private fun calendarOf(event: Event) =
+        get("/api/v1/events/calendar")
+            .param("year", event.startAt!!.year.toString())
+            .param("month", event.startAt!!.monthValue.toString())
+
     private fun perform(request: MockHttpServletRequestBuilder) =
         mockMvc.perform(request.header("Authorization", authHeader(user.id!!))).andExpect(status().isOk)
 
@@ -117,5 +158,7 @@ class CacheIoOutsideTransactionIntegrationTest : IntegrationTestSupport() {
 
     companion object {
         private const val BOOKMARKS = BookmarkedEventIdsCache.CACHE_NAME
+        private const val EVENT_CALENDAR = EventQueryService.CALENDAR_CACHE
+        private const val JOB_CALENDAR = JobPostingQueryService.CALENDAR_CACHE
     }
 }
