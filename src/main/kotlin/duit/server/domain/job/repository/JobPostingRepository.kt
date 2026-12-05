@@ -1,6 +1,7 @@
 package duit.server.domain.job.repository
 
 import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.job.entity.SourceType
 import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
@@ -10,7 +11,13 @@ import java.time.LocalDateTime
 
 interface JobPostingRepository : JpaRepository<JobPosting, Long>, JobPostingRepositoryCustom {
 
-    fun findByWantedAuthNo(wantedAuthNo: String): JobPosting?
+    /** 동기화 반영용. 첨부 목록을 함께 읽고, 키워드 목록은 [fetchKeywordLists] 로 이어서 채운다 */
+    @EntityGraph(attributePaths = ["corpAttachList"])
+    fun findAllByWantedAuthNoIn(wantedAuthNos: Collection<String>): List<JobPosting>
+
+    /** 이미 읽은 공고들의 키워드 목록을 한 번에 채운다. 첨부·키워드는 둘 다 bag 이라 한 쿼리로 같이 페치하지 못한다 */
+    @Query("SELECT jobPosting FROM JobPosting jobPosting LEFT JOIN FETCH jobPosting.keywordList WHERE jobPosting.id IN :ids")
+    fun fetchKeywordLists(@Param("ids") ids: Collection<Long>): List<JobPosting>
 
     /**
      * 채용 상세: 공고·회사·첨부 목록을 SQL 1개로, 키워드 목록은 지연 로딩 1개로 (전에는 4개 — performance D-026).
@@ -19,18 +26,20 @@ interface JobPostingRepository : JpaRepository<JobPosting, Long>, JobPostingRepo
     @EntityGraph(attributePaths = ["company", "corpAttachList"])
     fun findWithCompanyAndAttachListById(id: Long): JobPosting?
 
-    fun countByIsActiveTrue(): Long
+    fun countBySourceTypeAndIsActiveTrue(sourceType: SourceType): Long
 
     @Query(
         """
         SELECT COUNT(jobPosting)
         FROM JobPosting jobPosting
         WHERE jobPosting.isActive = true
+          AND jobPosting.sourceType = :sourceType
           AND jobPosting.wantedAuthNo NOT IN :activeExternalIds
           AND jobPosting.updatedAt <= :snapshotStartedAt
         """
     )
     fun countMissingActivePostings(
+        @Param("sourceType") sourceType: SourceType,
         @Param("activeExternalIds") activeExternalIds: Set<String>,
         @Param("snapshotStartedAt") snapshotStartedAt: LocalDateTime,
     ): Long
@@ -41,12 +50,22 @@ interface JobPostingRepository : JpaRepository<JobPosting, Long>, JobPostingRepo
         UPDATE JobPosting jobPosting
         SET jobPosting.isActive = false, jobPosting.updatedAt = :snapshotStartedAt
         WHERE jobPosting.isActive = true
+          AND jobPosting.sourceType = :sourceType
           AND jobPosting.wantedAuthNo NOT IN :activeExternalIds
           AND jobPosting.updatedAt <= :snapshotStartedAt
         """
     )
     fun deactivateMissingActivePostings(
+        @Param("sourceType") sourceType: SourceType,
         @Param("activeExternalIds") activeExternalIds: Set<String>,
         @Param("snapshotStartedAt") snapshotStartedAt: LocalDateTime,
+    ): Int
+
+    /** 중복 표시는 공고 내용 변경이 아니므로 updatedAt 을 건드리지 않는다 (누락 공고 비활성화의 동시성 기준이 updatedAt) */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE JobPosting jobPosting SET jobPosting.duplicateOfId = :duplicateOfId WHERE jobPosting.id IN :ids")
+    fun updateDuplicateOf(
+        @Param("ids") ids: Collection<Long>,
+        @Param("duplicateOfId") duplicateOfId: Long?,
     ): Int
 }

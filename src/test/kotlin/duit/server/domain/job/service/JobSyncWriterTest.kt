@@ -1,0 +1,310 @@
+package duit.server.domain.job.service
+
+import duit.server.domain.job.dto.JobPostingDuplicateCandidate
+import duit.server.domain.job.entity.Company
+import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.job.entity.JobPostingWork24Detail
+import duit.server.domain.job.entity.JobSyncState
+import duit.server.domain.job.entity.SourceType
+import duit.server.domain.job.repository.JobCompanyRepository
+import duit.server.domain.job.repository.JobPostingRepository
+import duit.server.domain.job.repository.JobSyncStateRepository
+import duit.server.domain.subscription.service.SubscriptionNotificationService
+import duit.server.infrastructure.external.job.dto.CompanyFetchResult
+import duit.server.infrastructure.external.job.dto.JobFetchBatch
+import duit.server.infrastructure.external.job.dto.JobFetchResult
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.slot
+import io.mockk.verify
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
+import java.time.LocalDateTime
+import java.util.Optional
+
+@DisplayName("JobSyncWriter 단위 테스트")
+class JobSyncWriterTest {
+
+    private lateinit var companyRepository: JobCompanyRepository
+    private lateinit var repository: JobPostingRepository
+    private lateinit var syncStateRepository: JobSyncStateRepository
+    private lateinit var notificationService: SubscriptionNotificationService
+    private lateinit var writer: JobSyncWriter
+
+    private val snapshotStartedAt = LocalDateTime.of(2026, 11, 16, 9, 0)
+    private var nextId = 100L
+
+    @BeforeEach
+    fun setUp() {
+        companyRepository = mockk(relaxed = true)
+        repository = mockk(relaxed = true)
+        syncStateRepository = mockk(relaxed = true)
+        notificationService = mockk(relaxed = true)
+
+        every { repository.findAllByWantedAuthNoIn(any()) } returns emptyList()
+        every { repository.save(any()) } answers { withId(firstArg()) }
+        every { companyRepository.findAllByBusinessNumberIn(any()) } returns emptyList()
+        every { companyRepository.findAllByCorpNmIn(any()) } returns emptyList()
+        every { companyRepository.save(any<Company>()) } answers { firstArg() }
+        every { syncStateRepository.findById(any<SourceType>()) } returns Optional.empty()
+        every { syncStateRepository.save(any<JobSyncState>()) } answers { firstArg() }
+
+        writer = JobSyncWriter(companyRepository, repository, syncStateRepository, notificationService)
+    }
+
+    // 저장되면 IDENTITY 로 id 가 붙는 것을 흉내 낸다
+    private fun withId(posting: JobPosting) = JobPosting(
+        id = nextId++,
+        wantedAuthNo = posting.wantedAuthNo,
+        sourceType = posting.sourceType,
+        isActive = posting.isActive,
+    ).apply { updateWork24Detail(JobPostingWork24Detail(wantedTitle = posting.wantedTitle), posting.company) }
+
+    private fun fetchResult(
+        externalId: String = "K123456",
+        title: String = "간호사 채용",
+        companyName: String? = "테스트병원",
+        businessNumber: String? = null,
+        isActive: Boolean = true,
+        reperNm: String? = null,
+    ) = JobFetchResult(
+        externalId = externalId,
+        isActive = isActive,
+        detail = JobPostingWork24Detail(wantedTitle = title, jobsCd = "304000", workRegion = "서울특별시 강남구"),
+        company = CompanyFetchResult(businessNumber = businessNumber, corpNm = companyName, reperNm = reperNm),
+    )
+
+    private fun batch(
+        vararg postings: JobFetchResult,
+        activeExternalIds: Set<String> = postings.mapTo(mutableSetOf(), JobFetchResult::externalId),
+        isCompleteSnapshot: Boolean = false,
+    ) = JobFetchBatch(postings.toList(), activeExternalIds, isCompleteSnapshot)
+
+    private fun existingPosting(wantedAuthNo: String = "K123456", title: String = "기존 제목") = JobPosting(
+        id = 1L,
+        wantedAuthNo = wantedAuthNo,
+    ).apply { updateWork24Detail(JobPostingWork24Detail(wantedTitle = title), Company(corpNm = "기존병원")) }
+
+    @Nested
+    @DisplayName("write()")
+    inner class WriteTests {
+
+        @Test
+        fun `신규 공고는 출처와 함께 저장하고 새 활성 공고 ID 를 돌려준다`() {
+            val saved = slot<JobPosting>()
+            every { repository.save(capture(saved)) } answers { withId(saved.captured) }
+
+            val outcome = writer.write(
+                SourceType.ALIO,
+                batch(fetchResult(externalId = "ALIO-1"), fetchResult(externalId = "ALIO-2", isActive = false)),
+                snapshotStartedAt,
+            )
+
+            assertThat(saved.captured.sourceType).isEqualTo(SourceType.ALIO)
+            assertThat(outcome.createdIds).hasSize(1)
+            verify(exactly = 2) { repository.save(any()) }
+        }
+
+        @Test
+        fun `기존 공고는 한 번에 조회해 상세를 갱신한다`() {
+            val existing = existingPosting()
+            every { repository.findAllByWantedAuthNoIn(listOf("K123456")) } returns listOf(existing)
+
+            val outcome = writer.write(
+                SourceType.WORK24,
+                batch(fetchResult(title = "변경된 제목", companyName = "새병원", isActive = false)),
+                snapshotStartedAt,
+            )
+
+            verify(exactly = 0) { repository.save(any()) }
+            assertThat(outcome.createdIds).isEmpty()
+            assertThat(existing.wantedTitle).isEqualTo("변경된 제목")
+            assertThat(existing.company?.corpNm).isEqualTo("새병원")
+            assertThat(existing.isActive).isFalse()
+        }
+
+        @Test
+        fun `한 묶음에 같은 공고가 두 번 오면 한 번만 저장한다`() {
+            writer.write(
+                SourceType.WORK24,
+                batch(fetchResult(title = "앞"), fetchResult(title = "뒤")),
+                snapshotStartedAt,
+            )
+
+            verify(exactly = 1) { repository.save(match { it.wantedTitle == "뒤" }) }
+        }
+
+        @Test
+        fun `사업자등록번호가 있으면 회사를 사업자번호로 찾고 회사명과 상세를 반영한다`() {
+            val company = Company(businessNumber = "123-45-67890", corpNm = "기존병원")
+            every { companyRepository.findAllByBusinessNumberIn(listOf("123-45-67890")) } returns listOf(company)
+
+            writer.write(
+                SourceType.WORK24,
+                batch(fetchResult(companyName = "변경된병원명", businessNumber = "123-45-67890", reperNm = "홍길동")),
+                snapshotStartedAt,
+            )
+
+            verify(exactly = 0) { companyRepository.save(any<Company>()) }
+            assertThat(company.corpNm).isEqualTo("변경된병원명")
+            assertThat(company.reperNm).isEqualTo("홍길동")
+        }
+
+        @Test
+        fun `사업자번호가 다른 동명 회사는 가져가지 않고 새 회사를 만든다`() {
+            val otherCompany = Company(id = 7L, businessNumber = "999-99-99999", corpNm = "서울요양원")
+            every { companyRepository.findAllByCorpNmIn(listOf("서울요양원")) } returns listOf(otherCompany)
+
+            writer.write(
+                SourceType.WORK24,
+                batch(fetchResult(companyName = "서울요양원", businessNumber = "111-11-11111")),
+                snapshotStartedAt,
+            )
+
+            assertThat(otherCompany.businessNumber).isEqualTo("999-99-99999")
+            verify(exactly = 1) {
+                companyRepository.save(match<Company> { it.businessNumber == "111-11-11111" && it.corpNm == "서울요양원" })
+            }
+        }
+
+        @Test
+        fun `사업자번호가 없는 기관은 이름이 같은 기존 회사를 쓰고 한 묶음 안에서는 한 번만 만든다`() {
+            val existing = Company(id = 3L, businessNumber = "123-45-67890", corpNm = "국립중앙의료원")
+            every { companyRepository.findAllByCorpNmIn(listOf("국립중앙의료원", "근로복지공단")) } returns listOf(existing)
+            val saved = mutableListOf<JobPosting>()
+            every { repository.save(capture(saved)) } answers { withId(saved.last()) }
+
+            writer.write(
+                SourceType.ALIO,
+                batch(
+                    fetchResult(externalId = "ALIO-1", companyName = "국립중앙의료원"),
+                    fetchResult(externalId = "ALIO-2", companyName = "근로복지공단"),
+                    fetchResult(externalId = "ALIO-3", companyName = "근로복지공단"),
+                ),
+                snapshotStartedAt,
+            )
+
+            assertThat(saved[0].company).isSameAs(existing)
+            assertThat(saved[1].company).isSameAs(saved[2].company)
+            verify(exactly = 1) { companyRepository.save(any<Company>()) }
+        }
+
+        @Test
+        fun `완전한 snapshot 이면 같은 출처에서 사라진 공고만 비활성화한다`() {
+            every { repository.countBySourceTypeAndIsActiveTrue(SourceType.ALIO) } returns 4
+            every { repository.countMissingActivePostings(SourceType.ALIO, setOf("ALIO-1", "ALIO-2"), snapshotStartedAt) } returns 2
+
+            writer.write(
+                SourceType.ALIO,
+                batch(fetchResult(externalId = "ALIO-1"), activeExternalIds = setOf("ALIO-1", "ALIO-2"), isCompleteSnapshot = true),
+                snapshotStartedAt,
+            )
+
+            verify(exactly = 1) {
+                repository.deactivateMissingActivePostings(SourceType.ALIO, setOf("ALIO-1", "ALIO-2"), snapshotStartedAt)
+            }
+            verify(exactly = 0) { repository.deactivateMissingActivePostings(SourceType.WORK24, any(), any()) }
+        }
+
+        @Test
+        fun `불완전하거나 비어 있는 snapshot 이면 비활성화하지 않는다`() {
+            writer.write(SourceType.WORK24, batch(fetchResult(), isCompleteSnapshot = false), snapshotStartedAt)
+            writer.write(SourceType.WORK24, batch(activeExternalIds = emptySet(), isCompleteSnapshot = true), snapshotStartedAt)
+
+            verify(exactly = 0) { repository.deactivateMissingActivePostings(any(), any(), any()) }
+        }
+
+        @Test
+        fun `활성 공고 절반 넘게 사라지면 비활성화하지 않고 급감 정보를 돌려준다`() {
+            val replacementIds = (1..700).mapTo(mutableSetOf()) { "NEW-$it" }
+            every { repository.countBySourceTypeAndIsActiveTrue(SourceType.WORK24) } returns 1_354
+            every { repository.countMissingActivePostings(SourceType.WORK24, replacementIds, snapshotStartedAt) } returns 1_354
+
+            val outcome = writer.write(
+                SourceType.WORK24,
+                batch(activeExternalIds = replacementIds, isCompleteSnapshot = true),
+                snapshotStartedAt,
+            )
+
+            verify(exactly = 0) { repository.deactivateMissingActivePostings(any(), any(), any()) }
+            assertThat(outcome.snapshotDrop).isEqualTo(SnapshotDrop(700, 1_354, 1_354))
+        }
+    }
+
+    @Nested
+    @DisplayName("refreshDuplicates()")
+    inner class RefreshDuplicatesTests {
+
+        private val deadline = LocalDateTime.of(2026, 11, 17, 0, 0)
+        private val posted = LocalDateTime.of(2026, 11, 2, 0, 0)
+
+        private fun alio(id: Long, duplicateOfId: Long? = null, title: String = "대한적십자사 인천사할린동포복지회관 계약직원(간호사) 채용 공고") =
+            JobPostingDuplicateCandidate(id, title, "대한적십자사", posted, deadline, duplicateOfId)
+
+        private val work24 = JobPostingDuplicateCandidate(
+            id = 10L,
+            title = "대한적십자사 인천사할린동포복지회관 비정규직(간호사) 직원채용을 아래와 같이 공고합니다.",
+            companyName = "인천사할린동포복지회관",
+            postedAt = posted,
+            expiresAt = deadline,
+        )
+
+        @Test
+        fun `겹치는 잡알리오 공고에 고용24 공고 ID 를 표시하고 겹치지 않게 된 공고는 표시를 지운다`() {
+            every { repository.findActiveDuplicateCandidates(SourceType.ALIO) } returns listOf(
+                alio(id = 1L),
+                alio(id = 2L, duplicateOfId = 10L, title = "[울산혈액원] 비정규직 초단시간 간호사 모집 공고"),
+                alio(id = 3L, duplicateOfId = 10L),
+            )
+            every {
+                repository.findActiveDuplicateTargets(SourceType.WORK24, setOf(deadline), posted.minusDays(3), posted.plusDays(3))
+            } returns listOf(work24)
+
+            val duplicates = writer.refreshDuplicates()
+
+            assertThat(duplicates).isEqualTo(mapOf(1L to 10L, 3L to 10L))
+            verify(exactly = 1) { repository.updateDuplicateOf(listOf(1L), 10L) }
+            verify(exactly = 1) { repository.updateDuplicateOf(listOf(2L), null) }
+            verify(exactly = 2) { repository.updateDuplicateOf(any(), any()) }
+        }
+
+        @Test
+        fun `활성 잡알리오 공고가 없으면 고용24 공고를 조회하지 않는다`() {
+            every { repository.findActiveDuplicateCandidates(SourceType.ALIO) } returns emptyList()
+
+            assertThat(writer.refreshDuplicates()).isEmpty()
+            verify(exactly = 0) { repository.findActiveDuplicateTargets(any(), any(), any(), any()) }
+        }
+    }
+
+    @Nested
+    @DisplayName("notifyCreated()")
+    inner class NotifyCreatedTests {
+
+        private fun active(id: Long) = JobPosting(id = id, wantedAuthNo = "P-$id")
+
+        @Test
+        fun `같은 공고는 한 번만 알린다`() {
+            every { repository.findAllById(any<Iterable<Long>>()) } answers {
+                firstArg<Iterable<Long>>().map(::active)
+            }
+
+            // 1: 새 고용24 공고, 2: 1과 겹치는 새 잡알리오 공고 (숨김)
+            // 3: 새 고용24 공고인데 이전 동기화에서 이미 알린 잡알리오 공고 9와 겹침, 4: 겹치지 않는 새 잡알리오 공고
+            writer.notifyCreated(listOf(1L, 2L, 3L, 4L), mapOf(2L to 1L, 9L to 3L))
+
+            verify(exactly = 1) { repository.findAllById(listOf(1L, 4L)) }
+            verify(exactly = 2) { notificationService.notifyOnJobPostingCreated(any()) }
+        }
+
+        @Test
+        fun `새 공고가 없으면 조회하지 않는다`() {
+            writer.notifyCreated(emptyList(), emptyMap())
+
+            verify(exactly = 0) { repository.findAllById(any<Iterable<Long>>()) }
+        }
+    }
+}

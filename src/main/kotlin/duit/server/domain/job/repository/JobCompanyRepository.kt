@@ -5,7 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository
 
 interface JobCompanyRepository : JpaRepository<Company, Long> {
 
-    fun findByBusinessNumber(businessNumber: String): Company?
+    fun findAllByBusinessNumberIn(businessNumbers: Collection<String>): List<Company>
 
-    fun findByCorpNm(corpNm: String): Company?
+    fun findAllByCorpNmIn(corpNms: Collection<String>): List<Company>
 }

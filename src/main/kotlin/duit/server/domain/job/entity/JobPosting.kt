@@ -24,9 +24,15 @@ class JobPosting(
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long? = null,
 
-    @Comment("고용24 구인인증번호")
+    /** 출처 공고 식별자. 고용24는 구인인증번호, 잡알리오는 `ALIO-{채용공시일련번호}` */
+    @Comment("출처 공고 식별자 (고용24 구인인증번호, 잡알리오 ALIO-채용공시일련번호)")
     @Column(name = "wanted_auth_no", nullable = false, updatable = false, unique = true)
     val wantedAuthNo: String,
+
+    @Comment("수집 출처")
+    @Enumerated(EnumType.STRING)
+    @Column(name = "source_type", nullable = false, updatable = false, length = 30)
+    val sourceType: SourceType = SourceType.WORK24,
 
     @Comment("서비스 노출용 활성 여부")
     @Column(name = "is_active", nullable = false)
@@ -52,6 +58,11 @@ class JobPosting(
     @Comment("정렬용 환산 연간 최소 급여(원)")
     @Column(name = "salary_min")
     var salaryMin: Long? = null,
+
+    /** 같은 공고로 판정된 우선 출처(고용24) 공고 ID. 값이 있으면 목록에 노출하지 않는다 */
+    @Comment("같은 공고로 판정된 고용24 공고 ID (목록 미노출)")
+    @Column(name = "duplicate_of_id")
+    var duplicateOfId: Long? = null,
 ) {
     companion object {
         val NURSE_TARGET_JOB_CODES = setOf("304000", "304001", "304002")
@@ -319,16 +330,18 @@ class JobPosting(
         contactTelno = detail.contactTelno
         chargerFaxNo = detail.chargerFaxNo
 
-        corpAttachList.apply {
-            clear()
-            addAll(detail.corpAttachList.distinct())
-        }
-        keywordList.apply {
-            clear()
-            addAll(detail.keywordList.distinct())
-        }
+        corpAttachList.replaceIfChanged(detail.corpAttachList.distinct())
+        keywordList.replaceIfChanged(detail.keywordList.distinct())
 
         this.company = company
+    }
+
+    // 같은 값으로 clear/addAll 하면 Hibernate 가 컬렉션 행을 전부 지우고 다시 넣는다. 동기화마다 반복되므로 바뀐 경우에만 교체.
+    // PersistentBag.equals 는 인스턴스 비교라 원소를 복사해 비교한다
+    private fun MutableList<String>.replaceIfChanged(values: List<String>) {
+        if (toList() == values) return
+        clear()
+        addAll(values)
     }
 
     fun changeCompany(company: Company?) {

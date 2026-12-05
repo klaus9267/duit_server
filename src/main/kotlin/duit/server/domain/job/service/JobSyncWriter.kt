@@ -1,0 +1,257 @@
+package duit.server.domain.job.service
+
+import duit.server.domain.job.dto.JobPostingDuplicateCandidate
+import duit.server.domain.job.entity.Company
+import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.job.entity.JobSyncState
+import duit.server.domain.job.entity.SourceType
+import duit.server.domain.job.repository.JobCompanyRepository
+import duit.server.domain.job.repository.JobPostingRepository
+import duit.server.domain.job.repository.JobSyncStateRepository
+import duit.server.domain.subscription.service.SubscriptionNotificationService
+import duit.server.infrastructure.external.job.dto.CompanyFetchResult
+import duit.server.infrastructure.external.job.dto.JobFetchBatch
+import duit.server.infrastructure.external.job.dto.JobFetchResult
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDateTime
+
+/**
+ * 수집 결과를 DB 에 반영한다. 출처 하나를 트랜잭션 하나로 처리하고, 외부 API 호출은 이 클래스 밖([JobSyncService])에서 끝낸다.
+ * 외부 API 를 기다리는 동안 DB 커넥션을 잡지 않기 위해서다.
+ */
+@Service
+@Transactional(readOnly = true)
+class JobSyncWriter(
+    private val jobCompanyRepository: JobCompanyRepository,
+    private val jobPostingRepository: JobPostingRepository,
+    private val jobSyncStateRepository: JobSyncStateRepository,
+    private val subscriptionNotificationService: SubscriptionNotificationService,
+) {
+    companion object {
+        private const val SNAPSHOT_DROP_GUARD_FACTOR = 2L
+        private const val IN_CLAUSE_CHUNK_SIZE = 1_000
+    }
+
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    @Transactional
+    fun write(sourceType: SourceType, batch: JobFetchBatch, snapshotStartedAt: LocalDateTime): JobSyncOutcome {
+        val guard = checkSnapshot(sourceType, batch, snapshotStartedAt)
+        val createdIds = upsertAll(sourceType, batch.postings)
+        val reconciled = guard is SnapshotGuard.Reconcile
+        if (reconciled) reconcile(sourceType, batch, snapshotStartedAt)
+
+        jobSyncStateRepository.findById(sourceType).orElse(null)?.apply {
+            lastSyncedAt = snapshotStartedAt
+            if (reconciled) lastFullSyncAt = snapshotStartedAt
+        } ?: jobSyncStateRepository.save(
+            JobSyncState(
+                sourceType,
+                lastSyncedAt = snapshotStartedAt,
+                lastFullSyncAt = snapshotStartedAt.takeIf { reconciled },
+            )
+        )
+
+        return JobSyncOutcome(createdIds, (guard as? SnapshotGuard.Dropped)?.drop)
+    }
+
+    /**
+     * 우선 출처(고용24)에 같은 공고가 있는 잡알리오 활성 공고에 그 공고 ID 를 표시하고, 더는 겹치지 않으면 표시를 지운다.
+     * @return 현재 겹치는 잡알리오 공고 ID → 고용24 공고 ID
+     */
+    @Transactional
+    fun refreshDuplicates(): Map<Long, Long> {
+        val candidates = jobPostingRepository.findActiveDuplicateCandidates(SourceType.ALIO)
+        if (candidates.isEmpty()) return emptyMap()
+
+        val originals = jobPostingRepository.findActiveDuplicateTargets(
+            sourceType = SourceType.WORK24,
+            expiresAts = candidates.mapNotNullTo(mutableSetOf()) { it.expiresAt },
+            postedFrom = candidates.minOf { it.postedAt }.minusDays(JobPostingDuplicateMatcher.OPEN_ENDED_POSTED_DAYS),
+            postedTo = candidates.maxOf { it.postedAt }.plusDays(JobPostingDuplicateMatcher.OPEN_ENDED_POSTED_DAYS),
+        ).groupBy { it.expiresAt?.toLocalDate() }
+        val openEnded = originals[null].orEmpty()
+
+        val matched = candidates.associate { candidate ->
+            val sameDeadline = candidate.expiresAt?.let { originals[it.toLocalDate()] }.orEmpty()
+            candidate.id to JobPostingDuplicateMatcher.findOriginal(candidate, sameDeadline + openEnded)?.id
+        }
+
+        candidates.filter { matched[it.id] != it.duplicateOfId }
+            .groupBy({ matched[it.id] }, JobPostingDuplicateCandidate::id)
+            .forEach { (duplicateOfId, ids) -> jobPostingRepository.updateDuplicateOf(ids, duplicateOfId) }
+
+        return matched.mapNotNull { (id, duplicateOfId) -> duplicateOfId?.let { id to it } }.toMap()
+    }
+
+    /**
+     * 새로 들어온 활성 공고의 구독 알림을 보낸다. 같은 공고를 두 번 알리지 않도록
+     * 고용24와 겹치는 잡알리오 공고, 이전 동기화에서 이미 알린 잡알리오 공고와 겹치는 새 고용24 공고는 건너뛴다.
+     */
+    @Transactional
+    fun notifyCreated(createdIds: List<Long>, duplicates: Map<Long, Long>) {
+        if (createdIds.isEmpty()) return
+
+        val created = createdIds.toSet()
+        val announcedBefore = duplicates.filterKeys { it !in created }.values.toSet()
+        val targets = createdIds.filter { it !in duplicates && it !in announcedBefore }
+
+        jobPostingRepository.findAllById(targets)
+            .filter(JobPosting::isActive)
+            .forEach(subscriptionNotificationService::notifyOnJobPostingCreated)
+    }
+
+    private fun checkSnapshot(
+        sourceType: SourceType,
+        batch: JobFetchBatch,
+        snapshotStartedAt: LocalDateTime,
+    ): SnapshotGuard {
+        val skipReason = when {
+            !batch.isCompleteSnapshot -> "전체 active ID snapshot이 불완전함"
+            batch.activeExternalIds.isEmpty() -> "active ID snapshot이 비어 있음"
+            else -> null
+        }
+        if (skipReason != null) {
+            log.warn("{} 누락 공고 비활성화 건너뜀: {}", sourceType, skipReason)
+            return SnapshotGuard.Skip
+        }
+
+        val currentActiveCount = jobPostingRepository.countBySourceTypeAndIsActiveTrue(sourceType)
+        val missingActiveCount = jobPostingRepository.countMissingActivePostings(
+            sourceType,
+            batch.activeExternalIds,
+            snapshotStartedAt,
+        )
+        if (missingActiveCount * SNAPSHOT_DROP_GUARD_FACTOR > currentActiveCount) {
+            log.error(
+                "{} 누락 공고 비활성화 건너뜀: snapshot={}, missingActive={}, currentActive={}",
+                sourceType,
+                batch.activeExternalIds.size,
+                missingActiveCount,
+                currentActiveCount,
+            )
+            return SnapshotGuard.Dropped(SnapshotDrop(batch.activeExternalIds.size, missingActiveCount, currentActiveCount))
+        }
+        return SnapshotGuard.Reconcile
+    }
+
+    private fun reconcile(sourceType: SourceType, batch: JobFetchBatch, snapshotStartedAt: LocalDateTime) {
+        val deactivated = jobPostingRepository.deactivateMissingActivePostings(
+            sourceType,
+            batch.activeExternalIds,
+            snapshotStartedAt,
+        )
+        log.info(
+            "{} active snapshot 정합화 완료: activeIds={}, deactivated={}",
+            sourceType,
+            batch.activeExternalIds.size,
+            deactivated,
+        )
+    }
+
+    /** 공고·회사를 묶음 조회해 공고마다 SELECT 를 날리지 않는다. 새로 저장한 활성 공고 ID 를 돌려준다 */
+    private fun upsertAll(sourceType: SourceType, fetched: List<JobFetchResult>): List<Long> {
+        // 같은 공고가 한 묶음에 두 번 오면 두 번째 insert 가 unique 제약에 걸려 출처 전체가 롤백된다. 뒤에 온 값을 쓴다
+        val results = fetched.associateBy(JobFetchResult::externalId).values.toList()
+        // 갱신할 때 첨부·키워드 목록을 비교하므로 두 목록까지 미리 채워 공고마다 지연 로딩하지 않게 한다
+        val existing = results.map(JobFetchResult::externalId)
+            .chunked(IN_CLAUSE_CHUNK_SIZE)
+            .flatMap { externalIds ->
+                jobPostingRepository.findAllByWantedAuthNoIn(externalIds).also { postings ->
+                    if (postings.isNotEmpty()) jobPostingRepository.fetchKeywordLists(postings.map { it.id!! })
+                }
+            }
+            .associateBy(JobPosting::wantedAuthNo)
+        val companies = CompanyResolver(results.map(JobFetchResult::company))
+
+        val createdIds = results.mapNotNull { result ->
+            val company = companies.resolve(result.company)
+            when (val posting = existing[result.externalId]) {
+                null -> jobPostingRepository.save(
+                    JobPosting(
+                        wantedAuthNo = result.externalId,
+                        sourceType = sourceType,
+                        isActive = result.isActive,
+                    ).apply { updateWork24Detail(detail = result.detail, company = company) }
+                ).takeIf(JobPosting::isActive)?.id
+                else -> {
+                    posting.isActive = result.isActive
+                    posting.updateWork24Detail(detail = result.detail, company = company)
+                    null
+                }
+            }
+        }
+
+        log.info("{} job_postings: inserted={}, updated={}", sourceType, results.size - existing.size, existing.size)
+        return createdIds
+    }
+
+    /** 수집 묶음의 회사를 사업자번호·회사명으로 한 번에 조회해 두고, 새로 만든 회사도 같은 묶음 안에서 재사용한다 */
+    private inner class CompanyResolver(profiles: List<CompanyFetchResult>) {
+        private val byBusinessNumber: MutableMap<String, Company> =
+            profiles.mapNotNullTo(mutableSetOf()) { it.businessNumber?.takeIf(String::isNotBlank) }
+                .chunked(IN_CLAUSE_CHUNK_SIZE)
+                .flatMap(jobCompanyRepository::findAllByBusinessNumberIn)
+                .associateByTo(mutableMapOf()) { it.businessNumber!! }
+
+        // 같은 이름의 회사가 여럿이면 먼저 만든 회사를 쓴다
+        private val byName: MutableMap<String, MutableList<Company>> =
+            profiles.mapNotNullTo(mutableSetOf()) { it.corpNm?.takeIf(String::isNotBlank) }
+                .chunked(IN_CLAUSE_CHUNK_SIZE)
+                .flatMap(jobCompanyRepository::findAllByCorpNmIn)
+                .sortedBy(Company::id)
+                .groupByTo(mutableMapOf()) { it.corpNm!! }
+
+        fun resolve(profile: CompanyFetchResult): Company? {
+            val corpNm = profile.corpNm?.takeIf(String::isNotBlank)
+            val businessNumber = profile.businessNumber?.takeIf(String::isNotBlank)
+
+            val company = when {
+                businessNumber != null -> byBusinessNumber[businessNumber]
+                    // 사업자번호가 다른 동명 회사를 가져가지 않도록 사업자번호가 없는 회사만 잇는다
+                    ?: corpNm?.let { name -> byName[name]?.firstOrNull { it.businessNumber == null } }
+                        ?.apply { this.businessNumber = businessNumber }
+                    ?: create(Company(businessNumber = businessNumber, corpNm = corpNm))
+                corpNm != null -> byName[corpNm]?.firstOrNull() ?: create(Company(corpNm = corpNm))
+                else -> null
+            } ?: return null
+
+            businessNumber?.let { byBusinessNumber[it] = company }
+            if (corpNm != null && company.corpNm != corpNm) company.corpNm = corpNm
+            profile.reperNm?.let { company.reperNm = it }
+            profile.totPsncnt?.let { company.totPsncnt = it }
+            profile.capitalAmt?.let { company.capitalAmt = it }
+            profile.yrSalesAmt?.let { company.yrSalesAmt = it }
+            profile.indTpCdNm?.let { company.indTpCdNm = it }
+            profile.busiCont?.let { company.busiCont = it }
+            profile.corpAddr?.let { company.corpAddr = it }
+            profile.homePg?.let { company.homePg = it }
+            profile.busiSize?.let { company.busiSize = it }
+            return company
+        }
+
+        private fun create(company: Company): Company =
+            jobCompanyRepository.save(company).also { saved ->
+                saved.corpNm?.let { byName.getOrPut(it, ::mutableListOf).add(saved) }
+            }
+    }
+
+    private sealed interface SnapshotGuard {
+        data object Skip : SnapshotGuard
+        data object Reconcile : SnapshotGuard
+        data class Dropped(val drop: SnapshotDrop) : SnapshotGuard
+    }
+}
+
+data class JobSyncOutcome(
+    val createdIds: List<Long>,
+    val snapshotDrop: SnapshotDrop? = null,
+)
+
+data class SnapshotDrop(
+    val snapshotSize: Int,
+    val missingActiveCount: Long,
+    val currentActiveCount: Long,
+)

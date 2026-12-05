@@ -2,10 +2,12 @@ package duit.server.domain.job.repository
 
 import com.querydsl.core.types.dsl.BooleanExpression
 import com.querydsl.core.types.dsl.Expressions
+import com.querydsl.core.types.dsl.StringPath
 import com.querydsl.jpa.JPAExpressions
 import com.querydsl.jpa.impl.JPAQueryFactory
 import duit.server.domain.job.dto.JobPostingCursor
 import duit.server.domain.job.dto.JobPostingCursorPaginationParam
+import duit.server.domain.job.dto.JobPostingDuplicateCandidate
 import duit.server.domain.job.dto.JobPostingSortField
 import duit.server.domain.job.entity.CloseType
 import duit.server.domain.job.entity.Company
@@ -14,9 +16,11 @@ import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.job.entity.QCompany
 import duit.server.domain.job.entity.QJobBookmark
 import duit.server.domain.job.entity.QJobPosting
+import duit.server.domain.job.entity.SourceType
 import duit.server.domain.job.entity.WorkRegion
 import org.springframework.stereotype.Repository
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 @Repository
 class JobPostingRepositoryImpl(
@@ -34,10 +38,11 @@ class JobPostingRepositoryImpl(
         currentUserId: Long?,
         cursor: JobPostingCursor?,
     ): List<JobPosting> {
+        val bookmarkedOnly = param.bookmarked && currentUserId != null
         val query = queryFactory
             .selectFrom(jobPosting)
             .apply {
-                if (param.bookmarked && currentUserId != null) {
+                if (bookmarkedOnly) {
                     join(jobPosting.bookmarks, jobBookmark)
                         .on(jobBookmark.user().id.eq(currentUserId))
                 }
@@ -47,7 +52,13 @@ class JobPostingRepositoryImpl(
         conditions += jobPosting.isActive.isTrue
         conditions += jobPosting.expiresAt.isNull
             .or(jobPosting.expiresAt.goe(LocalDate.now().atStartOfDay()))
+        // 직종코드는 고용24 코드다. 잡알리오 공고는 수집할 때 간호사 공고만 골라 저장한다
         conditions += jobPosting.jobsCd.`in`(JobPosting.NURSE_TARGET_JOB_CODES)
+            .or(jobPosting.sourceType.ne(SourceType.WORK24))
+        // 고용24와 겹치는 잡알리오 공고는 숨긴다. 사용자가 직접 북마크한 공고 목록에서는 그대로 보여 준다
+        if (!bookmarkedOnly) {
+            conditions += jobPosting.duplicateOfId.isNull
+        }
 
         if (!param.workRegions.isNullOrEmpty()) {
             conditions += buildWorkRegionCondition(param.workRegions)
@@ -114,6 +125,53 @@ class JobPostingRepositoryImpl(
             .fetch()
     }
 
+    override fun findActiveDuplicateCandidates(sourceType: SourceType): List<JobPostingDuplicateCandidate> =
+        fetchDuplicateCandidates(jobPosting.isActive.isTrue, jobPosting.sourceType.eq(sourceType))
+
+    override fun findActiveDuplicateTargets(
+        sourceType: SourceType,
+        expiresAts: Set<LocalDateTime>,
+        postedFrom: LocalDateTime,
+        postedTo: LocalDateTime,
+    ): List<JobPostingDuplicateCandidate> {
+        val openEnded = jobPosting.expiresAt.isNull.and(jobPosting.postedAt.between(postedFrom, postedTo))
+        val deadlineMatched = expiresAts.takeIf { it.isNotEmpty() }
+            ?.let { jobPosting.expiresAt.`in`(it).or(openEnded) }
+            ?: openEnded
+
+        return fetchDuplicateCandidates(
+            jobPosting.isActive.isTrue,
+            jobPosting.sourceType.eq(sourceType),
+            deadlineMatched,
+        )
+    }
+
+    // 본문 TEXT 컬럼을 읽지 않도록 판정에 쓰는 컬럼만 고른다
+    private fun fetchDuplicateCandidates(vararg conditions: BooleanExpression): List<JobPostingDuplicateCandidate> =
+        queryFactory
+            .select(
+                jobPosting.id,
+                jobPosting.wantedTitle,
+                jobCompany.corpNm,
+                jobPosting.postedAt,
+                jobPosting.expiresAt,
+                jobPosting.duplicateOfId,
+            )
+            .from(jobPosting)
+            .leftJoin(jobPosting.company(), jobCompany)
+            .where(*conditions)
+            .fetch()
+            .map { row ->
+                JobPostingDuplicateCandidate(
+                    id = row.get(jobPosting.id)!!,
+                    title = row.get(jobPosting.wantedTitle),
+                    companyName = row.get(jobCompany.corpNm),
+                    postedAt = row.get(jobPosting.postedAt)!!,
+                    expiresAt = row.get(jobPosting.expiresAt),
+                    duplicateOfId = row.get(jobPosting.duplicateOfId),
+                )
+            }
+
     private fun buildWorkRegionCondition(workRegions: List<WorkRegion>): BooleanExpression? =
         workRegions.flatMap { region ->
             val codeConditions = workRegionCodePrefixes[region].orEmpty()
@@ -122,7 +180,8 @@ class JobPostingRepositoryImpl(
             val textConditions = workRegionAliases[region].orEmpty()
                 .map { missingCodeCondition.and(buildWorkRegionTextCondition(it)) }
 
-            codeConditions + textConditions
+            codeConditions + textConditions +
+                listOfNotNull(buildAlioCodeCondition(jobPosting.regionCd, alioWorkRegionCodes[region]))
         }.reduceOrNull(BooleanExpression::or)
 
     private fun buildEmploymentTypeCondition(employmentTypes: List<EmploymentType>): BooleanExpression? =
@@ -134,8 +193,15 @@ class JobPostingRepositoryImpl(
             val textConditions = employmentTypeAliases[employmentType].orEmpty()
                 .map { missingCodeCondition.and(jobPosting.empTpNm.containsIgnoreCase(it)) }
 
-            codeConditions + textConditions
+            codeConditions + textConditions +
+                listOfNotNull(buildAlioCodeCondition(jobPosting.empTpCd, alioEmploymentTypeCodes[employmentType]))
         }.reduceOrNull(BooleanExpression::or)
+
+    // 잡알리오 공고는 regionCd·empTpCd 에 잡알리오 코드 목록(쉼표 구분, 예: R3010,R3014)을 그대로 저장한다
+    private fun buildAlioCodeCondition(column: StringPath, codes: List<String>?): BooleanExpression? =
+        codes?.map(column::contains)
+            ?.reduceOrNull(BooleanExpression::or)
+            ?.let { jobPosting.sourceType.eq(SourceType.ALIO).and(it) }
 
     private fun buildWorkRegionTextCondition(alias: String): BooleanExpression =
         listOf(
@@ -225,4 +291,33 @@ private val employmentTypeAliases = mapOf(
     EmploymentType.DISPATCH to listOf("파견직"),
     EmploymentType.INTERN to listOf("인턴"),
     EmploymentType.ETC to listOf("기타"),
+)
+
+// 잡알리오 코드표 (공공데이터포털 15125273 코드 정의서). R3027 전남광주는 광주와 전남 양쪽에 포함한다
+private val alioWorkRegionCodes = mapOf(
+    WorkRegion.SEOUL to listOf("R3010"),
+    WorkRegion.INCHEON to listOf("R3011"),
+    WorkRegion.DAEJEON to listOf("R3012"),
+    WorkRegion.DAEGU to listOf("R3013"),
+    WorkRegion.BUSAN to listOf("R3014"),
+    WorkRegion.GWANGJU to listOf("R3015", "R3027"),
+    WorkRegion.ULSAN to listOf("R3016"),
+    WorkRegion.GYEONGGI to listOf("R3017"),
+    WorkRegion.GANGWON to listOf("R3018"),
+    WorkRegion.CHUNGNAM to listOf("R3019"),
+    WorkRegion.CHUNGBUK to listOf("R3020"),
+    WorkRegion.GYEONGBUK to listOf("R3021"),
+    WorkRegion.GYEONGNAM to listOf("R3022"),
+    WorkRegion.JEONNAM to listOf("R3023", "R3027"),
+    WorkRegion.JEONBUK to listOf("R3024"),
+    WorkRegion.JEJU to listOf("R3025"),
+    WorkRegion.SEJONG to listOf("R3026"),
+    WorkRegion.ETC to listOf("R3030"),
+)
+
+// 무기계약직은 고용24의 "기간의 정함이 없는 근로계약"(10)과 같아 정규직으로 본다
+private val alioEmploymentTypeCodes = mapOf(
+    EmploymentType.FULL_TIME to listOf("R1010", "R1030"),
+    EmploymentType.CONTRACT to listOf("R1040"),
+    EmploymentType.INTERN to listOf("R1060", "R1070"),
 )

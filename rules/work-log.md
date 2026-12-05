@@ -8,14 +8,70 @@
 
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
- **마지막 작업일**: 2026-11-10
- **진행 중인 작업**: 행사 목록(V2) 행사일·모집일 범위 필터 (feat/event-date-range-filter → dev). 행사 다중 주최는 P-13(#164, V6)·P-14(#168, V7) 운영 배포 완료(2026-11-10), 남은 것은 P-15 (레거시 주최 필드, 클라이언트 전환 후). FCM 디바이스 토큰 보완(#165)·Testcontainers 1.21.4(#166) 운영 배포 완료. 다음은 `users.device_token` 컬럼 삭제. iOS 앱 FCM 토큰 미등록은 앱 쪽 Linear P-16 (앱 develop 에 수정 커밋 있음)
- **블로커**: 없음 (`user_device_tokens` 중복 정리·유니크 제약은 운영 적용 확인, 2026-11-10)
+ **마지막 작업일**: 2026-12-05
+ **진행 중인 작업**: 잡알리오(공공기관 채용정보) 간호사 공고 수집 운영 배포 (feat/alio-job-collection → dev → main). 운영 서버 `.env` 에 `ALIO_SERVICE_KEY` 추가 완료 (2026-12-05, 백업 `.env.bak-20261205`). 웹 상세의 출처 로고를 `sourceType` 으로 나누는 웹 수정이 남았다. 행사 날짜 범위 필터(#170)는 #171 로 운영 배포 완료. 행사 다중 주최 남은 단계는 P-15 (레거시 주최 필드, 클라이언트 전환 후). 다음은 `users.device_token` 컬럼 삭제. iOS 앱 FCM 토큰 미등록은 앱 쪽 Linear P-16
+ **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
- **브랜치**: feat/event-date-range-filter
- **신규 의존성**: 없음 (Flyway는 기존 build.gradle 활성화)
- **신규 env**: `application*.yml` 의 `ddl-auto: validate` + `flyway enabled`
+ **브랜치**: feat/alio-job-collection
+ **신규 의존성**: 없음
+ **신규 env**: `ALIO_SERVICE_KEY` (선택. 비어 있으면 잡알리오 수집만 건너뜀)
+
+## 2026-12-05 (잡알리오 간호사 공고 수집, 작업 시작 2026-11-16)
+
+**분류**: feature | db | api | perf | test | docs
+
+### 작업 내용
+- 공공데이터포털 15125273(재정경제부 공공기관 채용정보, 잡알리오)을 두 번째 채용 출처로 붙였다. `AlioJobFetcher` 가 진행 중 공고를 목록 API 한 번(1,000건/페이지)으로 받고, 간호사 공고만 골라 고용24와 같은 필드 구조로 저장한다
+- 간호사 공고 판정(`AlioNurseClassifier`): 잡알리오에는 간호사 직종 코드가 없어 제목과 신청자격 문장으로 고른다. 2025-11~2026-11 공고 약 11,700건으로 기준을 맞췄고, 2026-11-15 진행 중 497건 중 30건이 걸린다 (제목으로 24건, 신청자격으로 6건)
+- `job_postings.source_type`(WORK24, ALIO)·`duplicate_of_id` 추가 (V8). `job_sync_states.source_type` 은 ddl-auto 시절 ENUM('WORK24') 일 수 있어 VARCHAR 로 바꿨다 (V3 alarms.type 과 같은 문제)
+- 출처 간 중복: 동기화 끝에 활성 잡알리오 공고마다 같은 고용24 공고가 있는지 판정해(`JobPostingDuplicateMatcher`) `duplicate_of_id` 에 고용24 공고 ID 를 적는다. 목록에서는 숨기고, 북마크 목록과 상세는 그대로 보여 준다. 고용24 공고가 내려가면 표시를 지워 다시 보이게 한다
+- 판정 기준: 마감일이 같고(고용24가 채용시까지면 등록일 3일 이내), 기관명이 같거나 한쪽 기관명이 다른 쪽 기관명·제목에 들어 있고, 제목 2-gram 유사도 0.4 이상. 2026-11-15 데이터에서 실제 중복 1쌍은 0.59, 기관만 같은 다른 공고는 최대 0.35, 마감일만 같은 다른 공고는 최대 0.37 이었다
+- 구독 알림은 중복 판정 뒤에 보낸다. 고용24와 겹치는 잡알리오 공고, 이전 동기화에서 이미 알린 잡알리오 공고와 겹치는 새 고용24 공고는 알리지 않는다
+- 응답에 `sourceType` 을 더했다. 잡알리오 공고의 `dtlRecrContUrl` 은 잡알리오 공고 페이지(`job.alio.go.kr/recruitview.do?idx=`)다
+- 목록 필터에 잡알리오 지역·고용유형 코드를 대응시켰다. R3027 전남광주는 광주·전남 둘 다에 걸리고, 무기계약직은 정규직으로 본다
+
+### 기술적 결정
+- 동기화 구조를 나눴다. `JobSyncService` 는 트랜잭션 없이(NOT_SUPPORTED) 출처별로 외부 API 를 부르고, DB 반영은 `JobSyncWriter` 가 출처마다 트랜잭션 하나로 한다. 예전처럼 `syncAll` 전체를 트랜잭션 하나로 두면 두 번째 출처의 API 를 기다리는 동안 첫 출처가 잡은 커넥션을 계속 쥔다 (풀 10개). Discord 알림도 트랜잭션이 끝난 뒤 보낸다
+- 출처가 둘 이상이면 건너뛰던 누락 공고 비활성화를 출처마다 한다. 개수 세기·비활성화 모두 `source_type` 조건을 건다
+- 묶음 조회: 공고는 `wanted_auth_no IN`, 회사는 사업자번호·회사명 `IN` 으로 한 번에 읽는다 (1,000개 단위). 예전에는 공고마다 공고 1번, 회사 1~2번을 따로 읽어 고용24 541건 동기화에 SELECT 가 1,000개를 넘었다
+- 첨부·키워드 목록은 내용이 바뀔 때만 교체한다. 같은 값으로 clear/addAll 해도 Hibernate 는 행을 지우고 다시 넣는다
+- 사업자번호가 있는 공고는 사업자번호가 없는 동명 회사만 이어 받는다. 예전 코드는 이름만 같은 다른 회사의 사업자번호를 덮어썼고, 동명 회사가 둘이면 단건 조회 예외로 그 출처 동기화 전체가 실패했다
+- 잡알리오 상세 API 는 부르지 않는다. 목록에 본문이 다 있고, 상세에만 있는 첨부파일 목록은 지금 앱·웹이 쓰지 않는다 (잡알리오 공고 페이지에서 받을 수 있다). 동기화 한 번에 호출 1회라 개발계정 일일 한도(1,000회) 안이다
+- 식별자는 컬럼을 늘리지 않고 `wanted_auth_no` 에 `ALIO-{채용공시일련번호}` 를 넣었다. 고용24 구인인증번호(K로 시작)와 겹치지 않고 응답 스키마도 그대로다
+- `duplicate_of_id` 에는 FK 를 두지 않았다. 공고는 지우지 않고, 컬럼 추가만으로 끝나 MySQL 이 테이블을 다시 쓰지 않는다. 중복 표시는 JPQL 일괄 update 로 하고 `updated_at` 은 건드리지 않는다
+- 새 인덱스는 없다. 목록에 더한 조건(`duplicate_of_id IS NULL`, 출처별 직종 조건)은 기존 `(is_active, 정렬 컬럼, id)` 인덱스로 읽은 행에 거는 조건이다. 중복 판정은 `(is_active, expires_at)` 인덱스로 마감일이 같은 고용24 공고의 판정용 컬럼만 읽는다
+- 잡알리오 인증키는 URI 변수로 넣어 `+`·`/` 같은 문자도 인코딩되게 했고, 실패 로그에서는 가린다. 연결 5초, 읽기 30초 타임아웃
+
+### 구버전 클라이언트 호환
+- 응답 필드는 추가만 했다. 앱(1.5.0 이후)은 `sourceType` 을 읽고, 모르는 값이면 고용24 링크를 만들지 않고 `dtlRecrContUrl` 로 원문을 연다. 지금까지는 `sourceType` 이 없어 WORK24 로 읽었다
+- 웹은 `company` 가 객체여야 해서 잡알리오 공고도 기관을 회사로 저장한다. 웹 상세의 출처 로고는 고용24 로 고정이라 잡알리오 공고에도 고용24 로고가 보인다 (웹 수정 필요)
+- 앱은 `attachFileUrl` 을 이미지로 그리므로 잡알리오 공고는 비워 둔다. `collectPsncnt` 는 문자열 그대로다
+- 배포 전환 중 이전 버전 서버는 직종코드 조건 때문에 잡알리오 공고를 목록에 보여 주지 않는다. 그 사이 이전 버전 서버가 동기화를 돌리면 잡알리오 공고를 비활성화할 수 있지만 다음 동기화(3시간)에서 다시 살아난다. `source_type` 기본값 덕에 이전 버전 서버의 insert 는 고용24 로 남는다
+
+### 배포 준비
+- 운영 서버 `/home/vagom/duit-server/.env` 에 `ALIO_SERVICE_KEY`(공공데이터포털 일반 인증키) 추가 완료 (2026-12-05, 원본은 `.env.bak-20261205`). compose 는 CD 가 복사한다. 키가 없으면 잡알리오 수집만 건너뛰고 경고 로그를 남긴다
+- 운영 DB 는 V7 이고 `job_sync_states.source_type` 이 실제로 `ENUM('WORK24')` 였다 (2026-12-05 확인). V8 없이 잡알리오를 저장하면 동기화 상태 저장에서 실패한다
+- 배포 직후(ApplicationReady) 첫 동기화에서 진행 중인 잡알리오 간호사 공고(30건 안팎)가 새 공고로 들어온다. 고용24와 겹치지 않는 공고는 구독 알림이 나간다
+
+### 영향 범위
+- main: `SourceType`, `JobPosting`, `JobPostingResponse`, `JobPostingDuplicateCandidate`(신규), `JobPostingRepository`, `JobPostingRepositoryCustom`, `JobPostingRepositoryImpl`, `JobCompanyRepository`, `JobSyncService`, `JobSyncWriter`(신규), `JobPostingDuplicateMatcher`(신규), `infrastructure/external/job/alio/*`(신규), `V8__add_job_posting_source.sql`, `application.yml`, `docker/docker-compose.yml`
+- 테스트: `JobSyncServiceTest`(재작성), `JobSyncWriterTest`·`JobSyncWriterIntegrationTest`·`JobSyncQueryCountIntegrationTest`·`JobPostingDuplicateMatcherTest`·`AlioJobFetcherTest`·`AlioNurseClassifierTest`·`JobPostingSourceMigrationTest`(신규), `JobPostingRepositoryIntegrationTest`, `JobPostingControllerIntegrationTest`, `EnumColumnLengthTest`, `TestFixtures`, `EventHostIdDeprecationMigrationTest`(V7 테스트를 `target("7")` 로 고정. 마지막 버전까지 올리면 V8 이 이 테스트에 없는 `job_postings` 를 찾는다)
+- 문서: `rules/entities.md`, `rules/api-conventions.md`, `rules/work-log.md`
+
+### 검증
+- JDK 17, Docker(MySQL 8.0 Testcontainers) 있는 상태로 `./gradlew test`: 783 tests, 실패 0, 건너뜀 2 (V1 목록 비활성 테스트)
+- V8 마이그레이션: ENUM('WORK24') 인 `job_sync_states` 에 ALIO 저장, 기존 공고와 `source_type` 없이 넣은 공고가 WORK24 로 남는지 실제 MySQL 에서 확인 (`JobPostingSourceMigrationTest`)
+- SQL 수: 바뀐 것 없는 재동기화가 공고 20건, 80건 모두 SQL 9개 (`JobSyncQueryCountIntegrationTest`). 처음 측정에서는 80건이 168개였다. 테스트 프로필에는 `default_batch_fetch_size` 가 없어 첨부·키워드 목록을 공고마다 따로 읽었기 때문이다. 동기화 반영에서 두 목록을 미리 채우도록(첨부는 EntityGraph, 키워드는 fetch join 한 번) 바꿔 설정과 상관없이 일정하게 했다
+- 실제 잡알리오 API(2026-11-16): 호출 1회 0.9초, 진행 중 공고 중 간호사 공고 30건, 완전한 snapshot. 2026-11-15 수동 분석 결과(전용 24, 복합 6)와 같다
+- 2026-12-05 배포 전 재확인: 전체 테스트 783개 통과(실패 0, 건너뜀 2, MySQL 마이그레이션 테스트 포함). 실제 잡알리오 API 호출 1회 0.6초, 진행 중 공고 579건
+- 앱(duty-it release·develop)·웹(duty-it-web) 코드에서 공고 응답을 읽는 부분을 확인했다: 앱 `JobSourceType`(unknownEnumValue), 원문 링크 분기, `attachFileUrl` 이미지 렌더링, 웹 zod 스키마의 필수 `company`
+
+### 발견한 제약 조건
+- 잡알리오 목록 API 에 날짜 조건(`pbancBgngYmd`, `pbancEndYmd`)을 넣으면 진행 중 공고가 응답에서 빠진다. 진행 중 공고는 `ongoingYn=Y` 만으로 받는다
+- 학력 필터(`educationLevel`)는 표시 이름(`4년제졸` 등)으로 `eduNm` 을 찾는데, 고용24·잡알리오 모두 `대졸(4년)` 같은 원문이라 학력무관 말고는 거의 맞지 않는다. 이번 변경 전부터 있던 문제
+
+---
 
 ## 2026-11-10 (행사 목록 행사일·모집일 범위 필터)
 

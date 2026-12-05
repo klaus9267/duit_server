@@ -1,6 +1,7 @@
 package duit.server.domain.job.dto
 
 import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.job.entity.SourceType
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.LocalDateTime
 
@@ -9,8 +10,17 @@ data class JobPostingResponse(
     @Schema(description = "채용공고 ID", example = "1")
     val id: Long,
 
-    @Schema(description = "고용24 구인인증번호", example = "K123456")
+    @Schema(
+        description = "출처 공고 식별자. 고용24는 구인인증번호, 잡알리오는 `ALIO-{채용공시일련번호}`",
+        example = "K123456",
+    )
     val wantedAuthNo: String,
+
+    @Schema(
+        description = "수집 출처. 고용24 공고만 고용24 상세 페이지로 연결하고, 그 밖의 출처는 dtlRecrContUrl 로 원문을 연다",
+        example = "WORK24",
+    )
+    val sourceType: SourceType,
 
     @Schema(description = "공고 활성 여부", example = "true")
     val isActive: Boolean,
@@ -114,10 +124,10 @@ data class JobPostingResponse(
     @Schema(description = "검색 키워드 목록")
     val keywordList: List<String>,
 
-    @Schema(description = "상세모집내용 URL")
+    @Schema(description = "상세모집내용 URL. 잡알리오 공고는 잡알리오 공고 페이지")
     val dtlRecrContUrl: String?,
 
-    @Schema(description = "직종코드", example = "304000")
+    @Schema(description = "고용24 직종코드. 잡알리오 공고는 null", example = "304000")
     val jobsCd: String?,
 
     @Schema(description = "최소학력코드", example = "05")
@@ -126,10 +136,10 @@ data class JobPostingResponse(
     @Schema(description = "최대학력코드", example = "07")
     val maxEdubgIcd: String?,
 
-    @Schema(description = "근무지역코드", example = "11680")
+    @Schema(description = "근무지역코드. 고용24는 시군구 코드, 잡알리오는 지역 코드 목록(쉼표 구분, 예: R3010,R3014)", example = "11680")
     val regionCd: String?,
 
-    @Schema(description = "고용형태코드", example = "10")
+    @Schema(description = "고용형태코드. 고용24는 고용형태 코드, 잡알리오는 고용유형 코드 목록(쉼표 구분, 예: R1010,R1040)", example = "10")
     val empTpCd: String?,
 
     @Schema(description = "경력조건코드", example = "E")
@@ -165,7 +175,7 @@ data class JobPostingResponse(
     @Schema(description = "현재 사용자의 북마크 여부", example = "false")
     val isBookmarked: Boolean,
 
-    @Schema(description = "고용24 공고 등록 시각", example = "2026-04-16T00:00:00")
+    @Schema(description = "출처 공고 등록 시각 (잡알리오는 공고 시작일)", example = "2026-04-16T00:00:00")
     val postedAt: LocalDateTime,
 
     @Schema(description = "정렬용 접수 마감 시각. 채용시까지/상시 공고는 null", example = "2026-04-30T00:00:00")
@@ -181,6 +191,7 @@ data class JobPostingResponse(
         fun from(jobPosting: JobPosting, isBookmarked: Boolean = false) = JobPostingResponse(
             id = jobPosting.id!!,
             wantedAuthNo = jobPosting.wantedAuthNo,
+            sourceType = jobPosting.sourceType,
             isActive = jobPosting.isActive,
             company = jobPosting.company?.let { JobCompanyResponse.from(it) },
             jobsNm = jobPosting.jobsNm,
