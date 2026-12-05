@@ -69,7 +69,7 @@ class EventHostIdDeprecationMigrationTest {
             "INSERT INTO event_hosts (event_id, host_id, sort_order) VALUES (2, 2, 0)",
         )
 
-        migrate()
+        migrate(target = "7")
 
         assertThat(rows(HOST_ID_COLUMN)).isEmpty()
         assertThat(rows(HOST_ID_INDEXES)).isEmpty()

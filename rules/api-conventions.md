@@ -129,7 +129,11 @@ fun publicEndpoint() = ...
 - 고용24 상세 응답은 DB에 저장된 구조화 필드 기준으로 만들고, `corpInfo`는 `company` 연관 엔티티에서 복원한다
 - 우리 서비스 메타 정보는 `id`, `wantedAuthNo`, `isBookmarked`, 정렬 기준인 `postedAt`/`expiresAt`/`salaryMin`, `createdAt`, `updatedAt`처럼 최소 필드만 루트에 둔다
 - 목록 API는 가벼운 summary DTO를 유지하고, 상세 API만 `wantedDtl` 기반 richer payload를 내려준다
-- 채용공고 목록 API는 간호사가 대상에 포함된 고용24 직종코드(`304000`, `304001`, `304002`)만 노출한다. 간호조무사 코드 `307500`은 제외한다
+- 채용공고 목록 API는 고용24 공고 중 간호사가 대상에 포함된 직종코드(`304000`, `304001`, `304002`) 공고만 노출한다. 간호조무사 코드 `307500`은 제외한다. 잡알리오 공고는 수집할 때 간호사 공고만 골라 저장하므로 직종코드 조건을 걸지 않는다
+- 응답에 `sourceType`(`WORK24`, `ALIO`)이 있다. 앱은 1.5.0 부터 이 값을 읽고, 모르는 값이면 고용24 링크를 만들지 않고 `dtlRecrContUrl` 로 원문을 연다. 출처를 추가할 때도 기존 필드의 타입과 null 여부는 바꾸지 않는다 (웹은 `company` 가 객체여야 하고, 앱은 `collectPsncnt` 를 문자열로 읽는다)
+- 잡알리오 공고: `wantedAuthNo` = `ALIO-{채용공시일련번호}`, `dtlRecrContUrl` = 잡알리오 공고 페이지(`https://job.alio.go.kr/recruitview.do?idx=`), `jobsCd`·급여 필드 = null, `regionCd`·`empTpCd` = 잡알리오 코드 목록(쉼표 구분). 첨부 이미지가 아닌 파일은 `attachFileUrl` 에 넣지 않는다 (앱이 이미지로 그린다)
+- 고용24와 같은 공고로 판정된 잡알리오 공고(`duplicateOfId` 있음)는 목록에서 숨긴다. 고용24 공고가 우선이다. 북마크 목록(`bookmarked=true`)과 상세 조회에서는 그대로 보여 준다
+- 잡알리오 공고 필터: `workRegions` 는 지역 코드(R3010 서울 ~ R3026 세종, R3030 해외 = ETC)로 맞추고, R3027 전남광주는 GWANGJU·JEONNAM 둘 다에 걸린다. `employmentTypes` 는 R1010 정규직·R1030 무기계약직 = FULL_TIME, R1040 비정규직 = CONTRACT, R1060·R1070 청년인턴 = INTERN. 잡알리오에는 급여가 없어 `salaryType` 필터에 걸리지 않고 급여순 정렬에서는 맨 뒤에 온다
 - `JobPostingResponse`는 별도 이름 변환보다 `JobPosting` 엔티티 필드명을 최대한 그대로 따른다. 예: `wantedTitle`, `jobsNm`, `workRegion`, `empTpNm`
 - 응답 DTO에 축약 필드가 포함되면 `@Schema(description = ...)`로 의미를 반드시 명시한다. 예: `minEdubgIcd`, `staAreaRegionCd`, `mltsvcExcHope`
 
