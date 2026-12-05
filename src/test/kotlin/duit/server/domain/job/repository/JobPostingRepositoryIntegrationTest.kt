@@ -1,7 +1,10 @@
 package duit.server.domain.job.repository
 
 import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.job.entity.JobPostingWork24Detail
+import duit.server.domain.job.entity.SourceType
 import duit.server.support.IntegrationTestSupport
+import duit.server.support.fixture.TestFixtures
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -25,12 +28,14 @@ class JobPostingRepositoryIntegrationTest : IntegrationTestSupport() {
 
         assertThat(
             jobPostingRepository.countMissingActivePostings(
+                sourceType = SourceType.WORK24,
                 activeExternalIds = setOf(retained.wantedAuthNo),
                 snapshotStartedAt = reconciledAt,
             )
         ).isEqualTo(1)
 
         val deactivated = jobPostingRepository.deactivateMissingActivePostings(
+            sourceType = SourceType.WORK24,
             activeExternalIds = setOf(retained.wantedAuthNo),
             snapshotStartedAt = reconciledAt,
         )
@@ -45,6 +50,23 @@ class JobPostingRepositoryIntegrationTest : IntegrationTestSupport() {
             assertThat(it.isActive).isFalse()
             assertThat(it.updatedAt).isNotEqualTo(reconciledAt)
         }
+    }
+
+    @Test
+    fun `한 출처의 active snapshot 은 다른 출처 공고를 비활성화하지 않는다`() {
+        val work24 = jobPostingRepository.save(JobPosting(wantedAuthNo = "K-WORK24"))
+        val alio = jobPostingRepository.save(TestFixtures.alioJobPosting(serialNumber = 1L))
+        val reconciledAt = LocalDateTime.now().plusMinutes(1).withNano(0)
+
+        assertThat(jobPostingRepository.countBySourceTypeAndIsActiveTrue(SourceType.WORK24)).isEqualTo(1)
+        assertThat(
+            jobPostingRepository.countMissingActivePostings(SourceType.WORK24, setOf("K-OTHER"), reconciledAt)
+        ).isEqualTo(1)
+
+        jobPostingRepository.deactivateMissingActivePostings(SourceType.WORK24, setOf("K-OTHER"), reconciledAt)
+
+        assertThat(jobPostingRepository.findById(work24.id!!).orElseThrow().isActive).isFalse()
+        assertThat(jobPostingRepository.findById(alio.id!!).orElseThrow().isActive).isTrue()
     }
 
     @Test
@@ -65,12 +87,14 @@ class JobPostingRepositoryIntegrationTest : IntegrationTestSupport() {
 
         assertThat(
             jobPostingRepository.countMissingActivePostings(
+                sourceType = SourceType.WORK24,
                 activeExternalIds = setOf(retained.wantedAuthNo),
                 snapshotStartedAt = snapshotStartedAt,
             )
         ).isZero()
 
         val deactivated = jobPostingRepository.deactivateMissingActivePostings(
+            sourceType = SourceType.WORK24,
             activeExternalIds = setOf(retained.wantedAuthNo),
             snapshotStartedAt = snapshotStartedAt,
         )
@@ -79,6 +103,57 @@ class JobPostingRepositoryIntegrationTest : IntegrationTestSupport() {
         jobPostingRepository.findById(concurrentlyUpdated.id!!).orElseThrow().also {
             assertThat(it.isActive).isTrue()
             assertThat(it.updatedAt).isEqualTo(newerUpdatedAt)
+        }
+    }
+
+    @Test
+    fun `중복 판정 대상은 마감일이 같거나 마감일 없이 등록일 범위 안인 같은 출처 활성 공고만 고른다`() {
+        val deadline = LocalDateTime.of(2026, 11, 17, 0, 0)
+        val posted = LocalDateTime.of(2026, 11, 2, 0, 0)
+        fun work24(wantedAuthNo: String, expiresAt: LocalDateTime?, postedAt: LocalDateTime = posted, isActive: Boolean = true) =
+            jobPostingRepository.save(
+                JobPosting(wantedAuthNo = wantedAuthNo, isActive = isActive).apply {
+                    updateWork24Detail(
+                        JobPostingWork24Detail(wantedTitle = wantedAuthNo, expiresAt = expiresAt, postedAt = postedAt),
+                        company = TestFixtures.company(corpNm = "기관-$wantedAuthNo"),
+                    )
+                }
+            )
+
+        val sameDeadline = work24("K-SAME", deadline)
+        val openEndedInRange = work24("K-OPEN-IN", null, posted.plusDays(1))
+        work24("K-OPEN-OUT", null, posted.plusDays(10))
+        work24("K-OTHER-DEADLINE", deadline.plusDays(1))
+        work24("K-INACTIVE", deadline, isActive = false)
+        jobPostingRepository.save(TestFixtures.alioJobPosting(serialNumber = 2L, postedAt = posted, expiresAt = deadline))
+        entityManager.flush()
+        entityManager.clear()
+
+        val targets = jobPostingRepository.findActiveDuplicateTargets(
+            sourceType = SourceType.WORK24,
+            expiresAts = setOf(deadline),
+            postedFrom = posted.minusDays(3),
+            postedTo = posted.plusDays(3),
+        )
+
+        assertThat(targets.map { it.id }).containsExactlyInAnyOrder(sameDeadline.id, openEndedInRange.id)
+        assertThat(targets.first { it.id == sameDeadline.id }.companyName).isEqualTo("기관-K-SAME")
+        assertThat(jobPostingRepository.findActiveDuplicateCandidates(SourceType.ALIO).map { it.title })
+            .containsExactly("국립중앙의료원 신규간호사 채용 공고")
+    }
+
+    @Test
+    fun `중복 표시는 updatedAt 을 바꾸지 않는다`() {
+        val alio = jobPostingRepository.save(TestFixtures.alioJobPosting(serialNumber = 3L))
+        entityManager.flush()
+        entityManager.clear()
+        val updatedAt = jobPostingRepository.findById(alio.id!!).orElseThrow().updatedAt
+
+        jobPostingRepository.updateDuplicateOf(listOf(alio.id!!), 42L)
+
+        jobPostingRepository.findById(alio.id!!).orElseThrow().also {
+            assertThat(it.duplicateOfId).isEqualTo(42L)
+            assertThat(it.updatedAt).isEqualTo(updatedAt)
         }
     }
 }

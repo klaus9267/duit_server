@@ -38,6 +38,7 @@ services:
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID}
       FIREBASE_KEY_JSON: ${FIREBASE_KEY_JSON}
       WORK24_KEY: ${WORK24_KEY}
+      ALIO_SERVICE_KEY: ${ALIO_SERVICE_KEY:-}
     restart: unless-stopped
     networks:
       - duit-network-prod
@@ -87,6 +88,7 @@ services:
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID}
       FIREBASE_KEY_JSON: ${FIREBASE_KEY_JSON}
       WORK24_KEY: ${WORK24_KEY}
+      ALIO_SERVICE_KEY: ${ALIO_SERVICE_KEY:-}
     restart: unless-stopped
     networks:
       - duit-network-prod

@@ -19,12 +19,15 @@ import duit.server.domain.job.entity.CompanyBookmark
 import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.job.entity.JobPostingWork24Detail
 import duit.server.domain.job.entity.SalaryType
+import duit.server.domain.job.entity.SourceType
 import duit.server.domain.job.entity.WorkRegion
 import duit.server.domain.user.entity.AlarmSettings
 import duit.server.domain.user.entity.ProviderType
 import duit.server.domain.user.entity.User
 import duit.server.domain.view.entity.View
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 object TestFixtures {
 
@@ -189,6 +192,42 @@ object TestFixtures {
                 workdayWorkhrCont = workHoursPerWeek?.let { "주 ${it}시간" },
             ),
             company = Company(corpNm = companyName)
+        )
+    }
+
+    /** 잡알리오 수집기가 만드는 모양 그대로의 공고. 코드 목록은 쉼표 구분 잡알리오 코드 */
+    fun alioJobPosting(
+        serialNumber: Long = System.nanoTime(),
+        title: String = "국립중앙의료원 신규간호사 채용 공고",
+        institutionName: String = "국립중앙의료원",
+        regionCodes: String = "R3010",
+        regionNames: String = "서울",
+        hireTypeCodes: String = "R1010",
+        hireTypeNames: String = "정규직",
+        postedAt: LocalDateTime = LocalDateTime.now().minusDays(1).truncatedTo(ChronoUnit.DAYS),
+        expiresAt: LocalDateTime = LocalDateTime.now().plusDays(10).truncatedTo(ChronoUnit.DAYS),
+        isActive: Boolean = true,
+        duplicateOfId: Long? = null,
+    ): JobPosting = JobPosting(
+        wantedAuthNo = "ALIO-$serialNumber",
+        sourceType = SourceType.ALIO,
+        isActive = isActive,
+        duplicateOfId = duplicateOfId,
+    ).apply {
+        updateWork24Detail(
+            detail = JobPostingWork24Detail(
+                jobsNm = "간호사",
+                wantedTitle = title,
+                receiptCloseDt = expiresAt.format(DateTimeFormatter.BASIC_ISO_DATE),
+                expiresAt = expiresAt,
+                postedAt = postedAt,
+                empTpNm = hireTypeNames,
+                workRegion = regionNames,
+                dtlRecrContUrl = "https://job.alio.go.kr/recruitview.do?idx=$serialNumber",
+                regionCd = regionCodes,
+                empTpCd = hireTypeCodes,
+            ),
+            company = Company(corpNm = institutionName),
         )
     }
 

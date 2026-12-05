@@ -793,6 +793,102 @@ class JobPostingControllerIntegrationTest : IntegrationTestSupport() {
     }
 
     @Nested
+    @DisplayName("잡알리오 공고")
+    inner class AlioJobPostings {
+
+        private fun persistAlio(
+            title: String,
+            regionCodes: String = "R3010",
+            hireTypeCodes: String = "R1010",
+            duplicateOfId: Long? = null,
+        ) = TestFixtures.alioJobPosting(
+            title = title,
+            regionCodes = regionCodes,
+            hireTypeCodes = hireTypeCodes,
+            duplicateOfId = duplicateOfId,
+        ).also(entityManager::persist)
+
+        private fun listedTitles(vararg params: Pair<String, String>, authorization: String? = null): List<String> {
+            val request = get("/api/v1/job-postings").param("size", "50")
+                .apply { params.forEach { (name, value) -> param(name, value) } }
+                .apply { authorization?.let { header("Authorization", it) } }
+            return responseTitles(mockMvc.perform(request).andExpect(status().isOk).andReturn().response.contentAsString)
+        }
+
+        @Test
+        fun `잡알리오 공고는 출처와 잡알리오 공고 페이지 주소로 내려간다`() {
+            val posting = persistAlio("잡알리오테스트 신규간호사 채용")
+            entityManager.flush()
+            entityManager.clear()
+
+            mockMvc.perform(get("/api/v1/job-postings").param("searchKeyword", "잡알리오테스트"))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].sourceType").value("ALIO"))
+                .andExpect(jsonPath("$.content[0].wantedAuthNo").value(posting.wantedAuthNo))
+                .andExpect(jsonPath("$.content[0].dtlRecrContUrl").value(posting.dtlRecrContUrl!!))
+                .andExpect(jsonPath("$.content[0].jobsCd").doesNotExist())
+                .andExpect(jsonPath("$.content[0].company.corpNm").value("국립중앙의료원"))
+
+            mockMvc.perform(get("/api/v1/job-postings").param("searchKeyword", "서울 정규직 간호사"))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.content[0].sourceType").value("WORK24"))
+        }
+
+        @Test
+        fun `고용24와 겹치는 잡알리오 공고는 목록에서 숨기고 북마크 목록과 상세 조회에서는 보여 준다`() {
+            val work24 = TestFixtures.jobPosting(title = "잡알리오테스트 고용24 원본").also(entityManager::persist)
+            entityManager.flush()
+            val duplicate = persistAlio("잡알리오테스트 겹친 공고", duplicateOfId = work24.id)
+            entityManager.persist(TestFixtures.jobBookmark(user1, duplicate))
+            entityManager.flush()
+            entityManager.clear()
+
+            assertThat(listedTitles("searchKeyword" to "잡알리오테스트"))
+                .containsExactly("잡알리오테스트 고용24 원본")
+            assertThat(
+                listedTitles(
+                    "searchKeyword" to "잡알리오테스트",
+                    "bookmarked" to "true",
+                    authorization = authHeader(user1.id!!),
+                )
+            ).containsExactly("잡알리오테스트 겹친 공고")
+            mockMvc.perform(get("/api/v1/job-postings/{id}", duplicate.id!!))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.sourceType").value("ALIO"))
+        }
+
+        @Test
+        fun `지역 필터 - 잡알리오 지역 코드는 여러 지역과 전남광주 통합 지역을 모두 매칭한다`() {
+            persistAlio("잡알리오테스트 서울부산", regionCodes = "R3010,R3014")
+            persistAlio("잡알리오테스트 전남광주", regionCodes = "R3027")
+            entityManager.flush()
+            entityManager.clear()
+
+            fun titlesIn(region: String) = listedTitles("searchKeyword" to "잡알리오테스트", "workRegions" to region)
+
+            assertThat(titlesIn("BUSAN")).containsExactly("잡알리오테스트 서울부산")
+            assertThat(titlesIn("GWANGJU")).containsExactly("잡알리오테스트 전남광주")
+            assertThat(titlesIn("JEONNAM")).containsExactly("잡알리오테스트 전남광주")
+            assertThat(titlesIn("DAEGU")).isEmpty()
+        }
+
+        @Test
+        fun `고용형태 필터 - 잡알리오 무기계약직은 정규직, 비정규직은 계약직으로 매칭한다`() {
+            persistAlio("잡알리오테스트 무기계약직", hireTypeCodes = "R1030")
+            persistAlio("잡알리오테스트 비정규직", hireTypeCodes = "R1040")
+            entityManager.flush()
+            entityManager.clear()
+
+            fun titlesOf(type: String) = listedTitles("searchKeyword" to "잡알리오테스트", "employmentTypes" to type)
+
+            assertThat(titlesOf("FULL_TIME")).containsExactly("잡알리오테스트 무기계약직")
+            assertThat(titlesOf("CONTRACT")).containsExactly("잡알리오테스트 비정규직")
+            assertThat(titlesOf("PART_TIME")).isEmpty()
+        }
+    }
+
+    @Nested
     @DisplayName("GET /api/v1/job-postings/{id}")
     inner class GetJobPostingDetail {
 
