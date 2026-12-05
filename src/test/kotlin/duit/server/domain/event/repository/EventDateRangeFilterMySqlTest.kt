@@ -3,7 +3,6 @@ package duit.server.domain.event.repository
 import duit.server.domain.common.dto.pagination.PaginationField
 import duit.server.domain.event.dto.EventCursorPaginationParam
 import duit.server.domain.event.dto.EventSearchFilter
-import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
 import duit.server.domain.host.entity.Host
@@ -23,6 +22,7 @@ import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 
 /**
  * 조회수 정렬은 MySQL 전용 native SQL(FORCE INDEX)이라 H2 테스트로는 돌지 않는다.
@@ -107,19 +107,17 @@ class EventDateRangeFilterMySqlTest : IntegrationTestSupport() {
     }
 
     @Test
-    fun `북마크 달력 쿼리는 MySQL 에서도 DISTINCT 와 COALESCE 정렬을 함께 쓴다`() {
+    fun `달력 쿼리는 MySQL 에서도 기간이 걸친 행사를 고르고 행사 기간 없는 행사를 모집 시작 자리에 정렬한다`() {
         persist("달력 행사기간 없음", views = 0, startAt = null, recruitmentStartAt = at(10, 28), recruitmentEndAt = at(11, 4))
-        val user = TestFixtures.user(email = "calendar@example.com", providerId = "mysql-calendar").also(entityManager::persist)
-        listOf("달력 행사기간 없음", "11/01~11/03", "11/05 하루").forEach { key ->
-            entityManager.persist(TestFixtures.bookmark(user = user, event = entityManager.find(Event::class.java, ids[key])))
-        }
         entityManager.flush()
         entityManager.clear()
 
-        val start = LocalDateTime.of(2031, 11, 1, 0, 0)
-        val november = eventRepository.findEvents4Calendar(user.id!!, start, start.plusMonths(1).minusNanos(1), null)
+        val november = eventRepository.findCalendarEvents(YearMonth.of(2031, 11))
 
-        assertThat(november.map { it.id }).containsExactly(ids["달력 행사기간 없음"], ids["11/01~11/03"], ids["11/05 하루"])
+        // 12/01 행사는 모집(10/01~10/10)도 11월에 걸치지 않아 빠진다
+        assertThat(november.map { it.id }).containsExactly(
+            ids["10/25~11/10"], ids["달력 행사기간 없음"], ids["11/01~11/03"], ids["11/05 하루"], ids["11/20~11/22"]
+        )
     }
 
     @Test

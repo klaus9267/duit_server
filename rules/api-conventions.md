@@ -16,7 +16,7 @@ api/v{version}/{resource}
 - **복수형**: `events`, `users`, `hosts`, `bookmarks`, `alarms`
 - **서브리소스**: `api/v1/events/{eventId}/approve`
 - **배치 작업**: `/batch` 접미사 — `api/v1/events/batch`, `api/v1/hosts/batch`
-- **특수 엔드포인트**: `api/v1/events/calendar`, `api/v2/events/count`
+- **특수 엔드포인트**: `api/v1/events/calendar`, `api/v1/job-postings/calendar`, `api/v2/events/count`
 
 ### 전체 엔드포인트 매핑
 
@@ -366,6 +366,15 @@ fun createEvent(
 - 생성/수정 요청의 `startAt` 은 선택이다. 비우면 `recruitmentEndAt` 필수, `endAt` 은 넣을 수 없다 (400, `fieldErrors` 에 사유)
 - 응답(v1·v2)의 `startAt` 은 null 이 될 수 있다. 앱은 출시 버전(1.6.0)부터 null 을 처리한다. 웹(duty-it-web)은 zod 스키마·더보기 응답 검사가 `startAt` 을 문자열로 요구하므로 웹을 먼저 고쳐 배포해야 한다
 - v2 목록: START_DATE 정렬과 `eventDateFrom/To` 필터는 이런 행사를 뺀다 (RECRUITMENT_DEADLINE 정렬이 마감 없는 행사를 빼는 것과 같은 규칙). 최신순·조회수순·모집 마감순·`recruitmentDateFrom/To` 에는 나온다
-- `GET /api/v1/events/calendar`: 행사 기간이 있으면 그 달에 시작하는 행사, 없으면 모집 기간이 그 달과 겹치는 행사. 정렬은 COALESCE(행사 시작, 모집 시작, 모집 마감) 순 (앱 캘린더가 이런 행사를 모집 기간으로 그린다)
+- `GET /api/v1/events/calendar`: 모집 기간이 그 달과 겹치면 나온다 (아래 "달력"). 정렬은 COALESCE(행사 시작, 모집 시작, 모집 마감) 순 (앱 캘린더가 이런 행사를 모집 기간으로 그린다)
 - v1 목록(`GET /api/v1/events`)은 이런 행사의 행사일을 모집 마감으로 보고, 시작일 정렬에서는 맨 뒤로 보낸다
 - 행사 시작 알림(EVENT_START)은 보내지 않는다. 모집 시작·마감 알림은 그대로
+
+### 달력 (행사·채용공고)
+- `GET /api/v1/events/calendar?year&month[&type][&bookmarked]`, `GET /api/v1/job-postings/calendar?year&month[&bookmarked]`. 한 달 치를 페이지네이션 없이 배열로 준다
+- `bookmarked` 기본값: 행사는 `true`(예전 북마크 전용 달력과 호환, 스토어 앱은 이 파라미터를 보내지 않는다), 공고는 `false`(목록 API 와 같음). `bookmarked=true` 는 로그인 필요 — 경로는 permitAll 이고 서비스가 `AuthenticationCredentialsNotFoundException` 으로 401 을 낸다. `false` 는 비로그인도 되고, 로그인하면 `isBookmarked` 를 채운다
+- 행사: 행사 기간(시작~종료, 종료가 없으면 시작일 하루)이나 모집 기간이 그 달에 걸치면 포함한다. 달력의 모집 기간은 모집 시작~마감이고, 한쪽만 있으면 그 날 하루, 둘 다 없으면 없다. v2 목록 날짜 필터의 모집 기간 규칙(비어 있는 끝을 열어 둠)을 쓰지 않는 이유: 모집 시작일이 없는 행사가 지난 모든 달에 나타난다. 행사 기간이 없는 행사는 모집 기간으로만 걸린다. 승인 대기 제외. 정렬은 COALESCE(행사 시작, 모집 시작, 모집 마감), id
+- 행사 조회·캐시: 그 달 승인된 행사 전체를 `event-calendar` 캐시에 달마다 하나 둔다 (TTL 5분, `EventCacheEvictService.evictAll` 이 비움). 유형 필터와 북마크 달력은 이 목록을 메모리에서 거르고, `isBookmarked` 는 `BookmarkedEventIdsCache` 로 덧입힌다. 두 캐시가 맞으면 DB 를 보지 않는다. 캐시 I/O 는 트랜잭션 밖에서 한다 (D-027, `CacheIoOutsideTransactionIntegrationTest`). SQL 은 주최·조회수까지 fetch join 한 1개(DISTINCT 없음)이고, 기간 겹침을 OR 로 묻기 때문에 인덱스로 좁혀지지 않아 events 를 전부 읽는다 (MySQL 8 실측: 1천 건 3ms, 5만 건 130ms)
+- 공고 조회·캐시: 전체 달력은 `job-calendar` 캐시에 달마다 하나 둔다 (TTL 10분, `JobSyncService.syncAll` 이 끝나면 비움). `isBookmarked` 는 사용자의 공고 북마크 ID 를 `uq_job_bookmark_user_job` 인덱스만으로 읽어 덧입힌다. 공고 ID 수백 개를 IN 으로 넘기지 않는다. 북마크 달력은 겹친 잡알리오 공고도 보여 줘서 전체 달력의 부분집합이 아니므로 캐시하지 않고, `job_bookmarks(user_id)` 에서 출발하는 조인으로 읽는다 (0.2ms). 전체 달력 SQL 은 `is_active=1` 인덱스로 활성 공고만 읽으므로 비활성 공고가 쌓여도 느려지지 않는다 (활성 1.4천 건 6ms)
+- 공고: 등록일(`postedAt`)이나 마감일(`expiresAt`)이 그 달에 있으면 포함하고, 앱은 두 날짜에 각각 표시한다. 채용시까지·상시 공고는 등록일에만 나온다. 노출 조건은 목록과 같고(`JobPostingRepositoryImpl.listedConditions`), 목록과 달리 마감이 지난 공고를 빼지 않는다 — 달력은 지난 날짜도 그린다. 비활성(출처에서 내려간) 공고는 빠지므로 지난 달일수록 적게 나온다
+- 공고 응답은 달력 전용 DTO `JobPostingCalendarResponse`(id, wantedTitle, corpNm, sourceType, receiptCloseDt, postedAt, expiresAt, isBookmarked). 본문 TEXT 컬럼을 읽지 않게 필요한 컬럼만 고른다. 상세는 `GET /api/v1/job-postings/{id}`

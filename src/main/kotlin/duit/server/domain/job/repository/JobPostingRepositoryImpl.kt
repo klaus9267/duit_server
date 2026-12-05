@@ -5,6 +5,7 @@ import com.querydsl.core.types.dsl.Expressions
 import com.querydsl.core.types.dsl.StringPath
 import com.querydsl.jpa.JPAExpressions
 import com.querydsl.jpa.impl.JPAQueryFactory
+import duit.server.domain.job.dto.JobPostingCalendarResponse
 import duit.server.domain.job.dto.JobPostingCursor
 import duit.server.domain.job.dto.JobPostingCursorPaginationParam
 import duit.server.domain.job.dto.JobPostingDuplicateCandidate
@@ -21,6 +22,7 @@ import duit.server.domain.job.entity.WorkRegion
 import org.springframework.stereotype.Repository
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 
 @Repository
 class JobPostingRepositoryImpl(
@@ -49,16 +51,9 @@ class JobPostingRepositoryImpl(
             }
 
         val conditions = mutableListOf<BooleanExpression?>()
-        conditions += jobPosting.isActive.isTrue
+        conditions += listedConditions(bookmarkedOnly)
         conditions += jobPosting.expiresAt.isNull
             .or(jobPosting.expiresAt.goe(LocalDate.now().atStartOfDay()))
-        // 직종코드는 고용24 코드다. 잡알리오 공고는 수집할 때 간호사 공고만 골라 저장한다
-        conditions += jobPosting.jobsCd.`in`(JobPosting.NURSE_TARGET_JOB_CODES)
-            .or(jobPosting.sourceType.ne(SourceType.WORK24))
-        // 고용24와 겹치는 잡알리오 공고는 숨긴다. 사용자가 직접 북마크한 공고 목록에서는 그대로 보여 준다
-        if (!bookmarkedOnly) {
-            conditions += jobPosting.duplicateOfId.isNull
-        }
 
         if (!param.workRegions.isNullOrEmpty()) {
             conditions += buildWorkRegionCondition(param.workRegions)
@@ -124,6 +119,53 @@ class JobPostingRepositoryImpl(
             .limit(param.size.toLong() + 1)
             .fetch()
     }
+
+    // 목록과 노출 조건이 같다. 다만 달력은 지난 날짜도 그리므로 마감이 지난 공고를 빼지 않는다
+    override fun findCalendarJobPostings(month: YearMonth, bookmarkedBy: Long?): List<JobPostingCalendarResponse> {
+        val from = month.atDay(1).atStartOfDay()
+        val until = month.plusMonths(1).atDay(1).atStartOfDay()
+
+        return queryFactory
+            .select(
+                jobPosting.id,
+                jobPosting.wantedTitle,
+                jobCompany.corpNm,
+                jobPosting.sourceType,
+                jobPosting.receiptCloseDt,
+                jobPosting.postedAt,
+                jobPosting.expiresAt,
+            )
+            .from(jobPosting)
+            .leftJoin(jobPosting.company(), jobCompany)
+            .apply { bookmarkedBy?.let { join(jobPosting.bookmarks, jobBookmark).on(jobBookmark.user().id.eq(it)) } }
+            .where(
+                *listedConditions(bookmarkedOnly = bookmarkedBy != null).toTypedArray(),
+                jobPosting.postedAt.goe(from).and(jobPosting.postedAt.lt(until))
+                    .or(jobPosting.expiresAt.goe(from).and(jobPosting.expiresAt.lt(until))),
+            )
+            .orderBy(jobPosting.postedAt.asc(), jobPosting.id.asc())
+            .fetch()
+            .map { row ->
+                JobPostingCalendarResponse(
+                    id = row.get(jobPosting.id)!!,
+                    wantedTitle = row.get(jobPosting.wantedTitle),
+                    corpNm = row.get(jobCompany.corpNm),
+                    sourceType = row.get(jobPosting.sourceType)!!,
+                    receiptCloseDt = row.get(jobPosting.receiptCloseDt),
+                    postedAt = row.get(jobPosting.postedAt)!!,
+                    expiresAt = row.get(jobPosting.expiresAt),
+                )
+            }
+    }
+
+    // 목록·달력 공통 노출 조건
+    private fun listedConditions(bookmarkedOnly: Boolean): List<BooleanExpression> = listOfNotNull(
+        jobPosting.isActive.isTrue,
+        // 직종코드는 고용24 코드다. 잡알리오 공고는 수집할 때 간호사 공고만 골라 저장한다
+        jobPosting.jobsCd.`in`(JobPosting.NURSE_TARGET_JOB_CODES).or(jobPosting.sourceType.ne(SourceType.WORK24)),
+        // 고용24와 겹치는 잡알리오 공고는 숨긴다. 사용자가 직접 북마크한 공고 목록에서는 그대로 보여 준다
+        jobPosting.duplicateOfId.isNull.takeUnless { bookmarkedOnly },
+    )
 
     override fun findActiveDuplicateCandidates(sourceType: SourceType): List<JobPostingDuplicateCandidate> =
         fetchDuplicateCandidates(jobPosting.isActive.isTrue, jobPosting.sourceType.eq(sourceType))

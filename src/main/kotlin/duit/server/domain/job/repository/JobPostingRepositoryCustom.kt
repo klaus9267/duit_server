@@ -1,11 +1,13 @@
 package duit.server.domain.job.repository
 
+import duit.server.domain.job.dto.JobPostingCalendarResponse
 import duit.server.domain.job.dto.JobPostingCursor
 import duit.server.domain.job.dto.JobPostingCursorPaginationParam
 import duit.server.domain.job.dto.JobPostingDuplicateCandidate
 import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.job.entity.SourceType
 import java.time.LocalDateTime
+import java.time.YearMonth
 
 interface JobPostingRepositoryCustom {
     fun findJobPostings(
@@ -13,6 +15,9 @@ interface JobPostingRepositoryCustom {
         currentUserId: Long?,
         cursor: JobPostingCursor?,
     ): List<JobPosting>
+
+    /** 등록일이나 마감일이 [month] 에 있는 공고 (북마크 정보 미포함). [bookmarkedBy] 가 있으면 그 사용자가 북마크한 공고만 */
+    fun findCalendarJobPostings(month: YearMonth, bookmarkedBy: Long?): List<JobPostingCalendarResponse>
 
     fun findActiveDuplicateCandidates(sourceType: SourceType): List<JobPostingDuplicateCandidate>
 

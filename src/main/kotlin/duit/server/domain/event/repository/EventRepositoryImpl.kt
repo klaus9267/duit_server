@@ -15,6 +15,7 @@ import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Repository
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 
 @Repository
 class EventRepositoryImpl(
@@ -88,6 +89,30 @@ class EventRepositoryImpl(
 
         // size + 1 조회 (hasNext 감지용)
         return query.limit(param.size.toLong() + 1).fetch()
+    }
+
+    /**
+     * 그 달 행사 전체를 SQL 1개로: 한 달 치라 limit 이 없어 주최·조회수까지 fetch join 한다. 유형은 호출자가 메모리에서 거른다(달마다 캐시 1개).
+     * 주최는 inner join 이라 주최 없는 행사가 빠진다(목록의 EXISTS 조건과 같은 결과). 컬렉션 fetch join 의 중복 행은
+     * Hibernate 6 이 메모리에서 합치므로 DISTINCT 를 쓰지 않는다 — SQL DISTINCT 는 모든 컬럼으로 정렬·비교만 늘린다.
+     * 기간 겹침을 OR 로 묻는 조건이라 인덱스 범위로 좁혀지지 않아 events 를 훑는다 (MySQL 8 실측: 행사 1천 건 3ms, 5만 건 130ms).
+     * 행사 기간이 없는 행사(공모전·서포터즈)는 모집 기간으로만 걸리고, 앱이 그리는 시작일(모집 시작, 없으면 모집 마감) 자리에 정렬된다
+     */
+    override fun findCalendarEvents(month: YearMonth): List<Event> {
+        val range = DateRangeFilter(month.atDay(1), month.atEndOfMonth())
+        val fetchedHost = QEventHost("fetchedEventHost")
+
+        return queryFactory
+            .selectFrom(event)
+            .join(event.eventHosts, fetchedHost).fetchJoin()
+            .join(fetchedHost.host()).fetchJoin()
+            .leftJoin(event.view(), view).fetchJoin()
+            .where(
+                event.statusGroup.`in`(EventStatusGroup.ACTIVE, EventStatusGroup.FINISHED),
+                overlapsEventPeriod(range)?.or(overlapsCalendarRecruitmentDates(range)),
+            )
+            .orderBy(event.startAt.coalesce(event.recruitmentStartAt, event.recruitmentEndAt).asc(), event.id.asc())
+            .fetch()
     }
 
     private fun <T> JPAQuery<T>.buildWhere(
@@ -176,6 +201,17 @@ class EventRepositoryImpl(
             range.endExclusive?.let { start.isNull.or(start.lt(it)) },
             range.startInclusive?.let { end.goe(it).or(end.isNull.and(event.startAt.goe(it))) },
         ).reduce(BooleanExpression::and)
+    }
+
+    // 캘린더에 그리는 모집 기간 [모집 시작, 모집 마감]. 한쪽만 있으면 그 날 하루이고, 둘 다 없으면 그리지 않는다.
+    // overlapsRecruitmentPeriod 처럼 비어 있는 끝을 열어 두면 모집 시작일이 없는 행사가 지난 모든 달에 나타난다
+    private fun overlapsCalendarRecruitmentDates(range: DateRangeFilter): BooleanExpression? {
+        val start = event.recruitmentStartAt
+        val end = event.recruitmentEndAt
+        return listOfNotNull(
+            range.endExclusive?.let { start.lt(it).or(start.isNull.and(end.lt(it))) },
+            range.startInclusive?.let { end.goe(it).or(end.isNull.and(start.goe(it))) },
+        ).reduceOrNull(BooleanExpression::and)
     }
 
     // 주최 없는 행사 제외 (hosts inner join 시절과 동일)

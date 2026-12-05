@@ -22,6 +22,7 @@ import duit.server.domain.subscription.service.SubscriptionNotificationService
 import duit.server.infrastructure.external.discord.DiscordService
 import duit.server.infrastructure.external.file.FileStorageService
 import org.springframework.data.domain.PageRequest
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -167,13 +168,24 @@ class EventService(
 
     fun countActiveEvents(): Long = eventRepository.countActiveEvents()
 
+    /**
+     * 목록과 같은 이유로 트랜잭션을 열지 않는다 (performance D-027).
+     * 그 달 행사 전체(캐시)를 유형으로 거르고 북마크 ID(캐시)를 덧입힌다. 북마크 달력은 그중 북마크한 행사만 남긴다.
+     * 두 캐시가 맞으면 DB 를 보지 않는다
+     */
+    @Transactional(propagation = Propagation.SUPPORTS)
     fun getEvents4Calendar(request: Event4CalendarRequest): List<EventResponseV2> {
-        val currentUserId = securityUtil.getCurrentUserId()
-        val start = LocalDateTime.of(request.year, request.month, 1, 0, 0)
-        val end = start.plusMonths(1).minusNanos(1)
-        val events = eventRepository.findEvents4Calendar(currentUserId, start, end, request.type)
+        val currentUserId = securityUtil.getCurrentUserIdOrNull()
+        if (request.bookmarked && currentUserId == null) throw AuthenticationCredentialsNotFoundException("인증이 필요합니다.")
 
-        return events.map { EventResponseV2.from(it, true) }
+        val events = eventQueryService.findCalendarEvents(request.yearMonth()) // Spring @Cacheable 경유
+            .filter { request.type == null || it.eventType == request.type }
+        if (currentUserId == null || events.isEmpty()) return events
+
+        val bookmarkedEventIds = bookmarkedEventIdsCache.get(currentUserId)
+        return events
+            .filter { !request.bookmarked || it.id in bookmarkedEventIds }
+            .map { it.copy(isBookmarked = it.id in bookmarkedEventIds) }
     }
 
     @Transactional

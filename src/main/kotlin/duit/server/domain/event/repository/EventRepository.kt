@@ -2,7 +2,6 @@ package duit.server.domain.event.repository
 
 import duit.server.domain.event.dto.EventSearchFilter
 import duit.server.domain.event.entity.Event
-import duit.server.domain.event.entity.EventType
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.EntityGraph
@@ -83,40 +82,6 @@ interface EventRepository : JpaRepository<Event, Long>, EventRepositoryCustom {
         nextDay: LocalDateTime
     ): List<Event>
 
-
-    /**
-     * 북마크 달력. 행사 기간이 있으면 그 달에 시작하는 행사, 없으면 모집 기간이 그 달과 겹치는 행사 (앱은 이런 행사를 모집 기간으로 그린다).
-     * 정렬도 앱이 그리는 시작일(행사 시작, 없으면 모집 시작·마감) 순서다
-     */
-    @Query(
-        """
-        SELECT DISTINCT e
-        FROM Event e
-        LEFT JOIN FETCH e.eventHosts eh
-        LEFT JOIN FETCH eh.host
-        JOIN FETCH e.view
-        JOIN Bookmark b ON b.event = e
-        WHERE b.user.id = :userId
-        AND EXISTS (SELECT 1 FROM EventHost eh0 WHERE eh0.event = e)
-        AND e.status != EventStatus.PENDING
-        AND (
-            e.startAt BETWEEN :start AND :end
-            OR (
-                e.startAt IS NULL
-                AND COALESCE(e.recruitmentStartAt, e.recruitmentEndAt) <= :end
-                AND e.recruitmentEndAt >= :start
-            )
-        )
-        AND (:eventType IS NULL OR e.eventType = :eventType)
-        ORDER BY COALESCE(e.startAt, e.recruitmentStartAt, e.recruitmentEndAt) ASC, e.id ASC
-        """
-    )
-    fun findEvents4Calendar(
-        userId: Long,
-        start: LocalDateTime,
-        end: LocalDateTime,
-        eventType: EventType?
-    ): List<Event>
 
     /**
      * 행사 상세: 행사·주최·조회수를 SQL 1개로 (performance D-026).
