@@ -11,6 +11,7 @@ import jakarta.persistence.EntityNotFoundException
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.YearMonth
 
 /**
  * 행사 목록 캐싱 전담 서비스
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional
  * 캐싱 대상: bookmarked=false, searchKeyword=null, field≠VIEW_COUNT (주최 필터 포함 — performance D-026)
  * - events-5m: CREATED_AT / ID 정렬
  * - events-3m: START_DATE / RECRUITMENT_DEADLINE 정렬
+ * - event-calendar: 달력 (달별 그 달 행사 전체)
  *
  * 행사 조회의 DB 부분은 모두 여기서 짧은 트랜잭션으로 끝낸다. 북마크 표시(Redis)는 호출자가 트랜잭션 밖에서 덧입힌다 —
  * 트랜잭션 안에서 Redis 를 기다리면 그동안 커넥션도 묶이기 때문이다 (performance D-027).
@@ -49,6 +51,14 @@ class EventQueryService(
         eventRepository.findWithHostById(eventId)?.let { EventResponseV2.from(it) }
             ?: throw EntityNotFoundException("Event을(를) 찾을 수 없습니다: $eventId")
 
+    /**
+     * 그 달 행사 전체 (북마크 정보 미포함). 모든 사용자가 같은 결과를 보므로 달별로 캐시하고,
+     * 유형·북마크 달력은 호출자가 이 결과를 걸러 만든다 — 캐시가 맞으면 어느 달력이든 DB 를 보지 않는다
+     */
+    @Cacheable(cacheNames = [CALENDAR_CACHE], key = "#month.toString()")
+    fun findCalendarEvents(month: YearMonth): List<EventResponseV2> =
+        eventRepository.findCalendarEvents(month).map { EventResponseV2.from(it) }
+
     private fun findPage(param: EventCursorPaginationParam, currentUserId: Long?): CursorPageResponse<EventResponseV2> {
         param.cursor?.let { EventCursor.decode(it, param.field) }
 
@@ -69,5 +79,9 @@ class EventQueryService(
                 pageSize = actualEvents.size
             )
         )
+    }
+
+    companion object {
+        const val CALENDAR_CACHE = "event-calendar"
     }
 }

@@ -1,7 +1,9 @@
 package duit.server.application.config
 
 import duit.server.domain.bookmark.service.BookmarkedEventIdsCache
+import duit.server.domain.event.service.EventQueryService
 import duit.server.domain.host.service.HostService
+import duit.server.domain.job.service.JobPostingQueryService
 import io.github.resilience4j.circuitbreaker.CircuitBreaker
 import org.springframework.cache.CacheManager
 import org.springframework.cache.annotation.EnableCaching
@@ -30,7 +32,9 @@ class TestCacheConfig {
                 ConcurrentMapCache("events-5m"),
                 ConcurrentMapCache("events-3m"),
                 ConcurrentMapCache(BookmarkedEventIdsCache.CACHE_NAME),
-                ConcurrentMapCache(HostService.HOSTS_CACHE)
+                ConcurrentMapCache(HostService.HOSTS_CACHE),
+                ConcurrentMapCache(EventQueryService.CALENDAR_CACHE),
+                ConcurrentMapCache(JobPostingQueryService.CALENDAR_CACHE),
             )
         )
         cacheManager.afterPropertiesSet() // 감싸면 빈이 아니라 Spring 이 초기화해 주지 않는다
