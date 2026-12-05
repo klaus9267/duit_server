@@ -318,7 +318,7 @@ class AlarmServiceUnitTest {
 
             assertTrue(titleSlot.captured.contains("시작"))
             assertTrue(bodySlot.captured.contains(event.title))
-            assertTrue(bodySlot.captured.contains("${event.startAt.hour}시"))
+            assertTrue(bodySlot.captured.contains("${event.startAt!!.hour}시"))
             assertEquals("event_start", dataSlot.captured["type"])
             assertEquals(event.id.toString(), dataSlot.captured["eventId"])
             assertEquals(event.hosts.first().name, dataSlot.captured["hostName"])

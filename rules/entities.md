@@ -87,10 +87,18 @@ class Event(...) {
         }
     }
     
+    // 행사 기간(startAt)이 없는 행사(공모전·서포터즈)는 모집 마감 시각에 끝난다
     private fun isFinished(time: LocalDateTime): Boolean =
-        time > (endAt ?: startAt)
+        startAt?.let { time > (endAt ?: it) }
+            ?: recruitmentEndAt?.let { time >= it }
+            ?: false
 }
 ```
+
+### 행사 일정 (2026-12-05~)
+- `startAt`·`endAt`(행사 기간)과 `recruitmentStartAt`·`recruitmentEndAt`(모집 기간) 모두 nullable. `events.start_at` 은 처음부터 NULL 허용 컬럼이라 마이그레이션 없이 엔티티 타입만 바꿨다
+- 요청 검증(`@ValidDateRange`, `EventScheduleSource`): 행사 기간이 없으면 모집 마감 필수, 행사 종료만 있는 입력은 거절. 그래서 모든 행사에 끝나는 시점(endAt ?: startAt, 없으면 recruitmentEndAt)이 있다
+- 행사 기간이 없는 행사의 상태: RECRUITMENT_WAITING → RECRUITING → (모집 마감 시각) FINISHED. EVENT_WAITING·ACTIVE 는 거치지 않는다. `findEventsWithIncorrectStatus` 의 조건도 같은 규칙이고, `FindEventsWithIncorrectStatusTest` 가 엔티티 계산과 일치하는지 조합으로 검사한다
 
 ### 인덱스
 ```kotlin

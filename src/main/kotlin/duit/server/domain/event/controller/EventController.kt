@@ -66,7 +66,7 @@ class EventController(
     ) = eventService.getEvents(param, isBookmarked, includeFinished)
 
     @GetMapping("calendar")
-    @Operation(summary = "북마크한 행사 달력 조회", description = "북마크한 행사들을 월별 달력 형태로 조회합니다")
+    @Operation(summary = "북마크한 행사 달력 조회", description = "북마크한 행사들을 월별 달력 형태로 조회합니다. 행사 기간이 있으면 그 달에 시작하는 행사, 행사 기간이 없으면(공모전·서포터즈 등) 모집 기간이 그 달과 겹치는 행사를 돌려줍니다")
     @RequireAuth
     @ResponseStatus(HttpStatus.OK)
     fun getEvents4Calendar(

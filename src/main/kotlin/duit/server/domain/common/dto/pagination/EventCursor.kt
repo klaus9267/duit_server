@@ -90,7 +90,8 @@ sealed interface EventCursor {
                     id = id
                 )
                 PaginationField.START_DATE -> StartDateCursor(
-                    startAt = event.startAt,
+                    startAt = event.startAt
+                        ?: throw IllegalArgumentException("startAt must not be null for START_DATE sort"),
                     id = id
                 )
                 PaginationField.RECRUITMENT_DEADLINE -> RecruitmentDeadlineCursor(

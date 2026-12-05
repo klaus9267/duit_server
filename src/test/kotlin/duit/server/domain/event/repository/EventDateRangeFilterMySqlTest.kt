@@ -2,6 +2,8 @@ package duit.server.domain.event.repository
 
 import duit.server.domain.common.dto.pagination.PaginationField
 import duit.server.domain.event.dto.EventCursorPaginationParam
+import duit.server.domain.event.dto.EventSearchFilter
+import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
 import duit.server.domain.host.entity.Host
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.data.domain.PageRequest
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.testcontainers.containers.MySQLContainer
@@ -85,6 +88,56 @@ class EventDateRangeFilterMySqlTest : IntegrationTestSupport() {
     }
 
     @Test
+    fun `행사 기간 없는 행사는 행사일 필터에서 빠지고 모집일 필터에는 양쪽 정렬 모두 들어간다`() {
+        persist("행사기간 없음", views = 70, startAt = null, recruitmentStartAt = at(10, 12), recruitmentEndAt = at(10, 18))
+        entityManager.flush()
+        entityManager.clear()
+
+        val eventRange = arrayOf(LocalDate.of(2031, 10, 1), LocalDate.of(2031, 12, 31))
+        val byViews = find(PaginationField.VIEW_COUNT, eventDateFrom = eventRange[0], eventDateTo = eventRange[1])
+        assertThat(byViews).doesNotContain(ids["행사기간 없음"])
+        assertThat(find(PaginationField.ID, eventDateFrom = eventRange[0], eventDateTo = eventRange[1])).containsExactlyInAnyOrderElementsOf(byViews)
+
+        val recruitmentDay = LocalDate.of(2031, 10, 18)
+        val recruitingByViews = find(PaginationField.VIEW_COUNT, recruitmentDateFrom = recruitmentDay, recruitmentDateTo = recruitmentDay)
+        assertThat(recruitingByViews).first().isEqualTo(ids["행사기간 없음"])
+        assertThat(find(PaginationField.ID, recruitmentDateFrom = recruitmentDay, recruitmentDateTo = recruitmentDay))
+            .containsExactlyInAnyOrderElementsOf(recruitingByViews)
+        assertThat(find(PaginationField.VIEW_COUNT, recruitmentDateFrom = recruitmentDay.plusDays(1))).doesNotContain(ids["행사기간 없음"])
+    }
+
+    @Test
+    fun `북마크 달력 쿼리는 MySQL 에서도 DISTINCT 와 COALESCE 정렬을 함께 쓴다`() {
+        persist("달력 행사기간 없음", views = 0, startAt = null, recruitmentStartAt = at(10, 28), recruitmentEndAt = at(11, 4))
+        val user = TestFixtures.user(email = "calendar@example.com", providerId = "mysql-calendar").also(entityManager::persist)
+        listOf("달력 행사기간 없음", "11/01~11/03", "11/05 하루").forEach { key ->
+            entityManager.persist(TestFixtures.bookmark(user = user, event = entityManager.find(Event::class.java, ids[key])))
+        }
+        entityManager.flush()
+        entityManager.clear()
+
+        val start = LocalDateTime.of(2031, 11, 1, 0, 0)
+        val november = eventRepository.findEvents4Calendar(user.id!!, start, start.plusMonths(1).minusNanos(1), null)
+
+        assertThat(november.map { it.id }).containsExactly(ids["달력 행사기간 없음"], ids["11/01~11/03"], ids["11/05 하루"])
+    }
+
+    @Test
+    fun `v1 목록은 행사 기간 없는 행사를 시작일 정렬 맨 뒤에 둔다`() {
+        persist("v1 행사기간 없음", views = 0, startAt = null, recruitmentEndAt = at(11, 30))
+        entityManager.flush()
+        entityManager.clear()
+
+        val page = eventRepository.findWithFilter(
+            EventSearchFilter(includeFinished = true, sortField = PaginationField.START_DATE),
+            PageRequest.of(0, 50),
+        )
+
+        assertThat(page.content.map { it.id }.last()).isEqualTo(ids["v1 행사기간 없음"])
+        assertThat(page.totalElements).isEqualTo(ids.size.toLong())
+    }
+
+    @Test
     fun `날짜 필터가 없으면 조회수 정렬 결과가 그대로다`() {
         assertThat(find(PaginationField.VIEW_COUNT)).containsExactly(
             ids["11/01~11/03"], ids["11/05 하루"], ids["10/25~11/10"], ids["11/20~11/22"], ids["모집 10/01~10/10"]
@@ -115,7 +168,7 @@ class EventDateRangeFilterMySqlTest : IntegrationTestSupport() {
     private fun persist(
         key: String,
         views: Int,
-        startAt: LocalDateTime,
+        startAt: LocalDateTime?,
         endAt: LocalDateTime? = null,
         recruitmentStartAt: LocalDateTime? = null,
         recruitmentEndAt: LocalDateTime? = null,
