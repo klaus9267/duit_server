@@ -39,7 +39,8 @@ class Event(
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long? = null,
     var title: String,
-    var startAt: LocalDateTime,
+    // 공모전·서포터즈처럼 행사 기간 없이 모집 기간만 있는 행사는 null (모집 마감이 행사 종료를 대신한다)
+    var startAt: LocalDateTime?,
     var endAt: LocalDateTime?,
     var recruitmentStartAt: LocalDateTime?,
     var recruitmentEndAt: LocalDateTime?,
@@ -142,15 +143,20 @@ class Event(
         }
     }
 
+    // 행사 기간이 없으면 모집 마감 시각에 끝난다 (행사 기간이 있을 때 모집 마감 시각에 EVENT_WAITING 으로 넘어가는 것과 같은 경계)
     private fun isFinished(time: LocalDateTime): Boolean =
-        time > (endAt ?: startAt)
+        startAt?.let { time > (endAt ?: it) }
+            ?: recruitmentEndAt?.let { time >= it }
+            ?: false
 
     private fun isActive(time: LocalDateTime): Boolean =
-        time in startAt..(endAt ?: startAt)
+        startAt?.let { time in it..(endAt ?: it) } ?: false
 
     private fun isEventWaiting(time: LocalDateTime): Boolean =
-        (recruitmentStartAt == null && recruitmentEndAt == null) ||
+        startAt != null && (
+            (recruitmentStartAt == null && recruitmentEndAt == null) ||
                 recruitmentEndAt?.let { it <= time } ?: false
+        )
 
     private fun isRecruiting(time: LocalDateTime): Boolean {
         val start = recruitmentStartAt
@@ -161,8 +167,8 @@ class Event(
             start != null && end != null -> time in start..end
             // 종료일만 있는 경우 (오늘부터 종료일까지 모집)
             start == null && end != null -> time <= end
-            // 시작일만 있는 경우 (시작일부터 행사 전까지 모집)
-            start != null && end == null -> time in start..<startAt
+            // 시작일만 있는 경우 (시작일부터 행사 전까지 모집, 행사 기간이 없으면 마감 없이 모집)
+            start != null -> time >= start && startAt?.let { time < it } ?: true
             else -> false
         }
     }

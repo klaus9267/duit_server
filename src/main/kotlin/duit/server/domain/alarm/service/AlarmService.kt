@@ -123,6 +123,8 @@ class AlarmService(
     @Transactional
     fun createAlarms(alarmType: AlarmType, eventId: Long) {
         val event = eventRepository.findByIdOrNull(eventId) ?: return
+        // 알림을 예약한 뒤 행사 기간을 지운 행사(공모전·서포터즈로 고친 경우)는 시작할 행사가 없다
+        if (alarmType == AlarmType.EVENT_START && event.startAt == null) return
         val eligibleUsers = bookmarkRepository.findEligibleUsersForAlarms(event.id!!).distinctBy { it.id }
         if (eligibleUsers.isEmpty()) {
             return
@@ -173,7 +175,7 @@ class AlarmService(
         return when (alarmType) {
             AlarmType.EVENT_START -> Triple(
                 "내일 북마크한 행사가 시작됩니다 ",
-                "듀근 듀근 ☺️❤️ [${event.title}]가 내일 ${event.startAt.hour}시에 시작됩니다! ",
+                "듀근 듀근 ☺️❤️ [${event.title}]가 내일 ${event.startAt!!.hour}시에 시작됩니다! ",
                 mapOf(
                     "type" to "event_start",
                     "eventId" to event.id.toString(),

@@ -16,18 +16,20 @@ data class EventCreateRequest(
     @field:Schema(description = "행사 제목", example = "2025 AI 컨퍼런스")
     val title: String,
 
-    @field:NotNull(message = "행사 시작일은 필수입니다")
-    @field:Schema(description = "행사 시작 일시", example = "2025-02-15T09:00:00")
-    val startAt: LocalDateTime,
+    @field:Schema(
+        description = "행사 시작 일시 (선택). 공모전·서포터즈처럼 행사 기간이 따로 없으면 비운다. 비우면 모집 종료 일시가 필수이고 행사 종료 일시는 넣을 수 없다",
+        example = "2025-02-15T09:00:00"
+    )
+    override val startAt: LocalDateTime?,
 
-    @field:Schema(description = "행사 종료 일시", example = "2025-02-15T18:00:00")
-    val endAt: LocalDateTime?,
+    @field:Schema(description = "행사 종료 일시 (선택, 행사 시작 일시가 있을 때만)", example = "2025-02-15T18:00:00")
+    override val endAt: LocalDateTime?,
 
     @field:Schema(description = "모집 시작 일시", example = "2025-01-10T00:00:00")
-    val recruitmentStartAt: LocalDateTime?,
+    override val recruitmentStartAt: LocalDateTime?,
 
-    @field:Schema(description = "모집 종료 일시", example = "2025-02-10T23:59:59")
-    val recruitmentEndAt: LocalDateTime?,
+    @field:Schema(description = "모집 종료 일시. 행사 시작 일시가 없으면 필수 (모집 마감이 곧 행사 종료)", example = "2025-02-10T23:59:59")
+    override val recruitmentEndAt: LocalDateTime?,
 
     @field:NotBlank(message = "행사 URL은 필수입니다")
     @field:Schema(description = "행사 상세 정보 URL", example = "https://example.com/event/123")
@@ -48,7 +50,7 @@ data class EventCreateRequest(
 
     @field:Schema(description = "[Deprecated: hosts 사용] 주최 기관명 (신규 기관 생성 시)", example = "단국대학교 IT 대학", deprecated = true)
     override val hostName: String? = null
-) : EventHostSource {
+) : EventHostSource, EventScheduleSource {
     fun toEntity(hosts: List<Host>): Event = Event(
         title = title,
         startAt = startAt,

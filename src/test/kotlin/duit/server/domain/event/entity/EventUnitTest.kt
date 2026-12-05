@@ -21,7 +21,7 @@ class EventUnitTest {
     }
 
     private fun createEvent(
-        startAt: LocalDateTime = baseTime.plusDays(7),
+        startAt: LocalDateTime? = baseTime.plusDays(7),
         endAt: LocalDateTime? = baseTime.plusDays(8),
         recruitmentStartAt: LocalDateTime? = null,
         recruitmentEndAt: LocalDateTime? = null,
@@ -254,6 +254,87 @@ class EventUnitTest {
             event.updateStatus(baseTime)
 
             assertEquals(EventStatus.EVENT_WAITING, event.status)
+        }
+    }
+
+    @Nested
+    @DisplayName("updateStatus - 행사 기간이 없는 행사 (공모전·서포터즈): 모집 마감이 곧 행사 종료")
+    inner class NoEventPeriodStatusTests {
+
+        private fun createRecruitmentOnly(
+            recruitmentStartAt: LocalDateTime? = null,
+            recruitmentEndAt: LocalDateTime? = null,
+        ) = createEvent(
+            startAt = null,
+            endAt = null,
+            recruitmentStartAt = recruitmentStartAt,
+            recruitmentEndAt = recruitmentEndAt,
+        )
+
+        @Test
+        @DisplayName("모집 시작 전 → RECRUITMENT_WAITING")
+        fun recruitmentWaiting() {
+            val event = createRecruitmentOnly(baseTime.plusDays(1), baseTime.plusDays(10))
+            event.updateStatus(baseTime)
+
+            assertEquals(EventStatus.RECRUITMENT_WAITING, event.status)
+            assertEquals(EventStatusGroup.ACTIVE, event.statusGroup)
+        }
+
+        @Test
+        @DisplayName("모집 기간 안 → RECRUITING")
+        fun recruitingWithBothDates() {
+            val event = createRecruitmentOnly(baseTime.minusDays(1), baseTime.plusDays(10))
+            event.updateStatus(baseTime)
+
+            assertEquals(EventStatus.RECRUITING, event.status)
+            assertEquals(EventStatusGroup.ACTIVE, event.statusGroup)
+        }
+
+        @Test
+        @DisplayName("모집 마감만 있고 마감 전 → RECRUITING")
+        fun recruitingOnlyEndDate() {
+            val event = createRecruitmentOnly(recruitmentEndAt = baseTime.plusHours(1))
+            event.updateStatus(baseTime)
+
+            assertEquals(EventStatus.RECRUITING, event.status)
+        }
+
+        @Test
+        @DisplayName("정확히 모집 마감 시각 → FINISHED (행사 기간이 있으면 EVENT_WAITING 으로 넘어가는 시각)")
+        fun finishedExactlyAtRecruitmentEnd() {
+            val event = createRecruitmentOnly(baseTime.minusDays(3), baseTime)
+            event.updateStatus(baseTime)
+
+            assertEquals(EventStatus.FINISHED, event.status)
+            assertEquals(EventStatusGroup.FINISHED, event.statusGroup)
+        }
+
+        @Test
+        @DisplayName("모집 마감 후 → FINISHED (EVENT_WAITING·ACTIVE 를 거치지 않는다)")
+        fun finishedAfterRecruitmentEnd() {
+            val event = createRecruitmentOnly(recruitmentEndAt = baseTime.minusMinutes(1))
+            event.updateStatus(baseTime)
+
+            assertEquals(EventStatus.FINISHED, event.status)
+            assertEquals(EventStatusGroup.FINISHED, event.statusGroup)
+        }
+
+        @Test
+        @DisplayName("모집 시작만 있으면 마감 없이 RECRUITING 을 유지한다 (요청 검증이 막는 입력이지만 예외 없이 처리)")
+        fun recruitingWithoutAnyEnd() {
+            val event = createRecruitmentOnly(recruitmentStartAt = baseTime.minusDays(30))
+            event.updateStatus(baseTime.plusYears(1))
+
+            assertEquals(EventStatus.RECRUITING, event.status)
+        }
+
+        @Test
+        @DisplayName("일정이 하나도 없으면 상태를 정할 수 없다 (요청 검증이 막는 입력)")
+        fun noScheduleAtAllThrows() {
+            val event = createRecruitmentOnly()
+
+            assertThrows<IllegalStateException> { event.updateStatus(baseTime) }
         }
     }
 

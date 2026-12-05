@@ -9,13 +9,38 @@
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
  **마지막 작업일**: 2026-12-05
- **진행 중인 작업**: 잡알리오(공공기관 채용정보) 간호사 공고 수집 운영 배포 (feat/alio-job-collection → dev → main). 운영 서버 `.env` 에 `ALIO_SERVICE_KEY` 추가 완료 (2026-12-05, 백업 `.env.bak-20261205`). 웹 상세의 출처 로고를 `sourceType` 으로 나누는 웹 수정이 남았다. 행사 날짜 범위 필터(#170)는 #171 로 운영 배포 완료. 행사 다중 주최 남은 단계는 P-15 (레거시 주최 필드, 클라이언트 전환 후). 다음은 `users.device_token` 컬럼 삭제. iOS 앱 FCM 토큰 미등록은 앱 쪽 Linear P-16
+ **진행 중인 작업**: 행사 기간 선택 입력 운영 배포 (feat/optional-event-period → dev → main). 웹(duty-it-web `claude/optional-event-period`)을 서버보다 먼저 배포한다 — 이전 운영 웹은 `startAt` null 을 받으면 더보기 목록이 실패한다. 운영 도구(duit-surfer) 입력 폼이 행사 시작일 없이도 받도록 하는 작업은 서버 배포 뒤 이어서 한다. 잡알리오 간호사 공고 수집은 운영 배포 완료 (#172 → #173, 2026-12-05, `.env` 백업 `.env.bak-20261205`), 웹 출처 로고 분기는 남았다. 행사 다중 주최 남은 단계는 P-15 (레거시 주최 필드, 클라이언트 전환 후). 다음은 `users.device_token` 컬럼 삭제. iOS 앱 FCM 토큰 미등록은 앱 쪽 Linear P-16
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
- **브랜치**: feat/alio-job-collection
+ **브랜치**: feat/optional-event-period
  **신규 의존성**: 없음
- **신규 env**: `ALIO_SERVICE_KEY` (선택. 비어 있으면 잡알리오 수집만 건너뜀)
+ **신규 env**: 없음 (직전 작업에서 `ALIO_SERVICE_KEY` 추가, 선택. 비어 있으면 잡알리오 수집만 건너뜀)
+
+## 2026-12-05 (행사 기간 선택 입력: 공모전·서포터즈)
+
+**분류**: feature | api | test | docs
+
+### 작업 내용
+- 행사 기간(`startAt`·`endAt`)을 모집 기간처럼 선택으로 바꿨다. 공모전·서포터즈는 행사 기간 없이 모집(접수) 기간만 있다. 지금 운영 데이터의 공모전은 접수 기간을 행사 기간 칸에 넣어 두었다 (예: 1017·1023). 기존 데이터는 그대로 두고, 운영자가 고칠지 정한다
+- 요청 검증(`@ValidDateRange`): 행사 기간이 없으면 모집 마감 필수, 행사 종료만 있으면 거절. 생성·수정 검증 함수가 같은 규칙을 두 번 쓰던 것을 `EventScheduleSource` 하나로 합쳤다
+- 상태: 행사 기간이 없으면 RECRUITMENT_WAITING → RECRUITING → 모집 마감 시각에 FINISHED. 엔티티(`Event.updateStatus`)와 상태 보정 쿼리(`findEventsWithIncorrectStatus`)를 같은 규칙으로 고쳤다. 보정 쿼리를 안 고치면 관리자 등록 직후의 RECRUITMENT_WAITING 이 영원히 안 바뀐다 (기존 조건이 모두 `start_at > now` 를 요구)
+- 캘린더(`/api/v1/events/calendar`): 행사 기간이 없으면 모집 기간이 그 달과 겹칠 때 넣는다. 앱 캘린더가 이런 행사를 모집 기간으로 그리기 때문이다 (`calendar_view_controller` 의 startAt ?? recruitmentStartAt ?? recruitmentEndAt). 정렬도 같은 순서
+- v1 목록 native 쿼리: 행사일 자리에 COALESCE(start_at, recruitment_end_at), 시작일 정렬은 맨 뒤. 기존 행은 결과가 같다
+- 행사 시작 알림: 알림 예약 뒤 행사 기간을 지운 행사는 보내지 않는다. 디스코드 새 행사 알림은 '행사 기간: 없음'과, 마감만 있는 모집 기간도 적는다 (전에는 모집 시작이 없으면 모집 기간 줄이 빠졌다)
+- 검증 오류 응답: 클래스 단위 검증 위반(`globalErrors`)도 `fieldErrors` 에 담는다. 전에는 빠져서 날짜 순서 오류의 사유가 응답에 하나도 없었다
+
+### 기술적 결정
+- 마이그레이션 없음: 운영 `events.start_at` 은 ddl-auto 시절부터 `datetime(6) DEFAULT NULL` 이다 (2026-12-05 확인, NULL 행 0건)
+- 목록 쿼리 모양은 그대로라 인덱스 사용이 같다. START_DATE 정렬은 `start_at IS NOT NULL` 조건이 이미 있었고 범위 조건이 NULL 을 거른다. 운영 EXPLAIN: 시작일순 `idx_status_group_start_at_asc_id` range, 최신순 `idx_status_group_id`, 캘린더는 북마크 `(user_id, event_id)` 유니크 인덱스로 사용자 행부터 좁힌 뒤 PK 조인 (OR 조건은 그 몇 행에만 적용), 상태 보정은 전과 같은 전체 스캔(846행, 하루 1번)
+- START_DATE 정렬과 행사일 필터는 행사 기간 없는 행사를 뺀다. 모집 마감순이 마감 없는 행사를 빼는 것과 같은 규칙이고, 앱 기본 정렬은 최신순이라 기본 목록에는 나온다
+- 끝나는 시점이 없는 입력(행사 기간도 모집 마감도 없음)은 받지 않는다. 받으면 상태를 정할 수 없어(`updateStatus` 가 예외) 승인 API 가 409 를 내고, 목록에 영원히 남는다
+- 관리자 등록이 상태를 RECRUITMENT_WAITING 으로 고정하고 다음 04:00 보정(또는 재시작)에서 맞추는 기존 동작, 수정 시 상태를 다시 계산하지 않는 기존 동작은 그대로 뒀다
+- 클라이언트: 앱 출시 버전(1.6.0)·develop 모두 `DateTime? startAt` 이라 null 을 처리한다 (출시 버전은 북마크 시 '캘린더 자동 추가'를 켠 사용자에게 지금 시각으로 일정을 넣는 버그가 있고 develop 은 고쳐져 있다). 웹은 zod `startAt` 이 non-null(null 이면 1970-01-01 로 바뀜)이고 더보기 응답 검사가 문자열을 요구해 목록이 실패하므로 웹 수정을 먼저 배포한다. duit-surfer 는 읽기는 null 을 견디지만 등록·검수 폼이 시작일을 필수로 받는다
+
+### 확인
+- 전체 테스트 817개 통과 (실패 0, 건너뜀 2, MySQL Testcontainers 포함). 새 테스트: 엔티티 상태 7, 상태 보정 쿼리 5 (상태×일정 조합에서 쿼리 결과와 엔티티 계산이 같은지 포함), 요청 검증 9, API 통합 10, MySQL 3 (조회수 정렬 native 경로의 날짜 필터, 캘린더의 DISTINCT + COALESCE 정렬, v1 목록)
+- H2·MySQL 8 모두 `SELECT DISTINCT ... ORDER BY COALESCE(...)` 를 받는다 (MySQL 은 정렬식 컬럼이 SELECT 목록에 있어야 하는데 엔티티 조회라 모두 들어 있다)
 
 ## 2026-12-05 (잡알리오 간호사 공고 수집, 작업 시작 2026-11-16)
 

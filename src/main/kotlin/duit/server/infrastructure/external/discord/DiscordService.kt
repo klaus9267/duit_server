@@ -52,7 +52,9 @@ class DiscordService(
     private fun createEventNotificationMessage(event: Event): DiscordWebhookMessage {
         val description = buildString {
             append("**${event.title}**\n\n")
-            append("• **시작일:** ${event.startAt.format(DateTimeFormatter.ofPattern("yyyy년 MM월 dd일"))}\n")
+            event.startAt
+                ?.let { append("• **시작일:** ${it.format(DateTimeFormatter.ofPattern("yyyy년 MM월 dd일"))}\n") }
+                ?: append("• **행사 기간:** 없음 (모집만 진행)\n")
 
             event.endAt?.let {
                 append("• **종료일:** ${it.format(DateTimeFormatter.ofPattern("yyyy년 MM월 dd일"))}\n")
@@ -61,15 +63,11 @@ class DiscordService(
             append("• **주최기관:** ${event.hosts.joinToString { it.name }}\n")
             append("• **행사 유형:** ${event.eventType.displayName}\n")
 
-            event.recruitmentStartAt?.let { startAt ->
-                val recruitmentPeriod = if (event.recruitmentEndAt != null) {
-                    "${startAt.format(DateTimeFormatter.ofPattern("MM/dd HH:mm"))} ~ " +
-                            "${event.recruitmentEndAt?.format(DateTimeFormatter.ofPattern("MM/dd HH:mm"))}"
-                } else {
-                    "${startAt.format(DateTimeFormatter.ofPattern("MM/dd HH:mm"))} ~"
-                }
-                append("• **모집 기간:** $recruitmentPeriod\n")
-            }
+            // 모집 마감만 있는 행사(행사 기간 없는 공모전 등)도 마감일이 보이도록 한쪽만 있어도 적는다
+            listOf(event.recruitmentStartAt, event.recruitmentEndAt)
+                .takeIf { dates -> dates.any { it != null } }
+                ?.joinToString(" ~ ") { it?.format(DateTimeFormatter.ofPattern("MM/dd HH:mm")).orEmpty() }
+                ?.let { append("• **모집 기간:** ${it.trim()}\n") }
 
             append("• **행사 URL:** ${event.uri}")
         }
