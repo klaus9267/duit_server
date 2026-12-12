@@ -125,7 +125,7 @@ class Event(...) {
 | Host | hosts | **X (미구현)** | 없음 | OneToMany(EventHost) |
 | View | views | **X (미구현)** | 없음 | OneToOne(Event) |
 | Bookmark | bookmarks | O (created, updated) | 없음 | ManyToOne(User, Event) |
-| Alarm | alarms | O (created만) | XOR invariant in init (event ⊕ jobPosting) | ManyToOne(User), ManyToOne(Event?), ManyToOne(JobPosting?) |
+| Alarm | alarms | O (created만) | XOR invariant in init (event ⊕ jobPosting). 구독 알람은 `subscription_label`(VARCHAR 100, 키워드·주최명·회사명·행사 유형명)에 알림을 울린 구독 대상을 남긴다. `idx_alarms_created_at` = 아침 묶음 푸시 조회 | ManyToOne(User), ManyToOne(Event?), ManyToOne(JobPosting?) |
 | Subscription | subscriptions | O (created만) | type 별 invariant in init | ManyToOne(User), ManyToOne(Host?), ManyToOne(Company?) |
 | Admin | admins | O (created, updated) | 없음 | OneToOne(User) |
 | BannedIp | banned_ips | O (created만) | ban(), unban(), recordFailure() | 없음 |
@@ -180,7 +180,7 @@ class Event(...) {
 
 | 값 객체 | 사용처 | 비고 |
 |---------|-------|------|
-| AlarmSettings | User.alarmSettings | `data class` 허용, push/bookmark/calendar/marketing 설정 |
+| AlarmSettings | User.alarmSettings | `data class` 허용, push/bookmark/calendar/marketing 설정. `allowsPush()` = 푸시 전체 스위치 (true 일 때만. null 은 꺼짐 — 북마크 알림 쿼리·앱 설정 화면과 같은 기준) |
 
 ## 디바이스 토큰 엔티티 규칙
 

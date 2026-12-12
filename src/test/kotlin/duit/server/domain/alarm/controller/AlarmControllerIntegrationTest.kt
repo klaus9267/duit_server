@@ -140,6 +140,34 @@ class AlarmControllerIntegrationTest : IntegrationTestSupport() {
     }
 
     @Nested
+    @DisplayName("GET /api/v2/alarms - 알림 목록 조회 V2")
+    inner class GetAlarmsV2Tests {
+
+        @Test
+        @DisplayName("구독 알람은 알림을 울린 구독 대상 이름을 함께 준다. 북마크 알람은 null")
+        fun subscriptionLabel() {
+            val subscriptionAlarm = TestFixtures.alarm(
+                user = user,
+                event = event,
+                type = AlarmType.EVENT_SUBSCRIPTION_KEYWORD,
+                subscriptionLabel = "AI 컨퍼런스",
+            )
+            entityManager.persist(subscriptionAlarm)
+            entityManager.flush()
+            entityManager.clear()
+
+            mockMvc.perform(
+                get("/api/v2/alarms")
+                    .header("Authorization", authHeader(user.id!!))
+            )
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.content.length()").value(3))
+                .andExpect(jsonPath("$.content[?(@.id == ${subscriptionAlarm.id})].subscriptionLabel").value("AI 컨퍼런스"))
+                .andExpect(jsonPath("$.content[?(@.id == ${unreadAlarm.id})].subscriptionLabel").value(org.hamcrest.Matchers.contains(org.hamcrest.Matchers.nullValue())))
+        }
+    }
+
+    @Nested
     @DisplayName("PATCH /api/v1/alarms/{alarmId}/read - 알림 읽음 처리")
     inner class MarkAsReadTests {
 

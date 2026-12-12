@@ -378,3 +378,12 @@ fun createEvent(
 - 공고 조회·캐시: 전체 달력은 `job-calendar` 캐시에 달마다 하나 둔다 (TTL 10분, `JobSyncService.syncAll` 이 끝나면 비움). `isBookmarked` 는 사용자의 공고 북마크 ID 를 `uq_job_bookmark_user_job` 인덱스만으로 읽어 덧입힌다. 공고 ID 수백 개를 IN 으로 넘기지 않는다. 북마크 달력은 겹친 잡알리오 공고도 보여 줘서 전체 달력의 부분집합이 아니므로 캐시하지 않고, `job_bookmarks(user_id)` 에서 출발하는 조인으로 읽는다 (0.2ms). 전체 달력 SQL 은 `is_active=1` 인덱스로 활성 공고만 읽으므로 비활성 공고가 쌓여도 느려지지 않는다 (활성 1.4천 건 6ms)
 - 공고: 등록일(`postedAt`)이나 마감일(`expiresAt`)이 그 달에 있으면 포함하고, 앱은 두 날짜에 각각 표시한다. 채용시까지·상시 공고는 등록일에만 나온다. 노출 조건은 목록과 같고(`JobPostingRepositoryImpl.listedConditions`), 목록과 달리 마감이 지난 공고를 빼지 않는다 — 달력은 지난 날짜도 그린다. 비활성(출처에서 내려간) 공고는 빠지므로 지난 달일수록 적게 나온다
 - 공고 응답은 달력 전용 DTO `JobPostingCalendarResponse`(id, wantedTitle, corpNm, sourceType, receiptCloseDt, postedAt, expiresAt, isBookmarked). 본문 TEXT 컬럼을 읽지 않게 필요한 컬럼만 고른다. 상세는 `GET /api/v1/job-postings/{id}`
+
+### 구독 알림 (2026-12-12~)
+- 키워드 매칭(`KeywordMatcher`): 대소문자·띄어쓰기·문장부호를 보지 않고(NFKC 정규화 후 글자·숫자만 비교), 띄어 쓴 단어가 모두 대상 필드 어딘가에 있으면 일치한다. 단어 하나는 필드 하나 안에서 찾는다. 대상 필드 — 채용: 제목·회사명·모집직종·근무지역·고용24 검색 키워드 (상세 본문 제외), 행사: 제목·주최명
+- 키워드 구독 생성: 앞뒤 공백 제거·연속 공백 하나로 저장, 50자 초과·글자/숫자 없음은 400, 같은 단어 묶음("간호사 서울" = "서울 간호사")은 중복 400
+- 한 사용자에게 같은 행사·공고 알람은 한 건이다. 여러 구독에 걸리면 사유 하나를 고른다: 주최 > 키워드 > 유형, 회사 > 키워드. 이미 받은 대상은 사유가 달라도 다시 만들지 않는다
+- 푸시는 사용자당 한 번: 채용 수집 한 번에 공고 여러 건이 걸리면 묶음 푸시 1건 (`type=subscription_digest`, `count`, `tab=job|event|all`). 한 건이면 그 알람의 푸시 (`type`=알람 종류 소문자, `eventId`|`jobPostingId`, `alarmId`, `subscriptionId`)
+- `alarmSettings.push` 가 true 가 아닌 사용자(false·null)는 알림함에만 쌓이고 푸시를 받지 않는다. null 을 꺼짐으로 보는 것은 북마크 알림(`BookmarkRepository` 의 `push = true`)과 앱 설정 화면이 그렇게 보여 주기 때문이다
+- 조용한 시간 21:00~08:00 (`PushQuietHours`, 알람 생성 시각 기준): 알림함에만 쌓고 08:01 에 `SubscriptionDigestScheduler` 가 그 사이 만들어진 읽지 않은 구독 알람을 사용자당 1건으로 보낸다 (`밤사이 새 맞춤 … N건`). 테스트 프로필은 `push.quiet-hours.enabled=false`
+- 알람 V2 응답의 `subscriptionLabel` = 알림을 울린 구독 대상 이름 (북마크 알람·이전 알람은 null). 앱이 알림 사유를 서버와 같은 기준으로 보여 준다

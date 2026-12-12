@@ -87,7 +87,7 @@ class JobSyncWriter(
     }
 
     /**
-     * 새로 들어온 활성 공고의 구독 알림을 보낸다. 같은 공고를 두 번 알리지 않도록
+     * 새로 들어온 활성 공고의 구독 알림을 한 번에 보낸다 (사용자당 푸시 한 건). 같은 공고를 두 번 알리지 않도록
      * 고용24와 겹치는 잡알리오 공고, 이전 동기화에서 이미 알린 잡알리오 공고와 겹치는 새 고용24 공고는 건너뛴다.
      */
     @Transactional
@@ -97,10 +97,14 @@ class JobSyncWriter(
         val created = createdIds.toSet()
         val announcedBefore = duplicates.filterKeys { it !in created }.values.toSet()
         val targets = createdIds.filter { it !in duplicates && it !in announcedBefore }
+        if (targets.isEmpty()) return
 
-        jobPostingRepository.findAllById(targets)
-            .filter(JobPosting::isActive)
-            .forEach(subscriptionNotificationService::notifyOnJobPostingCreated)
+        // 매칭이 회사명·검색 키워드도 보므로 함께 읽어 둔다 (공고마다 추가 조회 방지)
+        val postings = targets.chunked(IN_CLAUSE_CHUNK_SIZE).flatMap { ids ->
+            jobPostingRepository.findAllWithCompanyByIdIn(ids)
+                .also { jobPostingRepository.fetchKeywordLists(ids) }
+        }
+        subscriptionNotificationService.notifyOnJobPostingsCreated(postings.filter(JobPosting::isActive))
     }
 
     private fun checkSnapshot(

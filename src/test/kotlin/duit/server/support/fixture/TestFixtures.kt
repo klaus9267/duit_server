@@ -109,11 +109,13 @@ object TestFixtures {
         event: Event,
         type: AlarmType = AlarmType.EVENT_START,
         isRead: Boolean = false,
+        subscriptionLabel: String? = null,
     ): Alarm = Alarm(
         user = user,
         event = event,
         type = type,
         isRead = isRead,
+        subscriptionLabel = subscriptionLabel,
     )
 
     fun admin(
