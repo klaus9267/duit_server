@@ -5,9 +5,11 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 
 @DisplayName("PushQuietHours - 구독 푸시 조용한 시간")
 class PushQuietHoursTest {
@@ -26,10 +28,14 @@ class PushQuietHoursTest {
     }
 
     @Test
-    fun `아침 묶음 범위는 전날 21시부터 당일 8시 직전까지다`() {
-        val (from, to) = quietHours.overnightWindow(LocalDate.of(2026, 12, 12))
+    fun `지금이 조용한 시간인지는 주어진 시계로 판단한다`() {
+        assertThat(PushQuietHours(enabled = true, clock = clockAt(23, 30)).isQuietNow()).isTrue()
+        assertThat(PushQuietHours(enabled = true, clock = clockAt(9, 0)).isQuietNow()).isFalse()
+        assertThat(PushQuietHours(enabled = false, clock = clockAt(23, 30)).isQuietNow()).isFalse()
+    }
 
-        assertThat(from).isEqualTo(LocalDateTime.of(2026, 12, 11, 21, 0))
-        assertThat(to).isEqualTo(LocalDateTime.of(2026, 12, 12, 8, 0))
+    private fun clockAt(hour: Int, minute: Int): Clock {
+        val zone = ZoneId.of("Asia/Seoul")
+        return Clock.fixed(LocalDateTime.of(2026, 12, 12, hour, minute).atZone(zone).toInstant(), zone)
     }
 }

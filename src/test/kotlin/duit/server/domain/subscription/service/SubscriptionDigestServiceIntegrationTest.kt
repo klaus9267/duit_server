@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.LocalDateTime
 
-@DisplayName("SubscriptionDigestService - 밤사이 쌓인 구독 알림 아침 묶음")
+@DisplayName("SubscriptionDigestService - 조용한 시간에 미뤄 둔 구독 푸시")
 class SubscriptionDigestServiceIntegrationTest : IntegrationTestSupport() {
 
     @Autowired
@@ -35,7 +35,7 @@ class SubscriptionDigestServiceIntegrationTest : IntegrationTestSupport() {
     }
 
     @Test
-    fun `사용자당 한 건 - 여러 건이면 묶고, 한 건이면 그 알림 그대로 보낸다`() {
+    fun `사용자당 한 건 - 여러 건이면 최신 알림을 대표로 묶고, 한 건이면 그 알림 그대로 보낸다`() {
         val many = persistUser("many")
         val one = persistUser("one")
         alarm(many, jobPosting = jobs[0], label = "간호사")
@@ -44,12 +44,12 @@ class SubscriptionDigestServiceIntegrationTest : IntegrationTestSupport() {
         val single = alarm(one, jobPosting = jobs[0], type = AlarmType.JOB_SUBSCRIPTION_COMPANY, label = "한빛병원")
         flushAndClear()
 
-        val pushes = digestService.sendDigest(LocalDateTime.now().minusHours(1), LocalDateTime.now().plusHours(1))
-            .associateBy { it.userId }
+        val pushes = digestService.sendPending(LocalDateTime.now()).associateBy { it.userId }
 
         assertThat(pushes).hasSize(2)
         with(pushes.getValue(many.id!!)) {
             assertThat(title).isEqualTo("밤사이 새 맞춤 알림 3건 🔔")
+            assertThat(body).isEqualTo("밤사이 행사 외 2건")
             assertThat(data).containsEntry("type", SubscriptionPushComposer.DIGEST_TYPE)
                 .containsEntry("count", "3")
                 .containsEntry("tab", "all")
@@ -59,31 +59,58 @@ class SubscriptionDigestServiceIntegrationTest : IntegrationTestSupport() {
             assertThat(data).containsEntry("type", "job_subscription_company")
                 .containsEntry("jobPostingId", jobs[0].id.toString())
                 .containsEntry("alarmId", single.id.toString())
+                .doesNotContainKey("subscriptionId")
         }
     }
 
     @Test
-    fun `그 사이 읽은 알림, 푸시를 끈 사용자, 알림 설정이 없는 예전 사용자, 범위 밖 알림, 북마크 알림은 보내지 않는다`() {
+    fun `보낸 알림은 표시를 지워 다음 실행에서 다시 보내지 않는다`() {
+        val user = persistUser("once")
+        alarm(user, jobPosting = jobs[0], label = "간호사")
+        alarm(user, jobPosting = jobs[1], label = "간호사")
+        flushAndClear()
+
+        assertThat(digestService.sendPending(LocalDateTime.now())).hasSize(1)
+
+        assertThat(pendingAlarmCount()).isZero()
+        assertThat(digestService.sendPending(LocalDateTime.now())).isEmpty()
+    }
+
+    @Test
+    fun `미뤄 두지 않은 알림, 그 사이 읽은 알림, 푸시를 끈 사용자, 알림 설정이 없는 예전 사용자는 보내지 않고 표시만 지운다`() {
         val reader = persistUser("reader")
-        val pushOff = persistUser("push-off", push = false)
-        val unset = TestFixtures.user(nickname = "묶음unset", providerId = "digest-unset", deviceToken = "digest-token-unset", alarmSettings = null)
-            .also(entityManager::persist)
+        val pushOff = persistUser("push-off", settings = AlarmSettings(push = false))
+        val unset = persistUser("unset", settings = null)
         alarm(reader, jobPosting = jobs[0], label = "간호사", isRead = true)
-        alarm(reader, event = event, type = AlarmType.EVENT_START)
+        alarm(reader, jobPosting = jobs[1], label = "간호사", pending = false)
+        alarm(reader, event = event, type = AlarmType.EVENT_START, pending = false)
         alarm(pushOff, jobPosting = jobs[1], label = "간호사")
         alarm(unset, jobPosting = jobs[0], label = "간호사")
         flushAndClear()
 
-        assertThat(digestService.sendDigest(LocalDateTime.now().minusHours(1), LocalDateTime.now().plusHours(1))).isEmpty()
-        assertThat(digestService.sendDigest(LocalDateTime.now().minusDays(2), LocalDateTime.now().minusDays(1))).isEmpty()
+        assertThat(digestService.sendPending(LocalDateTime.now())).isEmpty()
+
+        assertThat(pendingAlarmCount()).isZero()
     }
 
-    private fun persistUser(key: String, push: Boolean = true): User =
+    @Test
+    fun `하루가 지나도록 보내지 못한 알림은 알림함에만 둔다`() {
+        val user = persistUser("stale")
+        alarm(user, jobPosting = jobs[0], label = "간호사")
+        flushAndClear()
+
+        assertThat(digestService.sendPending(LocalDateTime.now().plus(SubscriptionDigestService.PENDING_PUSH_LIFETIME).plusMinutes(1)))
+            .isEmpty()
+
+        assertThat(pendingAlarmCount()).isZero()
+    }
+
+    private fun persistUser(key: String, settings: AlarmSettings? = AlarmSettings(push = true)): User =
         TestFixtures.user(
             nickname = "묶음$key",
             providerId = "digest-$key",
             deviceToken = "digest-token-$key",
-            alarmSettings = AlarmSettings(push = push),
+            alarmSettings = settings,
         ).also(entityManager::persist)
 
     private fun alarm(
@@ -93,8 +120,20 @@ class SubscriptionDigestServiceIntegrationTest : IntegrationTestSupport() {
         type: AlarmType = AlarmType.JOB_SUBSCRIPTION_KEYWORD,
         label: String? = null,
         isRead: Boolean = false,
-    ): Alarm = Alarm(user = user, event = event, jobPosting = jobPosting, type = type, isRead = isRead, subscriptionLabel = label)
-        .also(entityManager::persist)
+        pending: Boolean = true,
+    ): Alarm = Alarm(
+        user = user,
+        event = event,
+        jobPosting = jobPosting,
+        type = type,
+        isRead = isRead,
+        subscriptionLabel = label,
+        pushPending = pending,
+    ).also(entityManager::persist)
+
+    private fun pendingAlarmCount(): Long =
+        entityManager.createQuery("SELECT COUNT(a) FROM Alarm a WHERE a.pushPending = true", Long::class.javaObjectType)
+            .singleResult
 
     private fun flushAndClear() {
         entityManager.flush()

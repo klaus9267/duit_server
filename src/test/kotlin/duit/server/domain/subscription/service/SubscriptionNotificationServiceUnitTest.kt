@@ -29,7 +29,9 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import java.time.Clock
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 @DisplayName("SubscriptionNotificationService 단위 테스트")
 class SubscriptionNotificationServiceUnitTest {
@@ -40,9 +42,6 @@ class SubscriptionNotificationServiceUnitTest {
     private val savedAlarms = mutableListOf<Alarm>()
     private val sentPushes = mutableListOf<SubscriptionPush>()
     private var nextAlarmId = 1L
-
-    /** 알람이 저장되는 시각 (감사 필드가 채우는 값) */
-    private var savedAt: LocalDateTime = LocalDateTime.of(2026, 12, 12, 14, 0)
 
     @BeforeEach
     fun setUp() {
@@ -55,7 +54,6 @@ class SubscriptionNotificationServiceUnitTest {
         every { alarmRepository.saveAll(any<List<Alarm>>()) } answers {
             firstArg<List<Alarm>>().onEach { alarm ->
                 setField(alarm, "id", nextAlarmId++)
-                setField(alarm, "createdAt", savedAt)
                 savedAlarms += alarm
             }
         }
@@ -63,12 +61,13 @@ class SubscriptionNotificationServiceUnitTest {
         every { pushSender.sendAfterCommit(capture(pushes)) } answers { sentPushes += pushes.captured }
     }
 
-    private fun service(quietHoursEnabled: Boolean = true) = SubscriptionNotificationService(
+    /** [now]: 알람을 만드는 시각. 기본은 조용한 시간이 아닌 낮 */
+    private fun service(now: LocalDateTime = LocalDateTime.of(2026, 12, 12, 14, 0)) = SubscriptionNotificationService(
         EventSubscriptionMatcher(subscriptionRepository),
         JobSubscriptionMatcher(subscriptionRepository),
         alarmRepository,
         pushSender,
-        PushQuietHours(quietHoursEnabled),
+        PushQuietHours(enabled = true, clock = Clock.fixed(now.atZone(ZONE).toInstant(), ZONE)),
     )
 
     @Nested
@@ -156,19 +155,22 @@ class SubscriptionNotificationServiceUnitTest {
             service().notifyOnEventApproved(event)
 
             assertThat(savedAlarms.map { it.user.id }).containsExactlyInAnyOrder(9L, 10L, 11L, 12L)
+            assertThat(savedAlarms).noneMatch(Alarm::pushPending)
             assertThat(sentPushes.map { it.userId }).containsExactly(9L)
         }
 
         @Test
-        fun `조용한 시간에 만든 알람은 푸시하지 않는다 (아침에 묶어서 보낸다)`() {
-            val user = user(10L)
-            every { subscriptionRepository.findAllByTypeAndHostIdIn(SubscriptionType.EVENT_HOST, any()) } returns
-                listOf(Subscription(id = 2L, user = user, type = SubscriptionType.EVENT_HOST, host = firstHost))
-            savedAt = LocalDateTime.of(2026, 12, 12, 23, 30)
+        fun `조용한 시간에는 푸시를 미뤄 두고 (아침에 보낸다), 푸시를 끈 사용자는 미뤄 두지도 않는다`() {
+            val pushOn = user(10L)
+            val pushOff = user(11L, push = false)
+            every { subscriptionRepository.findAllByTypeAndHostIdIn(SubscriptionType.EVENT_HOST, any()) } returns listOf(
+                Subscription(id = 2L, user = pushOn, type = SubscriptionType.EVENT_HOST, host = firstHost),
+                Subscription(id = 3L, user = pushOff, type = SubscriptionType.EVENT_HOST, host = firstHost),
+            )
 
-            service(quietHoursEnabled = true).notifyOnEventApproved(event)
+            service(now = LocalDateTime.of(2026, 12, 12, 23, 30)).notifyOnEventApproved(event)
 
-            assertThat(savedAlarms).hasSize(1)
+            assertThat(savedAlarms.associate { it.user.id to it.pushPending }).containsExactlyInAnyOrderEntriesOf(mapOf(10L to true, 11L to false))
             assertThat(sentPushes).isEmpty()
         }
     }
@@ -241,6 +243,19 @@ class SubscriptionNotificationServiceUnitTest {
         }
 
         @Test
+        fun `조용한 시간에 걸린 공고는 알람마다 푸시를 미뤄 둔다`() {
+            val user = user(10L)
+            every { subscriptionRepository.findAllByType(SubscriptionType.JOB_KEYWORD) } returns
+                listOf(Subscription(id = 1L, user = user, type = SubscriptionType.JOB_KEYWORD, keyword = "간호사"))
+
+            service(now = LocalDateTime.of(2026, 12, 13, 6, 0))
+                .notifyOnJobPostingsCreated(listOf(posting(1L, "병동 간호사"), posting(2L, "외래 간호사")))
+
+            assertThat(savedAlarms).hasSize(2).allMatch(Alarm::pushPending)
+            assertThat(sentPushes).isEmpty()
+        }
+
+        @Test
         fun `같은 공고에 회사 구독과 키워드 구독이 함께 걸리면 회사 사유로 알람 한 건`() {
             val user = user(10L)
             every { subscriptionRepository.findAllByType(SubscriptionType.JOB_KEYWORD) } returns
@@ -299,5 +314,9 @@ class SubscriptionNotificationServiceUnitTest {
 
     private fun setField(target: Any, name: String, value: Any?) {
         target.javaClass.getDeclaredField(name).apply { isAccessible = true }.set(target, value)
+    }
+
+    private companion object {
+        val ZONE: ZoneId = ZoneId.of("Asia/Seoul")
     }
 }

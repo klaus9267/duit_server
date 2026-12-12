@@ -16,7 +16,7 @@
  **브랜치**: claude/amazing-rubin-nq00lm
  **신규 의존성**: 없음
  **신규 env**: 없음 (`push.quiet-hours.enabled` 설정 추가, 기본 true. 테스트 프로필만 false)
- **신규 마이그레이션**: V9 (`alarms.subscription_label`, `idx_alarms_created_at`)
+ **신규 마이그레이션**: V9 (`alarms.subscription_label`, `alarms.push_pending`), V10 (`idx_alarms_push_pending`)
 
 ## 2026-12-12 (구독 알림 정비 + 회사 찾기·북마크 API)
 
@@ -25,17 +25,19 @@
 ### 작업 내용
 - 구독 푸시가 사용자의 푸시 설정을 보지 않던 문제: 푸시를 켠 사용자(`alarmSettings.push = true`)에게만 보낸다 (`AlarmSettings.allowsPush()`). 끈 사용자도 알림함에는 쌓인다
 - 공고마다 푸시하던 문제: 한 번의 수집에서 새로 들어온 공고를 모아(`JobSyncWriter.notifyCreated`) 한 번에 매칭하고(`JobSubscriptionMatcher.findMatches`), 사용자당 푸시 1건을 보낸다. 여러 건이면 "새 맞춤 채용공고 N건" 묶음(`type=subscription_digest`, `count`, `tab`). 한 사용자에게 같은 행사·공고 알람은 한 건이다. 여러 구독에 걸리면 사유 하나를 고른다 (주최 > 키워드 > 유형, 회사 > 키워드)
-- 조용한 시간 21:00~08:00 (`PushQuietHours`): 알림함에만 쌓고 08:01 에 `SubscriptionDigestScheduler`(prod 프로필) 가 그 사이 만든 읽지 않은 구독 알람을 사용자당 1건으로 보낸다 (`SubscriptionDigestService`). 공고 수집이 0·3·6시에도 돌기 때문이다
+- 조용한 시간 21:00~08:00 (`PushQuietHours`): 알림함에만 쌓고 푸시는 미뤄 둔다 (`alarms.push_pending`, V9). `SubscriptionDigestScheduler`(prod 프로필)가 08:01 부터 20:51 까지 10분마다 미뤄 둔 알람을 사용자당 1건으로 보내고 표시를 지운다 (`SubscriptionDigestService.sendPending`). 공고 수집이 0·3·6시에도 돌기 때문이다
 - 키워드 매칭(`KeywordMatcher`): NFKC 정규화 → 소문자 → 글자·숫자만 비교. 띄어 쓴 단어가 모두 있어야 하고, 단어 하나는 필드 하나 안에서 찾는다. 채용은 제목·회사명·모집직종·근무지역·고용24 검색 키워드, 행사는 제목·주최명을 본다. 예전에는 제목 부분일치뿐이라 "중환자 실"·"(주)한빛"처럼 띄어쓰기·기호가 다르면 놓쳤다
 - 키워드 구독 입력(`KeywordSubscriptionRules`, 행사·채용 공통): 앞뒤 공백 제거·연속 공백 하나로 저장, 50자 초과·글자 없는 키워드 거절, 같은 단어 묶음("간호사 서울" = "서울 간호사") 중복 거절
-- 푸시를 눌렀을 때 열 화면: 단건 푸시 data 에 `eventId`|`jobPostingId`, `alarmId`, `subscriptionId`. 알람에 알림을 울린 구독 대상 이름을 남기고(`alarms.subscription_label`, V9) V2 알람 응답 `subscriptionLabel` 로 준다. 구독을 지운 뒤에도 사유가 남는다
+- 푸시를 눌렀을 때 열 화면: 단건 푸시 data 에 `eventId`|`jobPostingId`, `alarmId`, `subscriptionId`(바로 보낸 푸시만. 아침 푸시에는 없다). 알람에 알림을 울린 구독 대상 이름을 남기고(`alarms.subscription_label`, V9) V2 알람 응답 `subscriptionLabel` 로 준다. 구독을 지운 뒤에도 사유가 남는다
 - 회사 API: `GET /api/v1/companies` (공개, 키워드 없으면 진행 중 공고 많은 순, 있으면 이름 일치 → 앞부분 일치 → 공고 많은 순), 상세에 `activeJobPostingCount`·`bookmarkCount`·`subscriptionId`, 북마크한 회사 목록 응답을 `CompanySummaryResponse` 로, `GET /api/v1/job-postings?companyId=`, 공고 상세의 `company.isBookmarked` 를 로그인 사용자 기준으로 채움. 자세한 계약은 `api-conventions.md` 회사·구독 알림 절
-- 매칭 조회 N+1 제거: 구독 조회에 `@EntityGraph`(user, user.admin, host, company), 공고는 company·keywordList 를 묶어서 한 번에 읽고, 받는 사람 기기 토큰은 IN 조회 한 번(`SubscriptionPushSender`). `User.admin` 은 1:1 의 반대편이라 지연 로딩이 되지 않아, 빼면 구독자마다 SELECT 가 하나씩 더 나간다. 푸시는 이전처럼 커밋 뒤 푸시 스레드에서 보낸다 (D-023)
+- 매칭 조회 N+1 제거: 구독 조회에 `@EntityGraph`(user, user.admin, host, company), 공고는 company·keywordList 를 묶어서 한 번에 읽고, 받는 사람 기기 토큰은 IN 조회 한 번(`SubscriptionPushSender`). `User.admin` 과 `Event.view` 는 1:1 의 반대편이라 지연 로딩이 되지 않아, 빼면 사용자·행사마다 SELECT 가 하나씩 더 나간다 (아침 푸시 조회는 user.admin·event.view 까지 함께 읽는다). 푸시는 이전처럼 커밋 뒤 푸시 스레드에서 보낸다 (D-023)
 - 알림 설정이 아예 없는 예전 사용자: 네 칸이 모두 NULL 이면 Hibernate 가 `@Embedded` 를 null 로 읽는데 `User.alarmSettings` 가 non-null 타입이라 구독 알림·아침 푸시에서 NPE 가 났다 (행사 승인·공고 수집 트랜잭션이 통째로 실패). nullable 로 바꾸고 `User.allowsPush()` 로 판단한다 (꺼짐). `GET /users/me` 는 네 값을 null 로 준다
 
 ### 기술적 결정
 - 푸시 설정 null 은 꺼짐: 북마크 알림 쿼리(`BookmarkRepository` 의 `u.alarmSettings.push = true`)와 앱 설정 화면(`@Default(false)`)이 null 을 꺼짐으로 다룬다. 앱에서 꺼짐으로 보이는 사용자에게 구독 푸시만 가면 이번에 고치는 문제와 같다. 새 사용자는 엔티티 기본값(true)이라 영향은 값이 비어 있는 예전 사용자뿐이다
-- 조용한 시간 판단은 알람 생성 시각으로 한다. 아침 묶음도 같은 생성 시각 범위(전날 21:00 ~ 당일 08:00)로 찾으므로 경계 근처에서 두 번 보내거나 빠뜨리지 않는다. 묶음 조회용으로 `idx_alarms_created_at` 를 추가했다 (V9)
+- 아침 푸시는 알람에 남긴 표시(`push_pending`)로 한다. 처음에는 08:01 에 한 번, 생성 시각 범위(전날 21:00 ~ 당일 08:00)로 찾았는데, 보냈다는 기록이 없어 blue-green 전환 중 두 서버가 함께 돌면 두 번 가고, 08:01 에 서버가 내려가 있으면 빠지고, 08:00 직전에 시작한 수집이 08:01 뒤에 커밋하면 놓쳤다. 지금은 표시가 남은 알람을 잠그고(`SELECT … FOR UPDATE`) 같은 트랜잭션에서 지우므로 두 서버가 함께 돌아도 한쪽만 보내고, 10분마다 돌아 놓친 알람도 곧 나간다. READ COMMITTED 로 돌려 갭 잠금 없이 찾은 행만 잠근다 (그동안 새 알람 insert 를 막지 않는다). 이 서버의 커넥션 반납 모드에서는 `@Transactional(isolation = …)` 이 `InvalidIsolationLevelException` 을 던지므로, 첫 SQL 전에 커넥션에 직접 정하고 Hikari 가 반납받을 때 원래 수준으로 되돌린다 (`SubscriptionDigestMySqlTest` 가 MySQL 에서 확인). 푸시는 커밋 뒤에 나가므로, 트랜잭션이 실패하면 표시가 남아 다음 실행에서 다시 보낸다
+- 만든 지 24시간이 지나도록 보내지 못한 알람(서버가 하루 넘게 내려가 있던 경우)은 "밤사이" 소식이 아니므로 푸시하지 않고 알림함에만 둔다
+- V9 는 두 컬럼을 한 문장으로 더하고 인덱스는 V10 으로 나눴다. MySQL DDL 은 문장마다 커밋되므로, 한 파일에 두 문장을 두면 두 번째가 실패했을 때 반만 적용된 스키마를 손으로 되돌려야 한다
 - 키워드는 상세 본문(우대사항 등)을 보지 않는다. 본문에 스치듯 나온 단어로 알림이 울리면 알림이 소음이 된다
 - 묶음 푸시의 대표 공고는 회사 구독으로 걸린 공고 중 최신(공고 ID 가 가장 큰 것)이다. 사용자가 회사를 직접 고른 쪽이 더 관심 있는 공고다. 회사 구독이 없으면 키워드로 걸린 공고 중 최신이다 (먼저 만든 구독의 공고가 아니다)
 - 회사의 "진행 중 공고" 수는 채용 목록과 같은 노출 기준(`JobPostingListing`: 활성, 간호 직종, 겹친 잡알리오 숨김, 마감 전)으로 센다. 회사 화면의 숫자와 `companyId` 로 거른 목록이 어긋나지 않게 하기 위해서다
@@ -46,10 +48,11 @@
 - 스토어 앱(1.6.0)은 푸시를 눌러도 앱만 열므로 data 가 늘어도 영향이 없다. 묶음 푸시는 알림 한 건으로 보인다
 - `GET /api/v1/companies/bookmarked` 는 예전 응답의 `id`·`corpNm`·`isBookmarked` 를 그대로 준다 (앱 알림 조건 화면이 읽는다)
 - 키워드 중복 판정이 넓어져, 예전에 띄어쓰기만 다른 키워드로 만들던 구독은 400 이 된다. 앱은 서버 메시지를 그대로 보여 준다. 이미 있는 그런 중복 구독은 둘 다 걸려도 대상당 알람 한 건이라 알림이 두 번 가지 않는다
-- V9 는 끝에 붙이는 NULL 컬럼이라 blue-green 전환 중 이전 버전 서버가 insert 해도 NULL 로 남는다
+- V9 의 두 컬럼은 NULL·기본값 0 이라 blue-green 전환 중 이전 버전 서버가 insert 해도 NULL·FALSE 로 남는다. 이전 서버는 밤에도 바로 푸시하므로, 그 알람을 아침에 다시 보내지 않는다
 
 ### 검증
-- 전체 테스트 887개 통과 (실패 0, 건너뜀 2, MySQL Testcontainers 포함). 새 테스트: `KeywordMatcherTest`, `SubscriptionKeywordIntegrationTest`(키워드 구독 입력 규칙), `PushQuietHoursTest`, 구독 알림 단위·통합(사용자당 푸시 1건과 묶음 문구·data, 사유 우선순위, 푸시 설정, 조용한 시간), `SubscriptionDigestServiceIntegrationTest`, 회사 기능 통합(`CompanyFeatureIntegrationTest`), `CompanySearchMySqlTest`(MySQL 에서 검색 정렬·집계), `AlarmSubscriptionLabelMigrationTest`(V9)
+- 전체 테스트 899개 통과 (실패 0, 건너뜀 2, MySQL Testcontainers 포함). 새 테스트: `KeywordMatcherTest`, `SubscriptionKeywordIntegrationTest`(키워드 구독 입력 규칙), `PushQuietHoursTest`, 구독 알림 단위·통합(사용자당 푸시 1건과 묶음 문구·data, 사유 우선순위, 대표 공고, 푸시 설정, 알림 설정이 없는 예전 사용자, 조용한 시간에 미룬 푸시), `SubscriptionDigestServiceIntegrationTest`(미룬 푸시를 사용자당 1건, 한 번만), `SubscriptionDigestMySqlTest`(서버 두 대가 함께 돌 때 한쪽만 보내고 알람 저장을 막지 않음), `SubscriptionPushQueryCountIntegrationTest`(구독자·알람 수와 상관없는 SELECT 수), 회사 기능 통합(`CompanyFeatureIntegrationTest`), `CompanySearchMySqlTest`(MySQL 에서 검색 정렬·집계·공백), `AlarmSubscriptionLabelMigrationTest`(V9·V10)
+- 리뷰에서 나온 문제(예전 사용자 NPE, 1:1 반대편 N+1, 아침 푸시 중복·누락, 대표 공고, 회사 이름 공백)는 고친 코드를 되돌리면 새 테스트가 실패하는 것을 확인했다. MySQL 테스트는 격리 수준을 그대로 두면 알람 저장이 앞 서버의 커밋을 기다리고, 잠금을 빼면 두 번 보내는 것을 잡는다
 - 앱(duty-it 1.7.0)에서 회사 찾기·상세·북마크 탭, 푸시 탭 이동, 알림 사유 표시를 이 API 로 붙였다
 
 ---

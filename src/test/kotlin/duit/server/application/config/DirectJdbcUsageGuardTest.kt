@@ -2,6 +2,7 @@ package duit.server.application.config
 
 import duit.server.ServerApplication
 import duit.server.domain.event.entity.QEvent
+import duit.server.domain.subscription.service.SubscriptionDigestService
 import duit.server.util.DummyDataGenerator
 import jakarta.persistence.EntityManager
 import org.hibernate.Session
@@ -54,6 +55,9 @@ class DirectJdbcUsageGuardTest {
         private val ALLOWED = setOf(
             // local 프로파일 전용 DummyDataController 에서만 호출된다. JDBC 호출은 모두 @Transactional 인 generateAllDummyData 경로 안
             DummyDataGenerator::class.java.name,
+            // 쓰지 않고 격리 수준만 정한다(READ COMMITTED). @Transactional 인 sendPending 의 첫 SQL 전이고, Hikari 가 반납받을 때 되돌린다.
+            // 이 서버의 커넥션 반납 모드에서는 @Transactional(isolation = …) 을 쓸 수 없어서다 (SubscriptionDigestMySqlTest)
+            SubscriptionDigestService::class.java.name,
         )
 
         // SQL 을 실행할 수 있는 타입: Spring JDBC 의 실행 API(core·datasource·object), javax.sql(DataSource 등), java.sql 의 커넥션·문장 타입.

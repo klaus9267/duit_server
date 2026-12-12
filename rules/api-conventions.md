@@ -394,7 +394,7 @@ fun createEvent(
 - 키워드 매칭(`KeywordMatcher`): 대소문자·띄어쓰기·문장부호를 보지 않고(NFKC 정규화 후 글자·숫자만 비교), 띄어 쓴 단어가 모두 대상 필드 어딘가에 있으면 일치한다. 단어 하나는 필드 하나 안에서 찾는다. 대상 필드 — 채용: 제목·회사명·모집직종·근무지역·고용24 검색 키워드 (상세 본문 제외), 행사: 제목·주최명
 - 키워드 구독 생성: 앞뒤 공백 제거·연속 공백 하나로 저장, 50자 초과·글자/숫자 없음은 400, 같은 단어 묶음("간호사 서울" = "서울 간호사")은 중복 400
 - 한 사용자에게 같은 행사·공고 알람은 한 건이다. 여러 구독에 걸리면 사유 하나를 고른다: 주최 > 키워드 > 유형, 회사 > 키워드. 이미 받은 대상은 사유가 달라도 다시 만들지 않는다
-- 푸시는 사용자당 한 번: 채용 수집 한 번에 공고 여러 건이 걸리면 묶음 푸시 1건 (`type=subscription_digest`, `count`, `tab=job|event|all`). 본문의 대표 공고는 회사 구독으로 걸린 공고 중 최신(없으면 키워드로 걸린 공고 중 최신)이다. 한 건이면 그 알람의 푸시 (`type`=알람 종류 소문자, `eventId`|`jobPostingId`, `alarmId`, `subscriptionId`)
+- 푸시는 사용자당 한 번: 채용 수집 한 번에 공고 여러 건이 걸리면 묶음 푸시 1건 (`type=subscription_digest`, `count`, `tab=job|event|all`). 본문의 대표 공고는 회사 구독으로 걸린 공고 중 최신(없으면 키워드로 걸린 공고 중 최신)이다. 한 건이면 그 알람의 푸시 (`type`=알람 종류 소문자, `eventId`|`jobPostingId`, `alarmId`, 바로 보낸 푸시만 `subscriptionId`)
 - `alarmSettings.push` 가 true 가 아닌 사용자(false·null)는 알림함에만 쌓이고 푸시를 받지 않는다. null 을 꺼짐으로 보는 것은 북마크 알림(`BookmarkRepository` 의 `push = true`)과 앱 설정 화면이 그렇게 보여 주기 때문이다. 알림 설정 네 칸이 모두 비어 설정 자체가 null 인 예전 사용자(`User.allowsPush()`)도 꺼짐이고, `GET /api/v1/users/me` 는 이때 `alarmSettings` 의 네 값을 null 로 준다
-- 조용한 시간 21:00~08:00 (`PushQuietHours`, 알람 생성 시각 기준): 알림함에만 쌓고 08:01 에 `SubscriptionDigestScheduler` 가 그 사이 만들어진 읽지 않은 구독 알람을 사용자당 1건으로 보낸다 (`밤사이 새 맞춤 … N건`). 테스트 프로필은 `push.quiet-hours.enabled=false`
+- 조용한 시간 21:00~08:00 (`PushQuietHours`, 알람을 만들 때 기준): 알림함에만 쌓고 푸시는 미뤄 둔다 (`alarms.push_pending`). `SubscriptionDigestScheduler` 가 08:01 부터 20:51 까지 10분마다 미뤄 둔 알람을 사용자당 1건으로 보내고 표시를 지운다 (여러 건이면 `밤사이 새 맞춤 … N건`, 한 건이면 그 알람의 푸시. 아침 푸시에는 `subscriptionId` 가 없다). 그 사이 읽은 알람, 푸시를 끈 사용자, 만든 지 24시간이 지난 알람은 보내지 않고 표시만 지운다. 테스트 프로필은 `push.quiet-hours.enabled=false`
 - 알람 V2 응답의 `subscriptionLabel` = 알림을 울린 구독 대상 이름 (북마크 알람·이전 알람은 null). 앱이 알림 사유를 서버와 같은 기준으로 보여 준다

@@ -14,7 +14,7 @@ import java.sql.DriverManager
 class AlarmSubscriptionLabelMigrationTest {
 
     @Test
-    fun `V9 는 기존 알람을 그대로 두고 구독 사유 컬럼과 생성 시각 인덱스를 더한다`() {
+    fun `V9·V10 은 기존 알람을 그대로 두고 구독 사유·미뤄 둔 푸시 컬럼과 그 인덱스를 더한다`() {
         // V8 까지 적용된 운영 alarms (V2·V3 이후 모양)
         execute(
             """
@@ -32,29 +32,47 @@ class AlarmSubscriptionLabelMigrationTest {
             "INSERT INTO alarms (user_id, event_id, type, is_read, created_at) VALUES (1, 10, 'EVENT_START', 0, '2026-12-11 22:00:00')",
         )
 
+        migrate(target = "9")
+
+        execute(
+            // 전환 중 이전 버전 서버는 두 컬럼 없이 insert 한다
+            "INSERT INTO alarms (user_id, job_posting_id, type, is_read, created_at) VALUES (1, 20, 'JOB_SUBSCRIPTION_KEYWORD', 0, '2026-12-11 23:00:00')",
+            "INSERT INTO alarms (user_id, job_posting_id, type, is_read, created_at, subscription_label, push_pending) " +
+                "VALUES (2, 20, 'JOB_SUBSCRIPTION_COMPANY', 0, '2026-12-12 07:00:00', '${"가".repeat(100)}', 1)",
+        )
+        assertThat(rows("SELECT type, subscription_label, push_pending FROM alarms ORDER BY id"))
+            .containsExactly(
+                listOf("EVENT_START", null, false),
+                listOf("JOB_SUBSCRIPTION_KEYWORD", null, false),
+                listOf("JOB_SUBSCRIPTION_COMPANY", "가".repeat(100), true),
+            )
+        assertThat(
+            rows(
+                "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE FROM information_schema.COLUMNS " +
+                    "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'alarms' AND COLUMN_NAME IN ('subscription_label', 'push_pending') " +
+                    "ORDER BY COLUMN_NAME"
+            )
+        ).containsExactly(
+            listOf("push_pending", "bit(1)", "NO"),
+            listOf("subscription_label", "varchar(100)", "YES"),
+        )
+
+        migrate(target = "10")
+
+        assertThat(rows("SHOW INDEX FROM alarms WHERE Key_name = 'idx_alarms_push_pending'").map { it[4] })
+            .containsExactly("push_pending")
+        assertThat(rows("SELECT id FROM alarms WHERE push_pending = TRUE").map { it[0] }).containsExactly(3L)
+    }
+
+    private fun migrate(target: String) {
         Flyway.configure()
             .dataSource(mysql.jdbcUrl, mysql.username, mysql.password)
             .locations("classpath:db/migration")
             .baselineOnMigrate(true)
             .baselineVersion("8")
-            .target("9")
+            .target(target)
             .load()
             .migrate()
-
-        execute(
-            // 전환 중 이전 버전 서버는 subscription_label 없이 insert 한다
-            "INSERT INTO alarms (user_id, job_posting_id, type, is_read, created_at) VALUES (1, 20, 'JOB_SUBSCRIPTION_KEYWORD', 0, '2026-12-11 23:00:00')",
-            "INSERT INTO alarms (user_id, job_posting_id, type, is_read, created_at, subscription_label) " +
-                "VALUES (2, 20, 'JOB_SUBSCRIPTION_COMPANY', 0, '2026-12-12 07:00:00', '${"가".repeat(100)}')",
-        )
-        assertThat(rows("SELECT type, subscription_label FROM alarms ORDER BY id"))
-            .containsExactly(
-                listOf("EVENT_START", null),
-                listOf("JOB_SUBSCRIPTION_KEYWORD", null),
-                listOf("JOB_SUBSCRIPTION_COMPANY", "가".repeat(100)),
-            )
-        assertThat(rows("SHOW INDEX FROM alarms WHERE Key_name = 'idx_alarms_created_at'").map { it[4] })
-            .containsExactly("created_at")
     }
 
     private fun execute(vararg sqls: String) {

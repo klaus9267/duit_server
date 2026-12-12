@@ -22,6 +22,8 @@ import java.time.LocalDateTime
  *
  * 구독 알람은 [subscriptionLabel] 에 알림을 울린 구독 대상 이름을 남긴다 (키워드, 주최명, 회사명, 행사 유형명).
  * 구독을 지운 뒤에도 "왜 받았는지" 를 보여 주고, 아침 묶음 푸시 문구를 만드는 데 쓴다.
+ *
+ * 조용한 시간에 만든 구독 알람은 [pushPending] 으로 푸시를 미뤄 두고, 아침에 사용자당 한 건으로 보낸 뒤 지운다.
  */
 @Entity
 @Table(
@@ -30,8 +32,8 @@ import java.time.LocalDateTime
         UniqueConstraint(name = "uk_user_event_type", columnNames = ["user_id", "event_id", "type"])
     ],
     indexes = [
-        // 아침 묶음 푸시: 밤사이 생성된 구독 알람 조회
-        Index(name = "idx_alarms_created_at", columnList = "created_at"),
+        // 아침 묶음 푸시: 미뤄 둔 푸시가 남은 알람 조회
+        Index(name = "idx_alarms_push_pending", columnList = "push_pending"),
     ]
 )
 @EntityListeners(AuditingEntityListener::class)
@@ -60,6 +62,10 @@ class Alarm(
 
     @Column(name = "subscription_label", length = SUBSCRIPTION_LABEL_LENGTH)
     val subscriptionLabel: String? = null,
+
+    /** 조용한 시간이라 아직 보내지 않은 푸시가 있다. 아침에 보내고 지운다 ([duit.server.domain.subscription.service.SubscriptionDigestService]) */
+    @Column(name = "push_pending", nullable = false)
+    var pushPending: Boolean = false,
 
     @CreatedDate
     val createdAt: LocalDateTime = LocalDateTime.now(),

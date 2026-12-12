@@ -26,7 +26,8 @@ import org.springframework.transaction.annotation.Transactional
  *   (주최 > 키워드 > 유형, 회사 > 키워드).
  * - 푸시는 사용자당 한 번: 한 번의 수집에서 공고 여러 건이 걸리면 "새 맞춤 채용공고 N건" 하나로 묶는다.
  * - 푸시 알림을 켜지 않은 사용자([duit.server.domain.user.entity.User.allowsPush])에게는 알림함에만 남기고 푸시하지 않는다.
- * - 조용한 시간([PushQuietHours])에 만든 알람은 알림함에만 남기고, 아침에 묶어서 보낸다 (SubscriptionDigestService).
+ * - 조용한 시간([PushQuietHours])에는 알림함에만 남기고 푸시를 미뤄 둔다 ([Alarm.pushPending]).
+ *   아침에 사용자당 한 건으로 묶어서 보낸다 ([SubscriptionDigestService]).
  *
  * 알람 행은 호출한 트랜잭션(승인, 수집)과 함께 커밋하고, 푸시는 커밋 뒤 푸시 전용 스레드에서 보낸다 ([SubscriptionPushSender]).
  *
@@ -54,11 +55,8 @@ class SubscriptionNotificationService(
             .map { subscription -> NewAlarm(subscription, Alarm(user = subscription.user, event = event, type = subscription.type.toAlarmType(), subscriptionLabel = labelOf(subscription))) }
         if (created.isEmpty()) return
 
-        alarmRepository.saveAll(created.map(NewAlarm::alarm))
-        pushSender.sendAfterCommit(
-            created.filter { shouldPushNow(it.alarm) }
-                .map { SubscriptionPushComposer.single(it.alarm, it.subscription.id) }
-        )
+        val pushNow = saveAndPickPushNow(created)
+        pushSender.sendAfterCommit(pushNow.map { SubscriptionPushComposer.single(it.alarm, it.subscription.id) })
     }
 
     /** 한 번의 수집에서 새로 들어온 공고들. company, keywordList 를 읽어 둔 상태로 넘긴다 */
@@ -82,12 +80,23 @@ class SubscriptionNotificationService(
             }
         if (created.isEmpty()) return
 
-        alarmRepository.saveAll(created.map(NewAlarm::alarm))
+        val pushNow = saveAndPickPushNow(created)
         pushSender.sendAfterCommit(
-            created.filter { shouldPushNow(it.alarm) }
-                .groupBy { it.alarm.user.id!! }
+            pushNow.groupBy { it.alarm.user.id!! }
                 .map { (userId, alarms) -> jobPush(userId, alarms) }
         )
+    }
+
+    /**
+     * 알람을 저장하고, 지금 푸시할 알람을 돌려준다.
+     * 푸시를 켠 사용자라도 조용한 시간이면 [Alarm.pushPending] 으로 미뤄 두고, 아침에 보낸다.
+     */
+    private fun saveAndPickPushNow(created: List<NewAlarm>): List<NewAlarm> {
+        val quiet = quietHours.isQuietNow()
+        val pushable = created.filter { it.alarm.user.allowsPush() }
+        if (quiet) pushable.forEach { it.alarm.pushPending = true }
+        alarmRepository.saveAll(created.map(NewAlarm::alarm))
+        return if (quiet) emptyList() else pushable
     }
 
     /**
@@ -102,9 +111,6 @@ class SubscriptionNotificationService(
         )
         return SubscriptionPushComposer.digest(userId, ordered.map(NewAlarm::alarm), overnight = false)
     }
-
-    private fun shouldPushNow(alarm: Alarm): Boolean =
-        alarm.user.allowsPush() && !quietHours.isQuiet(alarm.createdAt)
 
     private fun labelOf(subscription: Subscription): String? = when (subscription.type) {
         SubscriptionType.EVENT_KEYWORD, SubscriptionType.JOB_KEYWORD -> subscription.keyword

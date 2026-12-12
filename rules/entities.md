@@ -125,7 +125,7 @@ class Event(...) {
 | Host | hosts | **X (미구현)** | 없음 | OneToMany(EventHost) |
 | View | views | **X (미구현)** | 없음 | OneToOne(Event) |
 | Bookmark | bookmarks | O (created, updated) | 없음 | ManyToOne(User, Event) |
-| Alarm | alarms | O (created만) | XOR invariant in init (event ⊕ jobPosting). 구독 알람은 `subscription_label`(VARCHAR 100, 키워드·주최명·회사명·행사 유형명)에 알림을 울린 구독 대상을 남긴다. `idx_alarms_created_at` = 아침 묶음 푸시 조회 | ManyToOne(User), ManyToOne(Event?), ManyToOne(JobPosting?) |
+| Alarm | alarms | O (created만) | XOR invariant in init (event ⊕ jobPosting). 구독 알람은 `subscription_label`(VARCHAR 100, 키워드·주최명·회사명·행사 유형명)에 알림을 울린 구독 대상을 남긴다. `push_pending`(BIT NOT NULL, 기본 0) = 조용한 시간이라 아침으로 미룬 푸시, 보내면 지운다. `idx_alarms_push_pending` = 아침 푸시 조회 | ManyToOne(User), ManyToOne(Event?), ManyToOne(JobPosting?) |
 | Subscription | subscriptions | O (created만) | type 별 invariant in init | ManyToOne(User), ManyToOne(Host?), ManyToOne(Company?) |
 | Admin | admins | O (created, updated) | 없음 | OneToOne(User) |
 | BannedIp | banned_ips | O (created만) | ban(), unban(), recordFailure() | 없음 |
