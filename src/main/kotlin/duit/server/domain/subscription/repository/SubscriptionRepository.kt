@@ -15,6 +15,9 @@ interface SubscriptionRepository : JpaRepository<Subscription, Long> {
     // 본인 소유 구독인지 확인 (DELETE 권한 체크용)
     fun findByIdAndUserId(id: Long, userId: Long): Subscription?
 
+    // 회사 상세의 "새 공고 알림" 상태
+    fun findFirstByUserIdAndTypeAndCompanyId(userId: Long, type: SubscriptionType, companyId: Long): Subscription?
+
     // 중복 구독 방지 (SubscriptionService.create 시 사용). 키워드는 KeywordSubscriptionRules 가 단어 묶음으로 비교한다
     fun existsByUserIdAndTypeAndHostId(userId: Long, type: SubscriptionType, hostId: Long): Boolean
     fun existsByUserIdAndTypeAndEventType(userId: Long, type: SubscriptionType, eventType: EventType): Boolean

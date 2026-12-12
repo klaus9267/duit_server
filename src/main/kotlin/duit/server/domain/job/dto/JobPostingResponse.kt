@@ -188,12 +188,12 @@ data class JobPostingResponse(
     val updatedAt: LocalDateTime,
 ) {
     companion object {
-        fun from(jobPosting: JobPosting, isBookmarked: Boolean = false) = JobPostingResponse(
+        fun from(jobPosting: JobPosting, isBookmarked: Boolean = false, isCompanyBookmarked: Boolean = false) = JobPostingResponse(
             id = jobPosting.id!!,
             wantedAuthNo = jobPosting.wantedAuthNo,
             sourceType = jobPosting.sourceType,
             isActive = jobPosting.isActive,
-            company = jobPosting.company?.let { JobCompanyResponse.from(it) },
+            company = jobPosting.company?.let { JobCompanyResponse.from(it, isBookmarked = isCompanyBookmarked) },
             jobsNm = jobPosting.jobsNm,
             wantedTitle = jobPosting.wantedTitle,
             relJobsNm = jobPosting.relJobsNm,

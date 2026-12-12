@@ -10,6 +10,7 @@ import duit.server.domain.job.dto.JobPostingCursor
 import duit.server.domain.job.dto.JobPostingCursorPaginationParam
 import duit.server.domain.job.dto.JobPostingResponse
 import duit.server.domain.job.dto.encode
+import duit.server.domain.job.repository.CompanyBookmarkRepository
 import duit.server.domain.job.repository.JobBookmarkRepository
 import duit.server.domain.job.repository.JobPostingRepository
 import jakarta.persistence.EntityNotFoundException
@@ -23,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional
 class JobPostingService(
     private val jobPostingRepository: JobPostingRepository,
     private val jobBookmarkRepository: JobBookmarkRepository,
+    private val companyBookmarkRepository: CompanyBookmarkRepository,
     private val securityUtil: SecurityUtil,
     private val jobPostingQueryService: JobPostingQueryService,
 ) {
@@ -97,7 +99,10 @@ class JobPostingService(
         val isBookmarked = currentUserId?.let {
             jobBookmarkRepository.findBookmarkedJobPostingIds(it, listOf(jobPosting.id!!)).isNotEmpty()
         } ?: false
+        // 상세 화면의 회사 카드가 북마크 상태를 바로 보여 준다
+        val isCompanyBookmarked = currentUserId != null && jobPosting.company?.id
+            ?.let { companyBookmarkRepository.existsByCompanyIdAndUserId(it, currentUserId) } == true
 
-        return JobPostingResponse.from(jobPosting, isBookmarked)
+        return JobPostingResponse.from(jobPosting, isBookmarked, isCompanyBookmarked)
     }
 }

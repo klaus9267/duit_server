@@ -8,14 +8,50 @@
 
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
- **마지막 작업일**: 2026-12-05
- **진행 중인 작업**: 달력 확장(북마크 없이 전체 행사·채용공고 일정 보기) 운영 배포 (feat/calendar-expansion → dev → main). 행사 기간 선택 입력은 운영 배포 완료 (#174 → #175, 2026-12-05). 운영 도구(duit-surfer) 입력 폼이 행사 시작일 없이도 받도록 하는 작업이 남았다. 잡알리오 간호사 공고 수집은 운영 배포 완료 (#172 → #173, 2026-12-05, `.env` 백업 `.env.bak-20261205`), 웹 출처 로고 분기는 남았다. 행사 다중 주최 남은 단계는 P-15 (레거시 주최 필드, 클라이언트 전환 후). 다음은 `users.device_token` 컬럼 삭제. iOS 앱 FCM 토큰 미등록은 앱 쪽 Linear P-16
+ **마지막 작업일**: 2026-12-12
+ **진행 중인 작업**: 구독 알림 정비(푸시 설정 존중, 사용자당 푸시 1건, 조용한 시간 아침 묶음, 키워드 매칭) + 회사 찾기·상세·북마크 API (claude/amazing-rubin-nq00lm → dev). 운영 배포(dev → main) 전이다. 앱은 1.7.0 베타에서 회사 북마크·푸시 탭 이동을 쓴다. 이전 작업: 달력 확장 운영 배포 (feat/calendar-expansion → dev → main). 운영 도구(duit-surfer) 입력 폼이 행사 시작일 없이도 받도록 하는 작업이 남았다. 잡알리오 웹 출처 로고 분기는 남았다. 행사 다중 주최 남은 단계는 P-15 (레거시 주최 필드, 클라이언트 전환 후). 다음은 `users.device_token` 컬럼 삭제. iOS 앱 FCM 토큰 미등록은 앱 쪽 Linear P-16
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
- **브랜치**: feat/calendar-expansion
+ **브랜치**: claude/amazing-rubin-nq00lm
  **신규 의존성**: 없음
- **신규 env**: 없음 (직전 작업에서 `ALIO_SERVICE_KEY` 추가, 선택. 비어 있으면 잡알리오 수집만 건너뜀)
+ **신규 env**: 없음 (`push.quiet-hours.enabled` 설정 추가, 기본 true. 테스트 프로필만 false)
+ **신규 마이그레이션**: V9 (`alarms.subscription_label`, `idx_alarms_created_at`)
+
+## 2026-12-12 (구독 알림 정비 + 회사 찾기·북마크 API)
+
+**분류**: bugfix | feature | api | performance | test | docs
+
+### 작업 내용
+- 구독 푸시가 사용자의 푸시 설정을 보지 않던 문제: 푸시를 켠 사용자(`alarmSettings.push = true`)에게만 보낸다 (`AlarmSettings.allowsPush()`). 끈 사용자도 알림함에는 쌓인다
+- 공고마다 푸시하던 문제: 한 번의 수집에서 새로 들어온 공고를 모아(`JobSyncWriter.notifyCreated`) 한 번에 매칭하고(`JobSubscriptionMatcher.findMatches`), 사용자당 푸시 1건을 보낸다. 여러 건이면 "새 맞춤 채용공고 N건" 묶음(`type=subscription_digest`, `count`, `tab`). 한 사용자에게 같은 행사·공고 알람은 한 건이다. 여러 구독에 걸리면 사유 하나를 고른다 (주최 > 키워드 > 유형, 회사 > 키워드)
+- 조용한 시간 21:00~08:00 (`PushQuietHours`): 알림함에만 쌓고 08:01 에 `SubscriptionDigestScheduler`(prod 프로필) 가 그 사이 만든 읽지 않은 구독 알람을 사용자당 1건으로 보낸다 (`SubscriptionDigestService`). 공고 수집이 0·3·6시에도 돌기 때문이다
+- 키워드 매칭(`KeywordMatcher`): NFKC 정규화 → 소문자 → 글자·숫자만 비교. 띄어 쓴 단어가 모두 있어야 하고, 단어 하나는 필드 하나 안에서 찾는다. 채용은 제목·회사명·모집직종·근무지역·고용24 검색 키워드, 행사는 제목·주최명을 본다. 예전에는 제목 부분일치뿐이라 "중환자 실"·"(주)한빛"처럼 띄어쓰기·기호가 다르면 놓쳤다
+- 키워드 구독 입력(`KeywordSubscriptionRules`, 행사·채용 공통): 앞뒤 공백 제거·연속 공백 하나로 저장, 50자 초과·글자 없는 키워드 거절, 같은 단어 묶음("간호사 서울" = "서울 간호사") 중복 거절
+- 푸시를 눌렀을 때 열 화면: 단건 푸시 data 에 `eventId`|`jobPostingId`, `alarmId`, `subscriptionId`. 알람에 알림을 울린 구독 대상 이름을 남기고(`alarms.subscription_label`, V9) V2 알람 응답 `subscriptionLabel` 로 준다. 구독을 지운 뒤에도 사유가 남는다
+- 회사 API: `GET /api/v1/companies` (공개, 키워드 없으면 진행 중 공고 많은 순, 있으면 이름 일치 → 앞부분 일치 → 공고 많은 순), 상세에 `activeJobPostingCount`·`bookmarkCount`·`subscriptionId`, 북마크한 회사 목록 응답을 `CompanySummaryResponse` 로, `GET /api/v1/job-postings?companyId=`, 공고 상세의 `company.isBookmarked` 를 로그인 사용자 기준으로 채움. 자세한 계약은 `api-conventions.md` 회사·구독 알림 절
+- 매칭 조회 N+1 제거: 구독 조회에 `@EntityGraph`(user, host, company), 공고는 company·keywordList 를 묶어서 한 번에 읽고, 받는 사람 기기 토큰은 IN 조회 한 번(`SubscriptionPushSender`). 푸시는 이전처럼 커밋 뒤 푸시 스레드에서 보낸다 (D-023)
+
+### 기술적 결정
+- 푸시 설정 null 은 꺼짐: 북마크 알림 쿼리(`BookmarkRepository` 의 `u.alarmSettings.push = true`)와 앱 설정 화면(`@Default(false)`)이 null 을 꺼짐으로 다룬다. 앱에서 꺼짐으로 보이는 사용자에게 구독 푸시만 가면 이번에 고치는 문제와 같다. 새 사용자는 엔티티 기본값(true)이라 영향은 값이 비어 있는 예전 사용자뿐이다
+- 조용한 시간 판단은 알람 생성 시각으로 한다. 아침 묶음도 같은 생성 시각 범위(전날 21:00 ~ 당일 08:00)로 찾으므로 경계 근처에서 두 번 보내거나 빠뜨리지 않는다. 묶음 조회용으로 `idx_alarms_created_at` 를 추가했다 (V9)
+- 키워드는 상세 본문(우대사항 등)을 보지 않는다. 본문에 스치듯 나온 단어로 알림이 울리면 알림이 소음이 된다
+- 묶음 푸시의 대표 공고는 회사 구독으로 걸린 공고 중 최신이다. 사용자가 회사를 직접 고른 쪽이 더 관심 있는 공고다
+- 회사의 "진행 중 공고" 수는 채용 목록과 같은 노출 기준(`JobPostingListing`: 활성, 간호 직종, 겹친 잡알리오 숨김, 마감 전)으로 센다. 회사 화면의 숫자와 `companyId` 로 거른 목록이 어긋나지 않게 하기 위해서다
+- 회사 검색은 `replace(corp_nm, ' ', '')` 를 소문자로 부분일치시키므로 인덱스를 쓰지 못하고 companies 를 훑는다. 공고를 올린 회사만 들어 있는 테이블이라 지금 규모에서는 문제가 아니다. 회사가 크게 늘면 정규화한 이름 컬럼과 ngram 전문 인덱스를 검토한다
+- 회사 북마크와 새 공고 알림은 따로 둔다. 북마크는 모아 보기, 알림은 `JOB_COMPANY` 구독이다. 앱은 북마크할 때 알림도 받을지 묻는다
+
+### 구버전 클라이언트 호환
+- 스토어 앱(1.6.0)은 푸시를 눌러도 앱만 열므로 data 가 늘어도 영향이 없다. 묶음 푸시는 알림 한 건으로 보인다
+- `GET /api/v1/companies/bookmarked` 는 예전 응답의 `id`·`corpNm`·`isBookmarked` 를 그대로 준다 (앱 알림 조건 화면이 읽는다)
+- 키워드 중복 판정이 넓어져, 예전에 띄어쓰기만 다른 키워드로 만들던 구독은 400 이 된다. 앱은 서버 메시지를 그대로 보여 준다. 이미 있는 그런 중복 구독은 둘 다 걸려도 대상당 알람 한 건이라 알림이 두 번 가지 않는다
+- V9 는 끝에 붙이는 NULL 컬럼이라 blue-green 전환 중 이전 버전 서버가 insert 해도 NULL 로 남는다
+
+### 검증
+- 전체 테스트 887개 통과 (실패 0, 건너뜀 2, MySQL Testcontainers 포함). 새 테스트: `KeywordMatcherTest`, `SubscriptionKeywordIntegrationTest`(키워드 구독 입력 규칙), `PushQuietHoursTest`, 구독 알림 단위·통합(사용자당 푸시 1건과 묶음 문구·data, 사유 우선순위, 푸시 설정, 조용한 시간), `SubscriptionDigestServiceIntegrationTest`, 회사 기능 통합(`CompanyFeatureIntegrationTest`), `CompanySearchMySqlTest`(MySQL 에서 검색 정렬·집계), `AlarmSubscriptionLabelMigrationTest`(V9)
+- 앱(duty-it 1.7.0)에서 회사 찾기·상세·북마크 탭, 푸시 탭 이동, 알림 사유 표시를 이 API 로 붙였다
+
+---
 
 ## 2026-12-05 (달력 확장: 전체 행사·채용공고 일정)
 
