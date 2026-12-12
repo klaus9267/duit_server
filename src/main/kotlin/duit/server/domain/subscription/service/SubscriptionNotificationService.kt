@@ -95,7 +95,7 @@ class SubscriptionNotificationService(
             )
             SubscriptionType.EVENT_TYPE -> Triple(
                 "구독한 유형의 새 행사 🔔",
-                "새 ${event.eventType} 행사가 등록됐어요: ${event.title}",
+                "새 ${event.eventType.displayName} 행사가 등록됐어요: ${event.title}",
                 baseData + ("type" to "event_subscription_type"),
             )
             SubscriptionType.JOB_KEYWORD,
