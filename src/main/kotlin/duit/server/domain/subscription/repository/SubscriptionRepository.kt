@@ -25,17 +25,18 @@ interface SubscriptionRepository : JpaRepository<Subscription, Long> {
 
     // ─────────────────────────────────────────────────────────────────────
     // 매칭 (행사 승인·채용공고 수집 시 구독자 찾기).
-    // 알림을 만들며 구독자의 푸시 설정과 구독 대상 이름을 읽으므로 함께 가져온다 (구독자 수만큼 추가 조회 방지)
+    // 알림을 만들며 구독자의 푸시 설정과 구독 대상 이름을 읽으므로 함께 가져온다 (구독자 수만큼 추가 조회 방지).
+    // user.admin: User 쪽에서 본 1:1 이라 지연 로딩이 되지 않아, 빼면 사용자마다 admins 를 따로 조회한다
     // ─────────────────────────────────────────────────────────────────────
-    @EntityGraph(attributePaths = ["user"])
+    @EntityGraph(attributePaths = ["user", "user.admin"])
     fun findAllByType(type: SubscriptionType): List<Subscription>  // KEYWORD 매칭용 (KeywordMatcher 로 거른다)
 
-    @EntityGraph(attributePaths = ["user", "host"])
+    @EntityGraph(attributePaths = ["user", "user.admin", "host"])
     fun findAllByTypeAndHostIdIn(type: SubscriptionType, hostIds: Collection<Long>): List<Subscription>
 
-    @EntityGraph(attributePaths = ["user"])
+    @EntityGraph(attributePaths = ["user", "user.admin"])
     fun findAllByTypeAndEventType(type: SubscriptionType, eventType: EventType): List<Subscription>
 
-    @EntityGraph(attributePaths = ["user", "company"])
+    @EntityGraph(attributePaths = ["user", "user.admin", "company"])
     fun findAllByTypeAndCompanyIdIn(type: SubscriptionType, companyIds: Collection<Long>): List<Subscription>
 }

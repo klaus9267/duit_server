@@ -30,7 +30,7 @@
 - 키워드 구독 입력(`KeywordSubscriptionRules`, 행사·채용 공통): 앞뒤 공백 제거·연속 공백 하나로 저장, 50자 초과·글자 없는 키워드 거절, 같은 단어 묶음("간호사 서울" = "서울 간호사") 중복 거절
 - 푸시를 눌렀을 때 열 화면: 단건 푸시 data 에 `eventId`|`jobPostingId`, `alarmId`, `subscriptionId`. 알람에 알림을 울린 구독 대상 이름을 남기고(`alarms.subscription_label`, V9) V2 알람 응답 `subscriptionLabel` 로 준다. 구독을 지운 뒤에도 사유가 남는다
 - 회사 API: `GET /api/v1/companies` (공개, 키워드 없으면 진행 중 공고 많은 순, 있으면 이름 일치 → 앞부분 일치 → 공고 많은 순), 상세에 `activeJobPostingCount`·`bookmarkCount`·`subscriptionId`, 북마크한 회사 목록 응답을 `CompanySummaryResponse` 로, `GET /api/v1/job-postings?companyId=`, 공고 상세의 `company.isBookmarked` 를 로그인 사용자 기준으로 채움. 자세한 계약은 `api-conventions.md` 회사·구독 알림 절
-- 매칭 조회 N+1 제거: 구독 조회에 `@EntityGraph`(user, host, company), 공고는 company·keywordList 를 묶어서 한 번에 읽고, 받는 사람 기기 토큰은 IN 조회 한 번(`SubscriptionPushSender`). 푸시는 이전처럼 커밋 뒤 푸시 스레드에서 보낸다 (D-023)
+- 매칭 조회 N+1 제거: 구독 조회에 `@EntityGraph`(user, user.admin, host, company), 공고는 company·keywordList 를 묶어서 한 번에 읽고, 받는 사람 기기 토큰은 IN 조회 한 번(`SubscriptionPushSender`). `User.admin` 은 1:1 의 반대편이라 지연 로딩이 되지 않아, 빼면 구독자마다 SELECT 가 하나씩 더 나간다. 푸시는 이전처럼 커밋 뒤 푸시 스레드에서 보낸다 (D-023)
 - 알림 설정이 아예 없는 예전 사용자: 네 칸이 모두 NULL 이면 Hibernate 가 `@Embedded` 를 null 로 읽는데 `User.alarmSettings` 가 non-null 타입이라 구독 알림·아침 푸시에서 NPE 가 났다 (행사 승인·공고 수집 트랜잭션이 통째로 실패). nullable 로 바꾸고 `User.allowsPush()` 로 판단한다 (꺼짐). `GET /users/me` 는 네 값을 null 로 준다
 
 ### 기술적 결정
