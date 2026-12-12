@@ -90,11 +90,15 @@ class SubscriptionNotificationService(
         )
     }
 
-    /** 한 건이면 그 공고를, 여러 건이면 묶어서. 묶음은 회사 구독으로 걸린 최신 공고를 대표로 보여 준다 */
+    /**
+     * 한 건이면 그 공고를, 여러 건이면 묶어서.
+     * 묶음은 회사 구독으로 걸린 공고가 있으면 그중 최신 공고를, 없으면 키워드로 걸린 최신 공고를 대표로 보여 준다
+     */
     private fun jobPush(userId: Long, alarms: List<NewAlarm>): SubscriptionPush {
         if (alarms.size == 1) return SubscriptionPushComposer.single(alarms[0].alarm, alarms[0].subscription.id)
         val ordered = alarms.sortedWith(
-            compareBy(JOB_REASON_ORDER, NewAlarm::subscription).thenByDescending { it.alarm.jobPosting!!.id }
+            compareBy<NewAlarm> { JOB_REASON_PRIORITY.indexOf(it.subscription.type) }
+                .thenByDescending { it.alarm.jobPosting!!.id }
         )
         return SubscriptionPushComposer.digest(userId, ordered.map(NewAlarm::alarm), overnight = false)
     }

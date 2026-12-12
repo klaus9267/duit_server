@@ -215,6 +215,29 @@ class SubscriptionNotificationServiceUnitTest {
         }
 
         @Test
+        fun `묶음 푸시는 회사 구독으로 걸린 공고 중 가장 최근 공고를 대표로 보여 준다`() {
+            val user = user(10L)
+            val clinic = Company(id = 8L, corpNm = "새봄의원")
+            every { subscriptionRepository.findAllByType(SubscriptionType.JOB_KEYWORD) } returns
+                listOf(Subscription(id = 1L, user = user, type = SubscriptionType.JOB_KEYWORD, keyword = "간호사"))
+            // 먼저 구독한 회사(한빛)의 공고보다 나중에 구독한 회사(새봄)의 공고가 더 최근이다
+            every { subscriptionRepository.findAllByTypeAndCompanyIdIn(SubscriptionType.JOB_COMPANY, any()) } returns listOf(
+                Subscription(id = 2L, user = user, type = SubscriptionType.JOB_COMPANY, company = hospital),
+                Subscription(id = 3L, user = user, type = SubscriptionType.JOB_COMPANY, company = clinic),
+            )
+
+            service().notifyOnJobPostingsCreated(
+                listOf(
+                    posting(1L, "병동 간호사"),
+                    posting(2L, "외래 간호조무사", company = clinic),
+                    posting(3L, "수술실 간호사", company = Company(id = 9L, corpNm = "다온병원")),
+                )
+            )
+
+            assertThat(sentPushes.single().body).isEqualTo("새봄의원 · 외래 간호조무사 외 2건")
+        }
+
+        @Test
         fun `같은 공고에 회사 구독과 키워드 구독이 함께 걸리면 회사 사유로 알람 한 건`() {
             val user = user(10L)
             every { subscriptionRepository.findAllByType(SubscriptionType.JOB_KEYWORD) } returns
