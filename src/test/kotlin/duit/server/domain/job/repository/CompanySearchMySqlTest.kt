@@ -55,6 +55,18 @@ class CompanySearchMySqlTest : IntegrationTestSupport() {
     }
 
     @Test
+    fun `이름과 키워드의 공백은 종류(줄바꿈 없는 공백, 전각 공백, 탭)와 상관없이 똑같이 무시한다`() {
+        val spaced = TestFixtures.company(corpNm = "MySQL\u00A0다온\u3000재활\t병원").also(entityManager::persist)
+        entityManager.flush()
+        entityManager.clear()
+
+        assertThat(companyQueryRepository.searchCompanies("mysql 다온재활 병원", PageRequest.of(0, 10)).content.map { it.company.id })
+            .containsExactly(spaced.id)
+        assertThat(companyQueryRepository.searchCompanies("MySQL\u3000한빛병원", PageRequest.of(0, 10)).content.map { it.company.id })
+            .containsExactly(hospital.id)
+    }
+
+    @Test
     fun `키워드가 없으면 진행 중 공고가 있는 회사만 센다`() {
         val page = companyQueryRepository.searchCompanies(null, PageRequest.of(0, 10))
 

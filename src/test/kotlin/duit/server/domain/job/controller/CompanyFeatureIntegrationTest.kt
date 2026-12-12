@@ -84,6 +84,19 @@ class CompanyFeatureIntegrationTest : IntegrationTestSupport() {
         }
 
         @Test
+        fun `이름과 키워드의 공백은 종류(줄바꿈 없는 공백, 전각 공백, 탭)와 상관없이 똑같이 무시한다`() {
+            TestFixtures.company(corpNm = "다온\u00A0재활\u3000요양\t병원").also(entityManager::persist)
+            entityManager.flush()
+
+            mockMvc.perform(get("/api/v1/companies").param("keyword", "다온 재활요양병원"))
+                .andExpect(jsonPath("$.content[*].corpNm").value(contains("다온\u00A0재활\u3000요양\t병원")))
+
+            // 한글 입력기의 전각 공백
+            mockMvc.perform(get("/api/v1/companies").param("keyword", "한빛\u3000의원"))
+                .andExpect(jsonPath("$.content[*].corpNm").value(contains("한빛 의원")))
+        }
+
+        @Test
         fun `로그인하면 북마크 여부를 채운다`() {
             entityManager.persist(TestFixtures.companyBookmark(user = entityManager.find(User::class.java, user.id), company = entityManager.find(Company::class.java, quiet.id)))
             entityManager.flush()

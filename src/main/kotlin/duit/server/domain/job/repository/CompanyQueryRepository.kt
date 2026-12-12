@@ -30,7 +30,7 @@ class CompanyQueryRepository(
 
     /**
      * [keyword] 가 없으면 지금 진행 중 공고가 있는 회사를 공고 많은 순으로.
-     * 있으면 이름에 키워드가 들어간 회사 전부(띄어쓰기·대소문자 무시)를 이름이 정확히 같은 회사, 이름이 키워드로 시작하는 회사,
+     * 있으면 이름에 키워드가 들어간 회사 전부(공백([NAME_SPACES])·대소문자 무시)를 이름이 정확히 같은 회사, 이름이 키워드로 시작하는 회사,
      * 공고 많은 순으로. 지금 공고가 없는 회사도 찾아서 북마크·새 공고 알림을 걸 수 있게 한다.
      */
     fun searchCompanies(keyword: String?, pageable: Pageable): Page<CompanyListing> {
@@ -109,13 +109,20 @@ class CompanyQueryRepository(
         return rows.mapNotNull { (id, count) -> companies[id]?.let { CompanyListing(it, count) } }
     }
 
-    /** 비교용 회사 이름: 공백을 빼고 소문자로 */
+    /** 비교용 회사 이름: [NAME_SPACES] 를 모두 빼고 소문자로. 키워드도 [normalizeName] 으로 똑같이 다듬는다 */
     private fun normalizedName(): StringExpression =
-        Expressions.stringTemplate("replace({0}, ' ', '')", company.corpNm).lower()
+        NAME_SPACES.fold<String, StringExpression>(company.corpNm) { name, space ->
+            Expressions.stringTemplate("replace({0}, {1}, '')", name, Expressions.constant(space))
+        }.lower()
 
-    private fun normalizeName(keyword: String): String = keyword.replace(WHITESPACE, "").lowercase()
+    private fun normalizeName(keyword: String): String =
+        NAME_SPACES.fold(keyword) { name, space -> name.replace(space, "") }.lowercase()
 
     companion object {
-        private val WHITESPACE = Regex("\\s+")
+        /**
+         * 이름을 비교할 때 무시하는 공백. DB 와 키워드 양쪽에서 같은 문자를 뺀다.
+         * 공공 데이터의 회사 이름과 한글 입력기는 줄바꿈 없는 공백(U+00A0)이나 전각 공백(U+3000)을 쓰기도 한다
+         */
+        internal val NAME_SPACES = listOf(" ", "\t", "\n", "\r", "\u00A0", "\u3000")
     }
 }

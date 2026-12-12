@@ -382,7 +382,7 @@ fun createEvent(
 - 공고 응답은 달력 전용 DTO `JobPostingCalendarResponse`(id, wantedTitle, corpNm, sourceType, receiptCloseDt, postedAt, expiresAt, isBookmarked). 본문 TEXT 컬럼을 읽지 않게 필요한 컬럼만 고른다. 상세는 `GET /api/v1/job-postings/{id}`
 
 ### 회사 (찾기·상세·북마크·새 공고 알림, 2026-12-12~)
-- `GET /api/v1/companies?keyword&page&size` (공개, `size` 1~50, 기본 20): `PageResponse<CompanySummaryResponse>`. `keyword` 가 없으면 진행 중 공고가 있는 회사를 공고 많은 순으로, 있으면 이름에 키워드가 들어간 회사(띄어쓰기·대소문자 무시)를 이름 일치 → 이름이 키워드로 시작 → 공고 많은 순으로 준다. 지금 공고가 없는 회사도 검색되어 북마크·알림을 미리 걸 수 있다. 로그인하면 `isBookmarked` 를 채운다
+- `GET /api/v1/companies?keyword&page&size` (공개, `size` 1~50, 기본 20): `PageResponse<CompanySummaryResponse>`. `keyword` 가 없으면 진행 중 공고가 있는 회사를 공고 많은 순으로, 있으면 이름에 키워드가 들어간 회사(공백·대소문자 무시. 띄어쓰기 말고도 탭·줄바꿈·줄바꿈 없는 공백·전각 공백을 이름과 키워드 양쪽에서 똑같이 뺀다)를 이름 일치 → 이름이 키워드로 시작 → 공고 많은 순으로 준다. 지금 공고가 없는 회사도 검색되어 북마크·알림을 미리 걸 수 있다. 로그인하면 `isBookmarked` 를 채운다
 - `GET /api/v1/companies/{companyId}` (공개): `CompanyDetailResponse` = 예전 `JobCompanyResponse` 필드 전부 + `activeJobPostingCount`, `bookmarkCount`(북마크한 사용자 수), `subscriptionId`(로그인 사용자의 JOB_COMPANY 구독 ID, 없으면 null)
 - `GET /api/v1/companies/bookmarked` (인증): `List<CompanySummaryResponse>`, 최신 북마크 순. 예전 응답의 `id`·`corpNm`·`isBookmarked` 는 그대로다 (앱의 알림 조건 화면이 읽는다)
 - `GET /api/v1/job-postings?companyId=` : 그 회사의 공고만. 나머지 필터·정렬·커서는 그대로
