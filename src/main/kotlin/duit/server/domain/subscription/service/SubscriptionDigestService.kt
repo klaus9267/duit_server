@@ -23,7 +23,7 @@ class SubscriptionDigestService(
     @Transactional(readOnly = true)
     fun sendDigest(from: LocalDateTime, to: LocalDateTime): List<SubscriptionPush> {
         val pushes = alarmRepository.findUnreadCreatedBetween(SUBSCRIPTION_ALARM_TYPES, from, to)
-            .filter { it.user.alarmSettings.allowsPush() }
+            .filter { it.user.allowsPush() }
             .groupBy { it.user.id!! }
             .map { (userId, alarms) ->
                 if (alarms.size == 1) SubscriptionPushComposer.single(alarms.single())

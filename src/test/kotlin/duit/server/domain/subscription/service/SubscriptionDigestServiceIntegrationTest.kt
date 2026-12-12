@@ -63,12 +63,15 @@ class SubscriptionDigestServiceIntegrationTest : IntegrationTestSupport() {
     }
 
     @Test
-    fun `그 사이 읽은 알림, 푸시를 끈 사용자, 범위 밖 알림, 북마크 알림은 보내지 않는다`() {
+    fun `그 사이 읽은 알림, 푸시를 끈 사용자, 알림 설정이 없는 예전 사용자, 범위 밖 알림, 북마크 알림은 보내지 않는다`() {
         val reader = persistUser("reader")
         val pushOff = persistUser("push-off", push = false)
+        val unset = TestFixtures.user(nickname = "묶음unset", providerId = "digest-unset", deviceToken = "digest-token-unset", alarmSettings = null)
+            .also(entityManager::persist)
         alarm(reader, jobPosting = jobs[0], label = "간호사", isRead = true)
         alarm(reader, event = event, type = AlarmType.EVENT_START)
         alarm(pushOff, jobPosting = jobs[1], label = "간호사")
+        alarm(unset, jobPosting = jobs[0], label = "간호사")
         flushAndClear()
 
         assertThat(digestService.sendDigest(LocalDateTime.now().minusHours(1), LocalDateTime.now().plusHours(1))).isEmpty()

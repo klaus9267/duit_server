@@ -44,7 +44,7 @@ object TestFixtures {
         nickname: String = "테스트유저",
         providerType: ProviderType? = ProviderType.GOOGLE,
         providerId: String? = "test-provider-id",
-        alarmSettings: AlarmSettings = AlarmSettings(),
+        alarmSettings: AlarmSettings? = AlarmSettings(),
         deviceToken: String? = null,
         deviceTokens: List<String> = emptyList(),
     ): User {

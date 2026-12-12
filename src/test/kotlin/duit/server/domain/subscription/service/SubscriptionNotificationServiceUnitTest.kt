@@ -144,15 +144,18 @@ class SubscriptionNotificationServiceUnitTest {
             val pushOff = user(10L, push = false)
             // 값이 없는 예전 사용자: 앱 설정 화면이 꺼짐으로 보여 주고, 북마크 알림도 보내지 않는다
             val pushUnset = user(11L, push = null)
+            // 네 칸이 모두 비어 Hibernate 가 설정을 null 로 읽은 예전 사용자
+            val settingsUnset = User(id = 12L, nickname = "구독자12", alarmSettings = null)
             every { subscriptionRepository.findAllByTypeAndHostIdIn(SubscriptionType.EVENT_HOST, any()) } returns listOf(
                 Subscription(id = 1L, user = pushOff, type = SubscriptionType.EVENT_HOST, host = firstHost),
                 Subscription(id = 2L, user = pushUnset, type = SubscriptionType.EVENT_HOST, host = firstHost),
                 Subscription(id = 3L, user = pushOn, type = SubscriptionType.EVENT_HOST, host = firstHost),
+                Subscription(id = 4L, user = settingsUnset, type = SubscriptionType.EVENT_HOST, host = firstHost),
             )
 
             service().notifyOnEventApproved(event)
 
-            assertThat(savedAlarms.map { it.user.id }).containsExactlyInAnyOrder(9L, 10L, 11L)
+            assertThat(savedAlarms.map { it.user.id }).containsExactlyInAnyOrder(9L, 10L, 11L, 12L)
             assertThat(sentPushes.map { it.userId }).containsExactly(9L)
         }
 

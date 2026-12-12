@@ -10,9 +10,11 @@ import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.subscription.entity.Subscription
 import duit.server.domain.subscription.entity.SubscriptionType
 import duit.server.domain.user.entity.AlarmSettings
+import duit.server.domain.user.entity.User
 import duit.server.support.IntegrationTestSupport
 import duit.server.support.fixture.TestFixtures
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -67,6 +69,27 @@ class SubscriptionNotificationServiceIntegrationTest : IntegrationTestSupport() 
             assertEquals(1, alarms.size)
             assertEquals(AlarmType.EVENT_SUBSCRIPTION_HOST, alarms[0].type)
             assertEquals(event.id, alarms[0].event!!.id)
+        }
+
+        @Test
+        @DisplayName("알림 설정 네 칸이 모두 비어 있는 예전 사용자도 알림함에는 알람이 쌓인다 (푸시는 꺼짐으로 본다)")
+        fun `알림 설정이 없는 사용자`() {
+            val host = TestFixtures.host(name = "예전 사용자 주최").also(entityManager::persist)
+            val legacy = TestFixtures.user(nickname = "예전사용자", providerId = "legacy-1", deviceToken = "tok-legacy-1", alarmSettings = null)
+                .also(entityManager::persist)
+            entityManager.persist(Subscription(user = legacy, type = SubscriptionType.EVENT_HOST, host = host))
+            val event = persistApprovedEvent(host = host, title = "예전 사용자 행사")
+            entityManager.flush()
+            entityManager.clear()
+            assertNull(entityManager.find(User::class.java, legacy.id!!).alarmSettings)
+            entityManager.clear()
+
+            notificationService.notifyOnEventApproved(entityManager.find(Event::class.java, event.id!!))
+            entityManager.flush()
+            entityManager.clear()
+
+            val alarm = alarmRepository.findAll().single { it.user.id == legacy.id }
+            assertEquals(AlarmType.EVENT_SUBSCRIPTION_HOST, alarm.type)
         }
 
         @Test

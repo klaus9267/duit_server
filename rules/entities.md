@@ -180,7 +180,7 @@ class Event(...) {
 
 | 값 객체 | 사용처 | 비고 |
 |---------|-------|------|
-| AlarmSettings | User.alarmSettings | `data class` 허용, push/bookmark/calendar/marketing 설정. `allowsPush()` = 푸시 전체 스위치 (true 일 때만. null 은 꺼짐 — 북마크 알림 쿼리·앱 설정 화면과 같은 기준) |
+| AlarmSettings | User.alarmSettings | `data class` 허용, push/bookmark/calendar/marketing 설정. `allowsPush()` = 푸시 전체 스위치 (true 일 때만. null 은 꺼짐 — 북마크 알림 쿼리·앱 설정 화면과 같은 기준). `User.alarmSettings` 는 nullable: 네 칸이 모두 NULL 인 예전 사용자는 Hibernate 가 null 로 읽는다. 푸시 판단은 `User.allowsPush()`, 응답은 `UserResponse` 가 네 값을 null 로 채운다 |
 
 ## 디바이스 토큰 엔티티 규칙
 

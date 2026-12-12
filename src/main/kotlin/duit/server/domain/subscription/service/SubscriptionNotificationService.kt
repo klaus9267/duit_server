@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional
  * - 사용자 한 명은 같은 행사·공고에 대해 알람을 한 건만 받는다. 여러 구독에 걸리면 더 구체적인 사유 하나를 고른다
  *   (주최 > 키워드 > 유형, 회사 > 키워드).
  * - 푸시는 사용자당 한 번: 한 번의 수집에서 공고 여러 건이 걸리면 "새 맞춤 채용공고 N건" 하나로 묶는다.
- * - 푸시 알림을 켜지 않은 사용자(alarmSettings.push 가 false·null)에게는 알림함에만 남기고 푸시하지 않는다.
+ * - 푸시 알림을 켜지 않은 사용자([duit.server.domain.user.entity.User.allowsPush])에게는 알림함에만 남기고 푸시하지 않는다.
  * - 조용한 시간([PushQuietHours])에 만든 알람은 알림함에만 남기고, 아침에 묶어서 보낸다 (SubscriptionDigestService).
  *
  * 알람 행은 호출한 트랜잭션(승인, 수집)과 함께 커밋하고, 푸시는 커밋 뒤 푸시 전용 스레드에서 보낸다 ([SubscriptionPushSender]).
@@ -104,7 +104,7 @@ class SubscriptionNotificationService(
     }
 
     private fun shouldPushNow(alarm: Alarm): Boolean =
-        alarm.user.alarmSettings.allowsPush() && !quietHours.isQuiet(alarm.createdAt)
+        alarm.user.allowsPush() && !quietHours.isQuiet(alarm.createdAt)
 
     private fun labelOf(subscription: Subscription): String? = when (subscription.type) {
         SubscriptionType.EVENT_KEYWORD, SubscriptionType.JOB_KEYWORD -> subscription.keyword
