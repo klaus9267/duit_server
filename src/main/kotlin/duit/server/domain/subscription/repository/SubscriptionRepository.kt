@@ -3,6 +3,7 @@ package duit.server.domain.subscription.repository
 import duit.server.domain.event.entity.EventType
 import duit.server.domain.subscription.entity.Subscription
 import duit.server.domain.subscription.entity.SubscriptionType
+import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 
 interface SubscriptionRepository : JpaRepository<Subscription, Long> {
@@ -14,15 +15,28 @@ interface SubscriptionRepository : JpaRepository<Subscription, Long> {
     // 본인 소유 구독인지 확인 (DELETE 권한 체크용)
     fun findByIdAndUserId(id: Long, userId: Long): Subscription?
 
-    // 중복 구독 방지 (SubscriptionService.create 시 사용)
-    fun existsByUserIdAndTypeAndKeyword(userId: Long, type: SubscriptionType, keyword: String): Boolean
+    // 회사 상세의 "새 공고 알림" 상태
+    fun findFirstByUserIdAndTypeAndCompanyId(userId: Long, type: SubscriptionType, companyId: Long): Subscription?
+
+    // 중복 구독 방지 (SubscriptionService.create 시 사용). 키워드는 KeywordSubscriptionRules 가 단어 묶음으로 비교한다
     fun existsByUserIdAndTypeAndHostId(userId: Long, type: SubscriptionType, hostId: Long): Boolean
     fun existsByUserIdAndTypeAndEventType(userId: Long, type: SubscriptionType, eventType: EventType): Boolean
     fun existsByUserIdAndTypeAndCompanyId(userId: Long, type: SubscriptionType, companyId: Long): Boolean
 
-    // 매칭 (행사/채용 등록 시 구독자 찾기 — Phase 4 Matcher 에서 사용)
+    // ─────────────────────────────────────────────────────────────────────
+    // 매칭 (행사 승인·채용공고 수집 시 구독자 찾기).
+    // 알림을 만들며 구독자의 푸시 설정과 구독 대상 이름을 읽으므로 함께 가져온다 (구독자 수만큼 추가 조회 방지).
+    // user.admin: User 쪽에서 본 1:1 이라 지연 로딩이 되지 않아, 빼면 사용자마다 admins 를 따로 조회한다
+    // ─────────────────────────────────────────────────────────────────────
+    @EntityGraph(attributePaths = ["user", "user.admin"])
+    fun findAllByType(type: SubscriptionType): List<Subscription>  // KEYWORD 매칭용 (KeywordMatcher 로 거른다)
+
+    @EntityGraph(attributePaths = ["user", "user.admin", "host"])
     fun findAllByTypeAndHostIdIn(type: SubscriptionType, hostIds: Collection<Long>): List<Subscription>
+
+    @EntityGraph(attributePaths = ["user", "user.admin"])
     fun findAllByTypeAndEventType(type: SubscriptionType, eventType: EventType): List<Subscription>
-    fun findAllByTypeAndCompanyId(type: SubscriptionType, companyId: Long): List<Subscription>
-    fun findAllByType(type: SubscriptionType): List<Subscription>  // KEYWORD 매칭용 (앱에서 contains 검사)
+
+    @EntityGraph(attributePaths = ["user", "user.admin", "company"])
+    fun findAllByTypeAndCompanyIdIn(type: SubscriptionType, companyIds: Collection<Long>): List<Subscription>
 }

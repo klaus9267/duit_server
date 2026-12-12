@@ -10,9 +10,11 @@ import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.subscription.entity.Subscription
 import duit.server.domain.subscription.entity.SubscriptionType
 import duit.server.domain.user.entity.AlarmSettings
+import duit.server.domain.user.entity.User
 import duit.server.support.IntegrationTestSupport
 import duit.server.support.fixture.TestFixtures
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -67,6 +69,27 @@ class SubscriptionNotificationServiceIntegrationTest : IntegrationTestSupport() 
             assertEquals(1, alarms.size)
             assertEquals(AlarmType.EVENT_SUBSCRIPTION_HOST, alarms[0].type)
             assertEquals(event.id, alarms[0].event!!.id)
+        }
+
+        @Test
+        @DisplayName("알림 설정 네 칸이 모두 비어 있는 예전 사용자도 알림함에는 알람이 쌓인다 (푸시는 꺼짐으로 본다)")
+        fun `알림 설정이 없는 사용자`() {
+            val host = TestFixtures.host(name = "예전 사용자 주최").also(entityManager::persist)
+            val legacy = TestFixtures.user(nickname = "예전사용자", providerId = "legacy-1", deviceToken = "tok-legacy-1", alarmSettings = null)
+                .also(entityManager::persist)
+            entityManager.persist(Subscription(user = legacy, type = SubscriptionType.EVENT_HOST, host = host))
+            val event = persistApprovedEvent(host = host, title = "예전 사용자 행사")
+            entityManager.flush()
+            entityManager.clear()
+            assertNull(entityManager.find(User::class.java, legacy.id!!).alarmSettings)
+            entityManager.clear()
+
+            notificationService.notifyOnEventApproved(entityManager.find(Event::class.java, event.id!!))
+            entityManager.flush()
+            entityManager.clear()
+
+            val alarm = alarmRepository.findAll().single { it.user.id == legacy.id }
+            assertEquals(AlarmType.EVENT_SUBSCRIPTION_HOST, alarm.type)
         }
 
         @Test
@@ -163,7 +186,7 @@ class SubscriptionNotificationServiceIntegrationTest : IntegrationTestSupport() 
     }
 
     @Nested
-    @DisplayName("notifyOnJobPostingCreated - 채용공고 알림")
+    @DisplayName("notifyOnJobPostingsCreated - 채용공고 알림")
     inner class JobNotificationTests {
 
         @Test
@@ -179,8 +202,8 @@ class SubscriptionNotificationServiceIntegrationTest : IntegrationTestSupport() 
             entityManager.flush()
             entityManager.clear()
 
-            notificationService.notifyOnJobPostingCreated(
-                entityManager.find(JobPosting::class.java, jobPosting.id!!)
+            notificationService.notifyOnJobPostingsCreated(
+                listOf(entityManager.find(JobPosting::class.java, jobPosting.id!!))
             )
             entityManager.flush()
             entityManager.clear()
@@ -189,7 +212,37 @@ class SubscriptionNotificationServiceIntegrationTest : IntegrationTestSupport() 
             assertEquals(1, alarms.size)
             assertEquals(user.id, alarms[0].user.id)
             assertEquals(AlarmType.JOB_SUBSCRIPTION_KEYWORD, alarms[0].type)
+            assertEquals("간호사", alarms[0].subscriptionLabel)
             assertTrue(alarms[0].event == null)
+        }
+
+        @Test
+        @DisplayName("회사 구독과 키워드 구독이 함께 걸려도 사용자당 공고 하나에 알람 한 건 (회사 사유), 다시 불러도 늘지 않는다")
+        fun `회사 사유 우선과 중복 방지`() {
+            val user = TestFixtures.user(nickname = "회사구독자", providerId = "job-2", deviceToken = "tok-job-2", alarmSettings = alarmSettings)
+            entityManager.persist(user)
+            val first = TestFixtures.jobPosting(title = "병동 간호사 채용", companyName = "한빛대학교병원")
+            val second = TestFixtures.jobPosting(title = "외래 간호사 채용", companyName = "다른병원")
+            entityManager.persist(first)
+            entityManager.persist(second)
+            entityManager.persist(Subscription(user = user, type = SubscriptionType.JOB_COMPANY, company = first.company))
+            entityManager.persist(Subscription(user = user, type = SubscriptionType.JOB_KEYWORD, keyword = "간호 사"))
+            entityManager.flush()
+            entityManager.clear()
+
+            repeat(2) {
+                notificationService.notifyOnJobPostingsCreated(
+                    listOf(first.id!!, second.id!!).map { entityManager.find(JobPosting::class.java, it) }
+                )
+                entityManager.flush()
+            }
+            entityManager.clear()
+
+            val alarms = alarmRepository.findAll().filter { it.user.id == user.id }.associateBy { it.jobPosting!!.id }
+            assertEquals(2, alarms.size)
+            assertEquals(AlarmType.JOB_SUBSCRIPTION_COMPANY, alarms.getValue(first.id).type)
+            assertEquals("한빛대학교병원", alarms.getValue(first.id).subscriptionLabel)
+            assertEquals(AlarmType.JOB_SUBSCRIPTION_KEYWORD, alarms.getValue(second.id).type)
         }
     }
 

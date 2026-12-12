@@ -86,6 +86,7 @@ class SecurityConfig(
                         "/api/v1/job-postings",
                         "/api/v1/job-postings/calendar",
                         "/api/v1/job-postings/{jobPostingId}",
+                        "/api/v1/companies",
                         "/api/v1/companies/{companyId}",
                     ).permitAll()
 

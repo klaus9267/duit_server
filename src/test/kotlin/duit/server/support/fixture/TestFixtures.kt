@@ -44,7 +44,7 @@ object TestFixtures {
         nickname: String = "테스트유저",
         providerType: ProviderType? = ProviderType.GOOGLE,
         providerId: String? = "test-provider-id",
-        alarmSettings: AlarmSettings = AlarmSettings(),
+        alarmSettings: AlarmSettings? = AlarmSettings(),
         deviceToken: String? = null,
         deviceTokens: List<String> = emptyList(),
     ): User {
@@ -109,11 +109,13 @@ object TestFixtures {
         event: Event,
         type: AlarmType = AlarmType.EVENT_START,
         isRead: Boolean = false,
+        subscriptionLabel: String? = null,
     ): Alarm = Alarm(
         user = user,
         event = event,
         type = type,
         isRead = isRead,
+        subscriptionLabel = subscriptionLabel,
     )
 
     fun admin(

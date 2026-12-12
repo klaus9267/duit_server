@@ -39,7 +39,7 @@ data class JobCompanyResponse(
     @Schema(description = "회사규모")
     val busiSize: String?,
 
-    @Schema(description = "현재 사용자의 회사 북마크 여부 (단독 회사 조회 시에만 정확. 채용공고 응답에 임베딩된 경우 항상 false)", example = "false")
+    @Schema(description = "현재 사용자의 회사 북마크 여부. 채용공고 상세에서는 정확하고, 채용공고 목록·알림에 임베딩된 경우 항상 false", example = "false")
     val isBookmarked: Boolean = false,
 
     @Schema(description = "생성 시각", example = "2026-04-16T10:00:00")

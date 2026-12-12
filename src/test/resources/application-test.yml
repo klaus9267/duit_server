@@ -45,6 +45,11 @@ spring:
     init:
       mode: never  # 테스트는 data.sql 실행 안함
 
+# 구독 푸시 조용한 시간(21~8시) — 테스트는 실행 시각과 무관하게 바로 보내도록 끈다 (PushQuietHours)
+push:
+  quiet-hours:
+    enabled: false
+
 # JWT 테스트용 설정
 jwt:
   secret: testSecretKeyForUnitTestingOnly12345678901234567890testSecretKeyForUnitTestingOnly12345678901234567890testSecretKeyForUnitTestingOnly12345678901234567890

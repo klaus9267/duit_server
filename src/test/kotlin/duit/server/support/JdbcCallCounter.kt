@@ -9,6 +9,7 @@ import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Proxy
 import java.sql.Connection
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import javax.sql.DataSource
 
@@ -24,13 +25,21 @@ import javax.sql.DataSource
 object JdbcCallCounter {
     private val COUNTED = setOf("setAutoCommit", "setReadOnly", "commit", "rollback", "prepareStatement", "createStatement", "prepareCall")
     private val counts = ConcurrentHashMap<String, AtomicInteger>()
+    private val preparedSqls = ConcurrentLinkedQueue<String>()
 
-    fun reset() = counts.clear()
+    fun reset() {
+        counts.clear()
+        preparedSqls.clear()
+    }
 
     fun snapshot(): Map<String, Int> = counts.mapValues { it.value.get() }.filterValues { it > 0 }
 
-    internal fun record(method: String) {
+    /** [reset] 뒤 준비한 SELECT 문 수 (INSERT 처럼 건수만큼 나가는 쓰기는 빼고 읽기만 셀 때) */
+    fun selectCount(): Int = preparedSqls.count { it.trimStart().startsWith("select", ignoreCase = true) }
+
+    internal fun record(method: String, args: Array<out Any?>?) {
         if (method in COUNTED) counts.computeIfAbsent(method) { AtomicInteger() }.incrementAndGet()
+        if (method == "prepareStatement") (args?.firstOrNull() as? String)?.let(preparedSqls::add)
     }
 }
 
@@ -66,11 +75,11 @@ class JdbcCallCounterConfig {
         private fun <T : Any> delegatingProxy(
             target: T,
             type: Class<T>,
-            before: (String) -> Unit = {},
+            before: (String, Array<out Any?>?) -> Unit = { _, _ -> },
             after: (String, Any?) -> Any?,
         ): T = type.cast(
             Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, method, args ->
-                before(method.name)
+                before(method.name, args)
                 try {
                     after(method.name, method.invoke(target, *(args ?: emptyArray())))
                 } catch (e: InvocationTargetException) {

@@ -19,7 +19,10 @@ data class UserResponse(
                 nickname = user.nickname,
                 providerId = user.providerId!!,
                 autoAddBookmarkToCalendar = user.autoAddBookmarkToCalendar,
-                alarmSettings = user.alarmSettings
+                alarmSettings = user.alarmSettings ?: UNSET_ALARM_SETTINGS,
             )
+
+        /** 알림 설정이 아예 없는 예전 사용자: 앱은 값이 없는 설정을 꺼짐으로 보여 준다 */
+        private val UNSET_ALARM_SETTINGS = AlarmSettings(push = null, bookmark = null, calendar = null, marketing = null)
     }
 }
