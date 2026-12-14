@@ -3,6 +3,7 @@ package duit.server.domain.user.controller
 import duit.server.domain.user.entity.User
 import duit.server.support.IntegrationTestSupport
 import duit.server.support.fixture.TestFixtures
+import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -140,6 +141,26 @@ class UserControllerIntegrationTest : IntegrationTestSupport() {
                     .andExpect(jsonPath("$.id").value(user.id!!.toInt()))
                     .andExpect(jsonPath("$.nickname").value("테스트유저"))
                     .andExpect(jsonPath("$.email").value("test@example.com"))
+            }
+
+            @Test
+            @DisplayName("알림 설정 네 칸이 모두 비어 있는 예전 사용자는 설정 값을 null 로 돌려준다")
+            fun legacyUserWithoutAlarmSettings() {
+                val legacy = TestFixtures.user(nickname = "예전유저", providerId = "provider-legacy", email = "legacy@example.com", alarmSettings = null)
+                    .also(entityManager::persist)
+                entityManager.flush()
+                entityManager.clear()
+
+                mockMvc.perform(
+                    get("/api/v1/users/me")
+                        .header("Authorization", authHeader(legacy.id!!))
+                )
+                    .andExpect(status().isOk)
+                    .andExpect(jsonPath("$.nickname").value("예전유저"))
+                    .andExpect(jsonPath("$.alarmSettings.push").value(nullValue()))
+                    .andExpect(jsonPath("$.alarmSettings.bookmark").value(nullValue()))
+                    .andExpect(jsonPath("$.alarmSettings.calendar").value(nullValue()))
+                    .andExpect(jsonPath("$.alarmSettings.marketing").value(nullValue()))
             }
         }
 

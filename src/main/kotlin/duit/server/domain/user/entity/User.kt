@@ -30,8 +30,9 @@ class User(
     val providerType: ProviderType? = null,
     val providerId: String? = null,
     var autoAddBookmarkToCalendar: Boolean = false,
+    /** 네 칸이 모두 NULL 인 예전 사용자는 Hibernate 가 null 로 읽는다 */
     @Embedded
-    var alarmSettings: AlarmSettings = AlarmSettings(),
+    var alarmSettings: AlarmSettings? = AlarmSettings(),
 
     @CreatedDate
     val createdAt: LocalDateTime = LocalDateTime.now(),
@@ -50,6 +51,9 @@ class User(
 
     @OneToMany(mappedBy = "user", cascade = [CascadeType.ALL], orphanRemoval = true)
     var deviceTokens: MutableList<UserDeviceToken> = mutableListOf()
+
+    /** 푸시 전체 스위치 ([AlarmSettings.allowsPush]). 알림 설정이 아예 없는 예전 사용자도 꺼짐으로 본다 */
+    fun allowsPush(): Boolean = alarmSettings?.allowsPush() == true
 
     /**
      * 닉네임 업데이트

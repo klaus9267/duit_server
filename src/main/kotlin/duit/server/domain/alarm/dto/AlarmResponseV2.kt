@@ -24,6 +24,13 @@ data class AlarmResponseV2(
     @field:Schema(description = "읽음 여부", example = "false")
     val isRead: Boolean,
 
+    @field:Schema(
+        description = "알림을 울린 구독 대상 이름 — 키워드, 주최명, 회사명, 행사 유형명. 북마크 알람과 이 필드 도입 전 알람은 null",
+        example = "간호사",
+        nullable = true,
+    )
+    val subscriptionLabel: String?,
+
     @field:Schema(description = "생성 시각")
     val createdAt: LocalDateTime,
 ) {
@@ -33,6 +40,7 @@ data class AlarmResponseV2(
             type = alarm.type,
             target = AlarmTargetResponseFactory.from(alarm),
             isRead = alarm.isRead,
+            subscriptionLabel = alarm.subscriptionLabel,
             createdAt = alarm.createdAt,
         )
     }

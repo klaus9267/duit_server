@@ -85,6 +85,9 @@ data class JobPostingCursorPaginationParam(
     @get:Parameter(description = "검색 키워드 (공고 제목 + 회사명 검색)")
     val searchKeyword: String? = null,
 
+    @get:Parameter(description = "이 회사의 공고만 조회 (회사 상세의 진행 중 공고)", example = "42")
+    val companyId: Long? = null,
+
     @get:Parameter(
         description = "북마크한 공고만 조회 (로그인 필요)",
         example = "false"

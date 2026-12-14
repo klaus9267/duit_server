@@ -13,3 +13,15 @@ enum class AlarmType {
     JOB_SUBSCRIPTION_KEYWORD,       // 키워드 매칭 채용공고 등록
     JOB_SUBSCRIPTION_COMPANY,       // 구독 회사의 채용공고 등록
 }
+
+/** 구독이 만든 알람 (북마크 알람 제외) */
+val SUBSCRIPTION_ALARM_TYPES: Set<AlarmType> = setOf(
+    AlarmType.EVENT_SUBSCRIPTION_KEYWORD,
+    AlarmType.EVENT_SUBSCRIPTION_HOST,
+    AlarmType.EVENT_SUBSCRIPTION_TYPE,
+    AlarmType.JOB_SUBSCRIPTION_KEYWORD,
+    AlarmType.JOB_SUBSCRIPTION_COMPANY,
+)
+
+val EVENT_SUBSCRIPTION_ALARM_TYPES: Set<AlarmType> = SUBSCRIPTION_ALARM_TYPES.filterTo(mutableSetOf()) { it.name.startsWith("EVENT_") }
+val JOB_SUBSCRIPTION_ALARM_TYPES: Set<AlarmType> = SUBSCRIPTION_ALARM_TYPES.filterTo(mutableSetOf()) { it.name.startsWith("JOB_") }

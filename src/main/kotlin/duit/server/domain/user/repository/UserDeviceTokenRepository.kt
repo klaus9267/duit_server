@@ -12,7 +12,16 @@ interface UserDeviceTokenRepository : JpaRepository<UserDeviceToken, Long> {
     @Query("SELECT t.token FROM UserDeviceToken t WHERE t.user.id = :userId")
     fun findTokensByUserId(@Param("userId") userId: Long): List<String>
 
+    /** 여러 사용자의 토큰을 한 번에 (구독 푸시 발송용) */
+    @Query(
+        "SELECT new duit.server.domain.user.repository.UserTokenRow(t.user.id, t.token) " +
+            "FROM UserDeviceToken t WHERE t.user.id IN :userIds"
+    )
+    fun findAllByUserIdIn(@Param("userIds") userIds: Collection<Long>): List<UserTokenRow>
+
     @Modifying
     @Query("DELETE FROM UserDeviceToken t WHERE t.token IN :tokens")
     fun deleteAllByTokenIn(@Param("tokens") tokens: Collection<String>): Int
 }
+
+data class UserTokenRow(val userId: Long, val token: String)

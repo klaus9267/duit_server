@@ -26,6 +26,10 @@ interface JobPostingRepository : JpaRepository<JobPosting, Long>, JobPostingRepo
     @EntityGraph(attributePaths = ["company", "corpAttachList"])
     fun findWithCompanyAndAttachListById(id: Long): JobPosting?
 
+    @EntityGraph(attributePaths = ["company"])
+    @Query("SELECT jobPosting FROM JobPosting jobPosting WHERE jobPosting.id IN :ids ORDER BY jobPosting.id")
+    fun findAllWithCompanyByIdIn(@Param("ids") ids: Collection<Long>): List<JobPosting>
+
     fun countBySourceTypeAndIsActiveTrue(sourceType: SourceType): Long
 
     @Query(

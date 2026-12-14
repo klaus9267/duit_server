@@ -284,27 +284,50 @@ class JobSyncWriterTest {
     @DisplayName("notifyCreated()")
     inner class NotifyCreatedTests {
 
-        private fun active(id: Long) = JobPosting(id = id, wantedAuthNo = "P-$id")
+        private fun posting(id: Long, isActive: Boolean = true) = JobPosting(id = id, wantedAuthNo = "P-$id", isActive = isActive)
+
+        @BeforeEach
+        fun stubLoading() {
+            every { repository.fetchKeywordLists(any()) } returns emptyList()
+        }
 
         @Test
-        fun `같은 공고는 한 번만 알린다`() {
-            every { repository.findAllById(any<Iterable<Long>>()) } answers {
-                firstArg<Iterable<Long>>().map(::active)
+        fun `같은 공고는 한 번만 알리고 새 공고를 한 번에 넘긴다`() {
+            every { repository.findAllWithCompanyByIdIn(any()) } answers {
+                firstArg<Collection<Long>>().map { posting(it) }
             }
+            val notified = slot<List<JobPosting>>()
+            every { notificationService.notifyOnJobPostingsCreated(capture(notified)) } returns Unit
 
             // 1: 새 고용24 공고, 2: 1과 겹치는 새 잡알리오 공고 (숨김)
             // 3: 새 고용24 공고인데 이전 동기화에서 이미 알린 잡알리오 공고 9와 겹침, 4: 겹치지 않는 새 잡알리오 공고
             writer.notifyCreated(listOf(1L, 2L, 3L, 4L), mapOf(2L to 1L, 9L to 3L))
 
-            verify(exactly = 1) { repository.findAllById(listOf(1L, 4L)) }
-            verify(exactly = 2) { notificationService.notifyOnJobPostingCreated(any()) }
+            verify(exactly = 1) { repository.findAllWithCompanyByIdIn(listOf(1L, 4L)) }
+            verify(exactly = 1) { repository.fetchKeywordLists(listOf(1L, 4L)) }
+            verify(exactly = 1) { notificationService.notifyOnJobPostingsCreated(any()) }
+            assertThat(notified.captured.map { it.id }).containsExactly(1L, 4L)
+        }
+
+        @Test
+        fun `그 사이 비활성화된 공고는 알리지 않는다`() {
+            every { repository.findAllWithCompanyByIdIn(any()) } returns listOf(posting(1L), posting(4L, isActive = false))
+            val notified = slot<List<JobPosting>>()
+            every { notificationService.notifyOnJobPostingsCreated(capture(notified)) } returns Unit
+
+            writer.notifyCreated(listOf(1L, 4L), emptyMap())
+
+            assertThat(notified.captured.map { it.id }).containsExactly(1L)
         }
 
         @Test
         fun `새 공고가 없으면 조회하지 않는다`() {
             writer.notifyCreated(emptyList(), emptyMap())
+            // 모두 이미 알린 공고와 겹쳐도 조회하지 않는다
+            writer.notifyCreated(listOf(2L), mapOf(2L to 1L))
 
-            verify(exactly = 0) { repository.findAllById(any<Iterable<Long>>()) }
+            verify(exactly = 0) { repository.findAllWithCompanyByIdIn(any()) }
+            verify(exactly = 0) { notificationService.notifyOnJobPostingsCreated(any()) }
         }
     }
 }

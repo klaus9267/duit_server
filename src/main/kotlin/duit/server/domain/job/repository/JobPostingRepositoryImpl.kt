@@ -20,7 +20,6 @@ import duit.server.domain.job.entity.QJobPosting
 import duit.server.domain.job.entity.SourceType
 import duit.server.domain.job.entity.WorkRegion
 import org.springframework.stereotype.Repository
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
 
@@ -52,8 +51,9 @@ class JobPostingRepositoryImpl(
 
         val conditions = mutableListOf<BooleanExpression?>()
         conditions += listedConditions(bookmarkedOnly)
-        conditions += jobPosting.expiresAt.isNull
-            .or(jobPosting.expiresAt.goe(LocalDate.now().atStartOfDay()))
+        conditions += JobPostingListing.notExpired(jobPosting)
+
+        param.companyId?.let { conditions += jobPostingCompanyId.eq(it) }
 
         if (!param.workRegions.isNullOrEmpty()) {
             conditions += buildWorkRegionCondition(param.workRegions)
@@ -158,14 +158,9 @@ class JobPostingRepositoryImpl(
             }
     }
 
-    // 목록·달력 공통 노출 조건
-    private fun listedConditions(bookmarkedOnly: Boolean): List<BooleanExpression> = listOfNotNull(
-        jobPosting.isActive.isTrue,
-        // 직종코드는 고용24 코드다. 잡알리오 공고는 수집할 때 간호사 공고만 골라 저장한다
-        jobPosting.jobsCd.`in`(JobPosting.NURSE_TARGET_JOB_CODES).or(jobPosting.sourceType.ne(SourceType.WORK24)),
-        // 고용24와 겹치는 잡알리오 공고는 숨긴다. 사용자가 직접 북마크한 공고 목록에서는 그대로 보여 준다
-        jobPosting.duplicateOfId.isNull.takeUnless { bookmarkedOnly },
-    )
+    // 목록·달력 공통 노출 조건 (회사의 진행 중 공고 수도 같은 기준 — JobPostingListing)
+    private fun listedConditions(bookmarkedOnly: Boolean): List<BooleanExpression> =
+        JobPostingListing.conditions(jobPosting, bookmarkedOnly)
 
     override fun findActiveDuplicateCandidates(sourceType: SourceType): List<JobPostingDuplicateCandidate> =
         fetchDuplicateCandidates(jobPosting.isActive.isTrue, jobPosting.sourceType.eq(sourceType))
