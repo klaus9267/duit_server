@@ -91,7 +91,7 @@ class HospitalJobFetcherTest {
         "employmentTypes" to listOf("정규직"),
         "careerLevels" to listOf("신입", "경력"),
         "details" to mapOf(
-            "headcount" to "00명",
+            "headcount" to "3명",
             "workplace" to "본원 병동",
             "duties" to "입원 환자 간호",
             "requirements" to "간호사 면허 소지자",
@@ -154,7 +154,7 @@ class HospitalJobFetcherTest {
             assertThat(postedAt).isEqualTo(LocalDate.of(2026, 12, 10).atStartOfDay())
             assertThat(empTpNm).isEqualTo("정규직")
             assertThat(enterTpNm).isEqualTo("신입, 경력")
-            assertThat(collectPsncnt).isEqualTo("00명")
+            assertThat(collectPsncnt).isEqualTo("3")
             assertThat(certificate).isEqualTo("간호사 면허 소지자")
             assertThat(pfCond).isNull()
             assertThat(workdayWorkhrCont).isEqualTo("3교대")
@@ -278,9 +278,33 @@ class HospitalJobFetcherTest {
 
         assertThat(result.detail.empTpNm).hasSize(255)
         assertThat(result.detail.enterTpNm).hasSize(255)
-        assertThat(result.detail.collectPsncnt).hasSize(255)
+        assertThat(result.detail.collectPsncnt).isNull()
         assertThat(result.detail.salTpNm).hasSize(255)
         assertThat(result.company.corpNm).hasSize(255)
+    }
+
+    @Test
+    fun `모집인원은 1 이상의 숫자만 넘기고 자리표시는 모름으로 둔다`() {
+        val headcounts = listOf(
+            "2명", "12", "약 50명", "간호직 8명: 촉탁 간호직 6명, 단시간 간호직 2명", "1명(예비합격자 2명)", "1,200명", "10명",
+            "0명", "00명", "O명", "○명", "계약직 0명", "간호사 00명", "0", "약간명", "미정",
+        )
+        expectSnapshot(
+            snapshot(
+                *headcounts.mapIndexed { index, headcount ->
+                    posting(id = "HOSP-%024x".format(index + 1)).toMutableMap().apply {
+                        put("details", mapOf("headcount" to headcount))
+                    }
+                }.toTypedArray()
+            )
+        )
+
+        val result = fetcher.fetchAll().postings.associate { it.externalId to it.detail.collectPsncnt }
+
+        assertThat(headcounts.indices.map { result["HOSP-%024x".format(it + 1)] }).containsExactly(
+            "2", "12", "50", "8", "1", "1200", "10",
+            null, null, null, null, null, null, null, null, null,
+        )
     }
 
     @Test

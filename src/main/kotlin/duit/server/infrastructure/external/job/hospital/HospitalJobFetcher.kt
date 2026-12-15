@@ -73,6 +73,12 @@ class HospitalJobFetcher(
         /** dtl_recr_cont_url·home_pg 컬럼 길이 */
         private const val MAX_URL_LENGTH = 1000
 
+        /** 인원을 밝히지 않는 자리표시(0명·00명·O명·○명) */
+        private val HEADCOUNT_PLACEHOLDER = Regex("""(?<!\d)[0OＯ○◯]{1,3}\s*명|^[0OＯ○◯]+$""")
+
+        /** 숫자만 있거나 처음 나오는 "N명" */
+        private val HEADCOUNT = Regex("""^(\d{1,4})$|(?<!\d)(\d{1,4})\s*명""")
+
         /** java.net.URI 가 받지 않는 문자. 서퍼는 WHATWG URL 로 적어 쿼리에 남을 수 있다 */
         private val URL_UNSAFE_CHARACTERS = Regex("""[\s"<>\\^`{|}\[\]]|%(?![0-9A-Fa-f]{2})""")
 
@@ -196,7 +202,7 @@ class HospitalJobFetcher(
                 expiresAt = applicationEnd?.atStartOfDay(),
                 postedAt = postedOn.atStartOfDay(),
                 empTpNm = posting.employmentTypes.joined()?.take(MAX_SHORT_TEXT_LENGTH),
-                collectPsncnt = details.headcount.trimToNull()?.take(MAX_SHORT_TEXT_LENGTH),
+                collectPsncnt = headcount(details.headcount),
                 salTpNm = details.salary.trimToNull()?.take(MAX_SHORT_TEXT_LENGTH),
                 enterTpNm = posting.careerLevels.joined()?.take(MAX_SHORT_TEXT_LENGTH),
                 certificate = details.requirements.trimToNull(),
@@ -220,6 +226,14 @@ class HospitalJobFetcher(
                 .take(MAX_DUPLICATE_HINTS)
                 .toSet(),
         )
+    }
+
+    /** 웹은 모집인원 뒤에 "명"을 붙이고 앱은 숫자일 때만 붙이므로, 다른 출처처럼 1 이상의 숫자만 넘긴다 */
+    private fun headcount(value: String?): String? {
+        val text = value.trimToNull()?.replace(Regex("""(?<=\d),(?=\d{3})"""), "") ?: return null
+        if (HEADCOUNT_PLACEHOLDER.containsMatchIn(text)) return null
+        return HEADCOUNT.find(text)?.groupValues?.drop(1)?.firstOrNull(String::isNotEmpty)
+            ?.toIntOrNull()?.takeIf { it > 0 }?.toString()
     }
 
     private fun parseDate(value: String?): LocalDate? =
