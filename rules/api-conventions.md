@@ -131,11 +131,13 @@ fun publicEndpoint() = ...
 - 고용24 상세 응답은 DB에 저장된 구조화 필드 기준으로 만들고, `corpInfo`는 `company` 연관 엔티티에서 복원한다
 - 우리 서비스 메타 정보는 `id`, `wantedAuthNo`, `isBookmarked`, 정렬 기준인 `postedAt`/`expiresAt`/`salaryMin`, `createdAt`, `updatedAt`처럼 최소 필드만 루트에 둔다
 - 목록 API는 가벼운 summary DTO를 유지하고, 상세 API만 `wantedDtl` 기반 richer payload를 내려준다
-- 채용공고 목록 API는 고용24 공고 중 간호사가 대상에 포함된 직종코드(`304000`, `304001`, `304002`) 공고만 노출한다. 간호조무사 코드 `307500`은 제외한다. 잡알리오 공고는 수집할 때 간호사 공고만 골라 저장하므로 직종코드 조건을 걸지 않는다
-- 응답에 `sourceType`(`WORK24`, `ALIO`)이 있다. 앱은 1.5.0 부터 이 값을 읽고, 모르는 값이면 고용24 링크를 만들지 않고 `dtlRecrContUrl` 로 원문을 연다. 출처를 추가할 때도 기존 필드의 타입과 null 여부는 바꾸지 않는다 (웹은 `company` 가 객체여야 하고, 앱은 `collectPsncnt` 를 문자열로 읽는다)
+- 채용공고 목록 API는 고용24 공고 중 간호사가 대상에 포함된 직종코드(`304000`, `304001`, `304002`) 공고만 노출한다. 간호조무사 코드 `307500`은 제외한다. 잡알리오·병원 채용 페이지 공고는 수집할 때 간호사 공고만 골라 저장하므로 직종코드 조건을 걸지 않는다 (`JobPostingListing.nurseTarget`). 중복 판정 대상도 같은 조건으로 고른다
+- 응답에 `sourceType`(`WORK24`, `ALIO`, `HOSPITAL`)이 있다. 앱은 1.5.0 부터 이 값을 읽고, 모르는 값이면 고용24 링크를 만들지 않고 `dtlRecrContUrl` 로 원문을 연다. 출처를 추가할 때도 기존 필드의 타입과 null 여부는 바꾸지 않는다 (웹은 `company` 가 객체여야 하고, 앱은 `collectPsncnt` 를 문자열로 읽는다)
 - 잡알리오 공고: `wantedAuthNo` = `ALIO-{채용공시일련번호}`, `dtlRecrContUrl` = 잡알리오 공고 페이지(`https://job.alio.go.kr/recruitview.do?idx=`), `jobsCd`·급여 필드 = null, `regionCd`·`empTpCd` = 잡알리오 코드 목록(쉼표 구분). 첨부 이미지가 아닌 파일은 `attachFileUrl` 에 넣지 않는다 (앱이 이미지로 그린다)
-- 고용24와 같은 공고로 판정된 잡알리오 공고(`duplicateOfId` 있음)는 목록에서 숨긴다. 고용24 공고가 우선이다. 북마크 목록(`bookmarked=true`)과 상세 조회에서는 그대로 보여 준다
+- 병원 채용 페이지 공고: `wantedAuthNo` = `HOSP-{16진수 24자리}`, `dtlRecrContUrl` = 병원 사이트의 공고 주소, `jobsCd`·`empTpCd`·숫자 급여 = null, `salTpNm` = 급여 원문, `regionCd` = 시도 코드 2자리, `receiptCloseDt` = `yyyyMMdd`·"채용시까지"·"상시채용"·null(마감을 모름), `postedAt` = 병원 게시일. 앱은 `HOSPITAL` 을 모르는 출처로 보고 `dtlRecrContUrl` 로 원문을 연다
+- 우선 출처(고용24 > 잡알리오 > 병원 채용 페이지)와 같은 공고로 판정된 공고(`duplicateOfId` 있음)는 목록·달력에서 숨긴다. 북마크 목록(`bookmarked=true`)과 상세 조회에서는 그대로 보여 준다
 - 잡알리오 공고 필터: `workRegions` 는 지역 코드(R3010 서울 ~ R3026 세종, R3030 해외 = ETC)로 맞추고, R3027 전남광주는 GWANGJU·JEONNAM 둘 다에 걸린다. `employmentTypes` 는 R1010 정규직·R1030 무기계약직 = FULL_TIME, R1040 비정규직 = CONTRACT, R1060·R1070 청년인턴 = INTERN. 잡알리오에는 급여가 없어 `salaryType` 필터에 걸리지 않고 급여순 정렬에서는 맨 뒤에 온다
+- 병원 채용 페이지 공고 필터: `workRegions` 는 고용24와 같은 시도 코드 앞자리로 맞추고(강원 42·51, 전북 45·52), 코드가 없으면 주소 글자로 맞춘다. `employmentTypes` 는 `empTpCd` 가 없으므로 이름으로 맞춘다 (임시직 = CONTRACT). 마감을 모르는 공고(`receiptCloseDt` null)는 `closeTypes` 필터에 걸리지 않는다. 숫자 급여가 없어 급여순 정렬에서는 맨 뒤에 온다
 - `JobPostingResponse`는 별도 이름 변환보다 `JobPosting` 엔티티 필드명을 최대한 그대로 따른다. 예: `wantedTitle`, `jobsNm`, `workRegion`, `empTpNm`
 - 응답 DTO에 축약 필드가 포함되면 `@Schema(description = ...)`로 의미를 반드시 명시한다. 예: `minEdubgIcd`, `staAreaRegionCd`, `mltsvcExcHope`
 
@@ -377,7 +379,7 @@ fun createEvent(
 - `bookmarked` 기본값: 행사는 `true`(예전 북마크 전용 달력과 호환, 스토어 앱은 이 파라미터를 보내지 않는다), 공고는 `false`(목록 API 와 같음). `bookmarked=true` 는 로그인 필요 — 경로는 permitAll 이고 서비스가 `AuthenticationCredentialsNotFoundException` 으로 401 을 낸다. `false` 는 비로그인도 되고, 로그인하면 `isBookmarked` 를 채운다
 - 행사: 행사 기간(시작~종료, 종료가 없으면 시작일 하루)이나 모집 기간이 그 달에 걸치면 포함한다. 달력의 모집 기간은 모집 시작~마감이고, 한쪽만 있으면 그 날 하루, 둘 다 없으면 없다. v2 목록 날짜 필터의 모집 기간 규칙(비어 있는 끝을 열어 둠)을 쓰지 않는 이유: 모집 시작일이 없는 행사가 지난 모든 달에 나타난다. 행사 기간이 없는 행사는 모집 기간으로만 걸린다. 승인 대기 제외. 정렬은 COALESCE(행사 시작, 모집 시작, 모집 마감), id
 - 행사 조회·캐시: 그 달 승인된 행사 전체를 `event-calendar` 캐시에 달마다 하나 둔다 (TTL 5분, `EventCacheEvictService.evictAll` 이 비움). 유형 필터와 북마크 달력은 이 목록을 메모리에서 거르고, `isBookmarked` 는 `BookmarkedEventIdsCache` 로 덧입힌다. 두 캐시가 맞으면 DB 를 보지 않는다. 캐시 I/O 는 트랜잭션 밖에서 한다 (D-027, `CacheIoOutsideTransactionIntegrationTest`). SQL 은 주최·조회수까지 fetch join 한 1개(DISTINCT 없음)이고, 기간 겹침을 OR 로 묻기 때문에 인덱스로 좁혀지지 않아 events 를 전부 읽는다 (MySQL 8 실측: 1천 건 3ms, 5만 건 130ms)
-- 공고 조회·캐시: 전체 달력은 `job-calendar` 캐시에 달마다 하나 둔다 (TTL 10분, `JobSyncService.syncAll` 이 끝나면 비움). `isBookmarked` 는 사용자의 공고 북마크 ID 를 `uq_job_bookmark_user_job` 인덱스만으로 읽어 덧입힌다. 공고 ID 수백 개를 IN 으로 넘기지 않는다. 북마크 달력은 겹친 잡알리오 공고도 보여 줘서 전체 달력의 부분집합이 아니므로 캐시하지 않고, `job_bookmarks(user_id)` 에서 출발하는 조인으로 읽는다 (0.2ms). 전체 달력 SQL 은 `is_active=1` 인덱스로 활성 공고만 읽으므로 비활성 공고가 쌓여도 느려지지 않는다 (활성 1.4천 건 6ms)
+- 공고 조회·캐시: 전체 달력은 `job-calendar` 캐시에 달마다 하나 둔다 (TTL 10분, `JobSyncService.syncAll` 이 끝나면 비움). `isBookmarked` 는 사용자의 공고 북마크 ID 를 `uq_job_bookmark_user_job` 인덱스만으로 읽어 덧입힌다. 공고 ID 수백 개를 IN 으로 넘기지 않는다. 북마크 달력은 우선 출처와 겹친 공고도 보여 줘서 전체 달력의 부분집합이 아니므로 캐시하지 않고, `job_bookmarks(user_id)` 에서 출발하는 조인으로 읽는다 (0.2ms). 전체 달력 SQL 은 `is_active=1` 인덱스로 활성 공고만 읽으므로 비활성 공고가 쌓여도 느려지지 않는다 (활성 1.4천 건 6ms)
 - 공고: 등록일(`postedAt`)이나 마감일(`expiresAt`)이 그 달에 있으면 포함하고, 앱은 두 날짜에 각각 표시한다. 채용시까지·상시 공고는 등록일에만 나온다. 노출 조건은 목록과 같고(`JobPostingRepositoryImpl.listedConditions`), 목록과 달리 마감이 지난 공고를 빼지 않는다 — 달력은 지난 날짜도 그린다. 비활성(출처에서 내려간) 공고는 빠지므로 지난 달일수록 적게 나온다
 - 공고 응답은 달력 전용 DTO `JobPostingCalendarResponse`(id, wantedTitle, corpNm, sourceType, receiptCloseDt, postedAt, expiresAt, isBookmarked). 본문 TEXT 컬럼을 읽지 않게 필요한 컬럼만 고른다. 상세는 `GET /api/v1/job-postings/{id}`
 
@@ -386,7 +388,7 @@ fun createEvent(
 - `GET /api/v1/companies/{companyId}` (공개): `CompanyDetailResponse` = 예전 `JobCompanyResponse` 필드 전부 + `activeJobPostingCount`, `bookmarkCount`(북마크한 사용자 수), `subscriptionId`(로그인 사용자의 JOB_COMPANY 구독 ID, 없으면 null)
 - `GET /api/v1/companies/bookmarked` (인증): `List<CompanySummaryResponse>`, 최신 북마크 순. 예전 응답의 `id`·`corpNm`·`isBookmarked` 는 그대로다 (앱의 알림 조건 화면이 읽는다)
 - `GET /api/v1/job-postings?companyId=` : 그 회사의 공고만. 나머지 필터·정렬·커서는 그대로
-- "진행 중 공고" 수(`activeJobPostingCount`)는 채용 목록과 같은 노출 기준(`JobPostingListing`: 활성, 간호 직종, 겹친 잡알리오 숨김, 마감 전)으로 센다. 회사 화면의 공고 수와 `companyId` 로 거른 목록이 어긋나지 않게 하기 위해서다
+- "진행 중 공고" 수(`activeJobPostingCount`)는 채용 목록과 같은 노출 기준(`JobPostingListing`: 활성, 간호 직종, 우선 출처와 겹친 공고 숨김, 마감 전)으로 센다. 회사 화면의 공고 수와 `companyId` 로 거른 목록이 어긋나지 않게 하기 위해서다
 - 채용공고 상세(`GET /api/v1/job-postings/{id}`)의 `company.isBookmarked` 는 로그인 사용자 기준으로 정확하다. 목록·알림에 임베딩된 `company.isBookmarked` 는 항상 false
 - 북마크는 `POST /api/v1/company-bookmarks/{companyId}` 토글. 새 공고 알림은 북마크와 따로 `POST /api/v1/subscriptions` (`JOB_COMPANY`) / `DELETE /api/v1/subscriptions/{id}`
 

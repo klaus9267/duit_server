@@ -1,0 +1,294 @@
+package duit.server.infrastructure.external.job.hospital
+
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import duit.server.domain.job.entity.SourceType
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.test.web.client.ExpectedCount
+import org.springframework.test.web.client.MockRestServiceServer
+import org.springframework.test.web.client.match.MockRestRequestMatchers.header
+import org.springframework.test.web.client.match.MockRestRequestMatchers.headerDoesNotExist
+import org.springframework.test.web.client.match.MockRestRequestMatchers.method
+import org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo
+import org.springframework.test.web.client.response.MockRestResponseCreators.withServerError
+import org.springframework.test.web.client.response.MockRestResponseCreators.withStatus
+import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
+import org.springframework.web.client.RestClient
+import java.time.Clock
+import java.time.LocalDate
+import java.time.ZoneId
+
+@DisplayName("HospitalJobFetcher 단위 테스트")
+class HospitalJobFetcherTest {
+
+    private lateinit var server: MockRestServiceServer
+    private lateinit var fetcher: HospitalJobFetcher
+
+    private val kst = ZoneId.of("Asia/Seoul")
+    private val today = LocalDate.of(2026, 12, 15)
+    private val objectMapper = jacksonObjectMapper()
+
+    companion object {
+        private const val BASE_URL = "https://surfer.example"
+        private const val TOKEN = "test-token-0123456789abcdef0123456789abcdef"
+        private const val ETAG = "\"sha256-abc\""
+    }
+
+    @BeforeEach
+    fun setUp() {
+        fetcher = fetcherWith(TOKEN)
+    }
+
+    private fun fetcherWith(token: String): HospitalJobFetcher {
+        val builder = RestClient.builder().baseUrl(BASE_URL)
+        server = MockRestServiceServer.bindTo(builder).build()
+        return HospitalJobFetcher(
+            token = token,
+            baseUrl = BASE_URL,
+            restClient = builder.build(),
+            clock = Clock.fixed(today.atTime(10, 0).atZone(kst).toInstant(), kst),
+        )
+    }
+
+    private fun posting(
+        id: String = "HOSP-0123456789abcdef01234567",
+        url: String = "https://www.amc.seoul.kr/recruit/view.do?id=1",
+        deadlineKind: String = "fixed",
+        applicationEnd: String? = "2026-12-20",
+        visibleUntil: String = "2026-12-20",
+        postedOn: String? = "2026-12-10",
+        applicationStart: String? = "2026-12-11",
+        firstSeenAt: String = "2026-12-11T00:30:00.000Z",
+        hospital: Map<String, Any?>? = mapOf(
+            "id" to "hjh_1",
+            "name" to "서울아산병원",
+            "officialName" to "재단법인아산사회복지재단서울아산병원",
+            "regionCode" to "11",
+            "region" to "서울 송파구",
+            "address" to "서울특별시 송파구 올림픽로43길 88",
+            "homepage" to "http://www.amc.seoul.kr/",
+        ),
+        sameAsDuitPostingIds: List<Long> = listOf(501L, 502L),
+    ) = mapOf(
+        "id" to id,
+        "title" to " 2027년도 신규간호사 공개채용 ",
+        "url" to url,
+        "listUrl" to "https://www.amc.seoul.kr/recruit/list.do",
+        "hospital" to hospital,
+        "postedOn" to postedOn,
+        "applicationStart" to applicationStart,
+        "applicationEnd" to applicationEnd,
+        "deadlineKind" to deadlineKind,
+        "visibleUntil" to visibleUntil,
+        "nurseRoles" to listOf("병동 간호사", "수술실 간호사", "병동 간호사"),
+        "employmentTypes" to listOf("정규직"),
+        "careerLevels" to listOf("신입", "경력"),
+        "details" to mapOf(
+            "headcount" to "00명",
+            "workplace" to "본원 병동",
+            "duties" to "입원 환자 간호",
+            "requirements" to "간호사 면허 소지자",
+            "preferences" to null,
+            "workSchedule" to "3교대",
+            "salary" to "내규에 따름",
+            "selectionSteps" to "서류전형 → 면접",
+            "applyMethod" to "홈페이지 온라인 접수",
+            "documents" to "자기소개서",
+        ),
+        "sameAsDuitPostingIds" to sameAsDuitPostingIds,
+        "firstSeenAt" to firstSeenAt,
+        "publishedAt" to "2026-12-11T01:00:00.000Z",
+        "updatedAt" to "2026-12-11T01:00:00.000Z",
+        "unknownField" to "무시",
+    )
+
+    private fun snapshot(vararg postings: Map<String, Any?>, complete: Boolean = true, schemaVersion: String = HospitalJobFetcher.SCHEMA_VERSION) =
+        objectMapper.writeValueAsString(
+            mapOf(
+                "schemaVersion" to schemaVersion,
+                "generatedAt" to "2026-12-15T01:00:00.000Z",
+                "complete" to complete,
+                "lastCollectedAt" to "2026-12-15T00:50:00.000Z",
+                "postings" to postings.toList(),
+            )
+        )
+
+    private fun expectSnapshot(body: String, etag: String? = ETAG) {
+        server.expect(requestTo("$BASE_URL${HospitalJobFetcher.PATH}"))
+            .andExpect(method(HttpMethod.GET))
+            .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer $TOKEN"))
+            .andExpect(header(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(headerDoesNotExist(HttpHeaders.IF_NONE_MATCH))
+            .andRespond(
+                withSuccess(body, MediaType.APPLICATION_JSON).apply { etag?.let { headers(HttpHeaders().apply { eTag = it }) } }
+            )
+    }
+
+    @Test
+    fun `공고를 고용24 필드 구조로 옮기고 같은 공고라고 알려 준 ID 를 넘긴다`() {
+        expectSnapshot(snapshot(posting()))
+
+        val batch = fetcher.fetchAll()
+
+        server.verify()
+        assertThat(fetcher.sourceType).isEqualTo(SourceType.HOSPITAL)
+        assertThat(batch.isCompleteSnapshot).isTrue()
+        assertThat(batch.activeExternalIds).containsExactly("HOSP-0123456789abcdef01234567")
+        val result = batch.postings.single()
+        assertThat(result.isActive).isTrue()
+        assertThat(result.duplicateHintIds).containsExactly(501L, 502L)
+        with(result.detail) {
+            assertThat(jobsNm).isEqualTo("간호사")
+            assertThat(wantedTitle).isEqualTo("2027년도 신규간호사 공개채용")
+            assertThat(relJobsNm).isEqualTo("병동 간호사, 수술실 간호사")
+            assertThat(jobCont).isEqualTo("근무지: 본원 병동\n입원 환자 간호")
+            assertThat(receiptCloseDt).isEqualTo("20261220")
+            assertThat(expiresAt).isEqualTo(LocalDate.of(2026, 12, 20).atStartOfDay())
+            assertThat(postedAt).isEqualTo(LocalDate.of(2026, 12, 10).atStartOfDay())
+            assertThat(empTpNm).isEqualTo("정규직")
+            assertThat(enterTpNm).isEqualTo("신입, 경력")
+            assertThat(collectPsncnt).isEqualTo("00명")
+            assertThat(certificate).isEqualTo("간호사 면허 소지자")
+            assertThat(pfCond).isNull()
+            assertThat(workdayWorkhrCont).isEqualTo("3교대")
+            assertThat(salTpNm).isEqualTo("내규에 따름")
+            assertThat(selMthd).isEqualTo("서류전형 → 면접")
+            assertThat(rcptMthd).isEqualTo("홈페이지 온라인 접수")
+            assertThat(submitDoc).isEqualTo("자기소개서")
+            assertThat(workRegion).isEqualTo("서울특별시 송파구 올림픽로43길 88")
+            assertThat(regionCd).isEqualTo("11")
+            assertThat(dtlRecrContUrl).isEqualTo("https://www.amc.seoul.kr/recruit/view.do?id=1")
+            assertThat(jobsCd).isNull()
+        }
+        with(result.company) {
+            assertThat(corpNm).isEqualTo("서울아산병원")
+            assertThat(corpAddr).isEqualTo("서울특별시 송파구 올림픽로43길 88")
+            assertThat(homePg).isEqualTo("http://www.amc.seoul.kr/")
+            assertThat(businessNumber).isNull()
+        }
+    }
+
+    @Test
+    fun `마감일이 없는 공고는 마감 문구만 두고, 보여 줄 기한이 지나면 비활성으로 넘긴다`() {
+        expectSnapshot(
+            snapshot(
+                posting(id = "HOSP-00000000000000000000000a", deadlineKind = "until_filled", applicationEnd = null, visibleUntil = "2027-01-20"),
+                posting(id = "HOSP-00000000000000000000000b", deadlineKind = "always_open", applicationEnd = null, visibleUntil = "2026-12-29"),
+                posting(id = "HOSP-00000000000000000000000c", deadlineKind = "unknown", applicationEnd = null, visibleUntil = "2026-12-14"),
+            )
+        )
+
+        val results = fetcher.fetchAll().postings.associateBy { it.externalId.last() }
+
+        assertThat(results.getValue('a').detail.receiptCloseDt).isEqualTo(HospitalJobFetcher.UNTIL_FILLED)
+        assertThat(results.getValue('b').detail.receiptCloseDt).isEqualTo(HospitalJobFetcher.ALWAYS_OPEN)
+        assertThat(results.getValue('c').detail.receiptCloseDt).isNull()
+        assertThat(results.values.map { it.detail.expiresAt }).containsOnlyNulls()
+        assertThat(results.getValue('a').isActive).isTrue()
+        assertThat(results.getValue('c').isActive).isFalse()
+    }
+
+    @Test
+    fun `등록일은 처음 본 날(한국 시간)보다 늦지 않다`() {
+        expectSnapshot(
+            snapshot(
+                posting(id = "HOSP-00000000000000000000000a", postedOn = null, applicationStart = "2026-12-18"),
+                posting(id = "HOSP-00000000000000000000000b", postedOn = null, applicationStart = null, firstSeenAt = "2026-12-12T16:00:00.000Z"),
+            )
+        )
+
+        val results = fetcher.fetchAll().postings.associateBy { it.externalId.last() }
+
+        assertThat(results.getValue('a').detail.postedAt).isEqualTo(LocalDate.of(2026, 12, 11).atStartOfDay())
+        assertThat(results.getValue('b').detail.postedAt).isEqualTo(LocalDate.of(2026, 12, 13).atStartOfDay())
+    }
+
+    @Test
+    fun `읽을 수 없는 공고는 빼고, 빠진 공고가 내려가지 않게 불완전한 snapshot 으로 둔다`() {
+        expectSnapshot(
+            snapshot(
+                posting(),
+                posting(id = "HOSP-BAD"),
+                posting(id = "HOSP-00000000000000000000000a", url = "javascript:view(1)"),
+                posting(id = "HOSP-00000000000000000000000b", hospital = null),
+            )
+        )
+
+        val batch = fetcher.fetchAll()
+
+        assertThat(batch.postings.map { it.externalId }).containsExactly("HOSP-0123456789abcdef01234567")
+        assertThat(batch.isCompleteSnapshot).isFalse()
+    }
+
+    @Test
+    fun `서퍼가 불완전하다고 알린 snapshot 은 그대로 불완전하다`() {
+        expectSnapshot(snapshot(posting(), complete = false))
+
+        assertThat(fetcher.fetchAll().isCompleteSnapshot).isFalse()
+    }
+
+    @Test
+    fun `바뀐 게 없으면 직전 응답을 다시 쓴다`() {
+        expectSnapshot(snapshot(posting()))
+        server.expect(requestTo("$BASE_URL${HospitalJobFetcher.PATH}"))
+            .andExpect(header(HttpHeaders.IF_NONE_MATCH, ETAG))
+            .andRespond(withStatus(HttpStatus.NOT_MODIFIED).headers(HttpHeaders().apply { eTag = ETAG }))
+
+        val first = fetcher.fetchAll()
+        val second = fetcher.fetchAll()
+
+        server.verify()
+        assertThat(second).isEqualTo(first)
+    }
+
+    @Test
+    fun `토큰이 없으면 요청하지 않는다`() {
+        val unconfigured = fetcherWith("")
+
+        val batch = unconfigured.fetchAll()
+
+        server.verify()
+        assertThat(batch.postings).isEmpty()
+        assertThat(batch.isCompleteSnapshot).isFalse()
+    }
+
+    @Test
+    fun `인증에 실패하면 다시 보내지 않고 알린다`() {
+        server.expect(ExpectedCount.once(), requestTo("$BASE_URL${HospitalJobFetcher.PATH}"))
+            .andRespond(withStatus(HttpStatus.UNAUTHORIZED))
+
+        assertThatThrownBy { fetcher.fetchAll() }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessageContaining("401")
+            .hasMessageNotContaining(TOKEN)
+        server.verify()
+    }
+
+    @Test
+    fun `서버 오류는 두 번 더 시도하고 실패하면 불완전한 빈 snapshot 을 준다`() {
+        server.expect(ExpectedCount.times(3), requestTo("$BASE_URL${HospitalJobFetcher.PATH}"))
+            .andRespond(withServerError())
+
+        val batch = fetcher.fetchAll()
+
+        server.verify()
+        assertThat(batch.postings).isEmpty()
+        assertThat(batch.isCompleteSnapshot).isFalse()
+    }
+
+    @Test
+    fun `형식이 다른 응답은 반영하지 않고 알린다`() {
+        expectSnapshot(snapshot(posting(), schemaVersion = "hospital-job-postings-api.v2"))
+
+        assertThatThrownBy { fetcher.fetchAll() }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessageContaining("hospital-job-postings-api.v2")
+    }
+}

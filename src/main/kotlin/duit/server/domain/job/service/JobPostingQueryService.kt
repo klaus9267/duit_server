@@ -23,7 +23,7 @@ class JobPostingQueryService(
     fun findCalendarJobPostings(month: YearMonth): List<JobPostingCalendarResponse> =
         jobPostingRepository.findCalendarJobPostings(month, bookmarkedBy = null)
 
-    /** 북마크 달력은 겹친 잡알리오 공고도 보여 줘 전체 달력의 부분집합이 아니다. 사용자 북마크에서 출발하는 작은 조회라 캐시하지 않는다 */
+    /** 북마크 달력은 다른 출처와 겹친 공고도 보여 줘 전체 달력의 부분집합이 아니다. 사용자 북마크에서 출발하는 작은 조회라 캐시하지 않는다 */
     fun findBookmarkedCalendarJobPostings(month: YearMonth, userId: Long): List<JobPostingCalendarResponse> =
         jobPostingRepository.findCalendarJobPostings(month, bookmarkedBy = userId)
 

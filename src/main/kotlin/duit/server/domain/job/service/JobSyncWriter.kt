@@ -58,25 +58,43 @@ class JobSyncWriter(
     }
 
     /**
-     * 우선 출처(고용24)에 같은 공고가 있는 잡알리오 활성 공고에 그 공고 ID 를 표시하고, 더는 겹치지 않으면 표시를 지운다.
-     * @return 현재 겹치는 잡알리오 공고 ID → 고용24 공고 ID
+     * 출처마다, 앞선(우선) 출처에 같은 공고가 있는 활성 공고에 그 공고 ID 를 표시하고 더는 겹치지 않으면 표시를 지운다.
+     * 겹친 공고가 다시 더 앞선 출처와 겹치면 맨 앞 공고를 가리킨다 (병원 → 잡알리오 → 고용24 이면 고용24 공고).
+     * 수집 출처가 같은 공고라고 알려 준 공고는 기간이 맞으면 따르고, 없으면 [JobPostingDuplicateMatcher] 로 찾는다.
+     * @return 현재 겹치는 공고 ID → 맨 앞 출처 공고 ID
      */
     @Transactional
-    fun refreshDuplicates(): Map<Long, Long> {
-        val candidates = jobPostingRepository.findActiveDuplicateCandidates(SourceType.ALIO)
+    fun refreshDuplicates(): Map<Long, Long> =
+        SourceType.entries.drop(1).fold(emptyMap()) { roots, sourceType ->
+            roots + refreshDuplicates(sourceType, SourceType.entries.takeWhile { it != sourceType }, roots)
+        }
+
+    private fun refreshDuplicates(
+        sourceType: SourceType,
+        priorSources: List<SourceType>,
+        priorRoots: Map<Long, Long>,
+    ): Map<Long, Long> {
+        val candidates = jobPostingRepository.findActiveDuplicateCandidates(sourceType)
         if (candidates.isEmpty()) return emptyMap()
 
         val originals = jobPostingRepository.findActiveDuplicateTargets(
-            sourceType = SourceType.WORK24,
+            sourceTypes = priorSources,
             expiresAts = candidates.mapNotNullTo(mutableSetOf()) { it.expiresAt },
             postedFrom = candidates.minOf { it.postedAt }.minusDays(JobPostingDuplicateMatcher.OPEN_ENDED_POSTED_DAYS),
             postedTo = candidates.maxOf { it.postedAt }.plusDays(JobPostingDuplicateMatcher.OPEN_ENDED_POSTED_DAYS),
-        ).groupBy { it.expiresAt?.toLocalDate() }
-        val openEnded = originals[null].orEmpty()
+            ids = candidates.flatMapTo(mutableSetOf(), JobPostingDuplicateCandidate::duplicateHintIds),
+        )
+        val originalsById = originals.associateBy(JobPostingDuplicateCandidate::id)
+        val originalsByDeadline = originals.groupBy { it.expiresAt?.toLocalDate() }
+        val openEnded = originalsByDeadline[null].orEmpty()
 
         val matched = candidates.associate { candidate ->
-            val sameDeadline = candidate.expiresAt?.let { originals[it.toLocalDate()] }.orEmpty()
-            candidate.id to JobPostingDuplicateMatcher.findOriginal(candidate, sameDeadline + openEnded)?.id
+            val original = JobPostingDuplicateMatcher.findHinted(candidate, candidate.duplicateHintIds.mapNotNull(originalsById::get))
+                ?: JobPostingDuplicateMatcher.findOriginal(
+                    candidate,
+                    candidate.expiresAt?.let { originalsByDeadline[it.toLocalDate()] }.orEmpty() + openEnded,
+                )
+            candidate.id to original?.let { priorRoots[it.id] ?: it.id }
         }
 
         candidates.filter { matched[it.id] != it.duplicateOfId }
@@ -88,7 +106,7 @@ class JobSyncWriter(
 
     /**
      * 새로 들어온 활성 공고의 구독 알림을 한 번에 보낸다 (사용자당 푸시 한 건). 같은 공고를 두 번 알리지 않도록
-     * 고용24와 겹치는 잡알리오 공고, 이전 동기화에서 이미 알린 잡알리오 공고와 겹치는 새 고용24 공고는 건너뛴다.
+     * 우선 출처와 겹치는 공고, 이전 동기화에서 이미 알린 공고와 겹치는 새 우선 출처 공고는 건너뛴다.
      */
     @Transactional
     fun notifyCreated(createdIds: List<Long>, duplicates: Map<Long, Long>) {
@@ -178,11 +196,15 @@ class JobSyncWriter(
                         wantedAuthNo = result.externalId,
                         sourceType = sourceType,
                         isActive = result.isActive,
-                    ).apply { updateWork24Detail(detail = result.detail, company = company) }
+                    ).apply {
+                        updateWork24Detail(detail = result.detail, company = company)
+                        duplicateHintIds = result.duplicateHintIds
+                    }
                 ).takeIf(JobPosting::isActive)?.id
                 else -> {
                     posting.isActive = result.isActive
                     posting.updateWork24Detail(detail = result.detail, company = company)
+                    posting.duplicateHintIds = result.duplicateHintIds
                     null
                 }
             }
@@ -215,26 +237,43 @@ class JobSyncWriter(
             val company = when {
                 businessNumber != null -> byBusinessNumber[businessNumber]
                     // 사업자번호가 다른 동명 회사를 가져가지 않도록 사업자번호가 없는 회사만 잇는다
-                    ?: corpNm?.let { name -> byName[name]?.firstOrNull { it.businessNumber == null } }
+                    ?: sameNamedCompany(corpNm, profile.corpAddr) { it.businessNumber == null }
                         ?.apply { this.businessNumber = businessNumber }
                     ?: create(Company(businessNumber = businessNumber, corpNm = corpNm))
-                corpNm != null -> byName[corpNm]?.firstOrNull() ?: create(Company(corpNm = corpNm))
+                corpNm != null -> sameNamedCompany(corpNm, profile.corpAddr) ?: create(Company(corpNm = corpNm))
                 else -> null
             } ?: return null
 
             businessNumber?.let { byBusinessNumber[it] = company }
             if (corpNm != null && company.corpNm != corpNm) company.corpNm = corpNm
-            profile.reperNm?.let { company.reperNm = it }
-            profile.totPsncnt?.let { company.totPsncnt = it }
-            profile.capitalAmt?.let { company.capitalAmt = it }
-            profile.yrSalesAmt?.let { company.yrSalesAmt = it }
-            profile.indTpCdNm?.let { company.indTpCdNm = it }
-            profile.busiCont?.let { company.busiCont = it }
-            profile.corpAddr?.let { company.corpAddr = it }
-            profile.homePg?.let { company.homePg = it }
-            profile.busiSize?.let { company.busiSize = it }
+            // 사업자번호 없이 이름으로 이은 프로필은 사업자번호로 확인된 회사 정보를 덮지 않고 빈 칸만 채운다
+            val overwrite = businessNumber != null || company.businessNumber == null
+            company.reperNm = profile.reperNm.orKeep(company.reperNm, overwrite)
+            company.totPsncnt = profile.totPsncnt.orKeep(company.totPsncnt, overwrite)
+            company.capitalAmt = profile.capitalAmt.orKeep(company.capitalAmt, overwrite)
+            company.yrSalesAmt = profile.yrSalesAmt.orKeep(company.yrSalesAmt, overwrite)
+            company.indTpCdNm = profile.indTpCdNm.orKeep(company.indTpCdNm, overwrite)
+            company.busiCont = profile.busiCont.orKeep(company.busiCont, overwrite)
+            company.corpAddr = profile.corpAddr.orKeep(company.corpAddr, overwrite)
+            company.homePg = profile.homePg.orKeep(company.homePg, overwrite)
+            company.busiSize = profile.busiSize.orKeep(company.busiSize, overwrite)
             return company
         }
+
+        // 이름이 같은 병원이 지역마다 있다 (예: 중앙병원). 주소를 아는 프로필은 같은 시도이거나 주소를 모르는 회사에만 잇는다
+        private fun sameNamedCompany(
+            corpNm: String?,
+            address: String?,
+            eligible: (Company) -> Boolean = { true },
+        ): Company? {
+            val companies = corpNm?.let(byName::get).orEmpty().filter(eligible)
+            val province = Province.of(address) ?: return companies.firstOrNull()
+            return companies.firstOrNull { Province.of(it.corpAddr) == province }
+                ?: companies.firstOrNull { Province.of(it.corpAddr) == null }
+        }
+
+        private fun <T> T?.orKeep(current: T?, overwrite: Boolean): T? =
+            if (this != null && (overwrite || current == null)) this else current
 
         private fun create(company: Company): Company =
             jobCompanyRepository.save(company).also { saved ->

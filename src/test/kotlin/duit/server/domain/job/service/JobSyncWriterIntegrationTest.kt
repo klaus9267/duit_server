@@ -100,6 +100,108 @@ class JobSyncWriterIntegrationTest : IntegrationTestSupport() {
         assertThat(listedAuthNos("인천")).containsExactlyInAnyOrder("ALIO-306545", "ALIO-306804")
     }
 
+    private fun hospital(
+        id: String,
+        title: String,
+        hospitalName: String,
+        address: String,
+        expiresAt: LocalDateTime? = deadline,
+        hints: Set<Long> = emptySet(),
+    ) = JobFetchResult(
+        externalId = id,
+        isActive = true,
+        detail = JobPostingWork24Detail(
+            jobsNm = "간호사",
+            wantedTitle = title,
+            receiptCloseDt = expiresAt?.format(DateTimeFormatter.BASIC_ISO_DATE) ?: "채용시까지",
+            expiresAt = expiresAt,
+            postedAt = posted,
+            workRegion = address,
+        ),
+        company = CompanyFetchResult(corpNm = hospitalName, corpAddr = address, homePg = "https://hospital.example/"),
+        duplicateHintIds = hints,
+    )
+
+    @Test
+    fun `병원 공고는 알려 준 공고나 규칙으로 고용24·잡알리오와 겹치면 숨기고, 이름이 같은 다른 지역 병원은 다른 회사로 둔다`() {
+        writer.write(
+            SourceType.WORK24,
+            complete(
+                work24("K-AMC", "서울아산병원 2027년 신규간호사 채용", "재단법인 아산사회복지재단"),
+                work24("K-JUNGANG", "중앙병원 병동 간호사 모집", "중앙병원"),
+            ),
+            later(),
+        )
+        writer.write(SourceType.ALIO, complete(alio(401, "국립중앙의료원 간호사 채용 공고", "국립중앙의료원")), later())
+        val amc = jobPostingRepository.findAllByWantedAuthNoIn(listOf("K-AMC")).single()
+        val nmc = jobPostingRepository.findAllByWantedAuthNoIn(listOf("ALIO-401")).single()
+        val seoulJungang = jobPostingRepository.findAllByWantedAuthNoIn(listOf("K-JUNGANG")).single().company!!
+        seoulJungang.corpAddr = "서울특별시 중구 을지로 1"
+        entityManager.flush()
+
+        writer.write(
+            SourceType.HOSPITAL,
+            complete(
+                // 서퍼가 같은 공고라고 알려 줬고 마감일이 하루 다르다
+                hospital(
+                    "HOSP-000000000000000000000001",
+                    "2027년도 신규 간호사 공개채용",
+                    "서울아산병원",
+                    "서울특별시 송파구 올림픽로43길 88",
+                    expiresAt = deadline.plusDays(1),
+                    hints = setOf(amc.id!!),
+                ),
+                // 알려 준 공고는 없지만 마감일·기관·제목이 잡알리오 공고와 같다
+                hospital("HOSP-000000000000000000000002", "국립중앙의료원 간호사 채용 공고", "국립중앙의료원", "서울특별시 중구 을지로 245"),
+                hospital("HOSP-000000000000000000000003", "경력 간호사 수시 채용", "중앙병원", "제주특별자치도 제주시 연북로 1"),
+            ),
+            later(),
+        )
+        val hospitalPostings = jobPostingRepository
+            .findAllByWantedAuthNoIn((1..3).map { "HOSP-00000000000000000000000$it" })
+            .associateBy { it.wantedAuthNo.last() }
+        assertThat(hospitalPostings.getValue('1').duplicateHintIds).containsExactly(amc.id)
+
+        assertThat(writer.refreshDuplicates()).isEqualTo(
+            mapOf(hospitalPostings.getValue('1').id to amc.id, hospitalPostings.getValue('2').id to nmc.id)
+        )
+        assertThat(listedAuthNos("간호")).containsExactlyInAnyOrder(
+            "K-AMC",
+            "K-JUNGANG",
+            "ALIO-401",
+            "HOSP-000000000000000000000003",
+        )
+
+        // 이름만 같은 제주 병원은 서울 회사에 잇지 않는다. 같은 지역의 이름이 같은 회사(잡알리오가 만든 국립중앙의료원)는 잇는다
+        entityManager.clear()
+        val jejuJungang = jobPostingRepository.findById(hospitalPostings.getValue('3').id!!).orElseThrow().company!!
+        assertThat(jejuJungang.id).isNotEqualTo(seoulJungang.id)
+        assertThat(jejuJungang.corpAddr).isEqualTo("제주특별자치도 제주시 연북로 1")
+        assertThat(jobPostingRepository.findById(hospitalPostings.getValue('2').id!!).orElseThrow().company!!.id)
+            .isEqualTo(jobPostingRepository.findById(nmc.id!!).orElseThrow().company!!.id)
+    }
+
+    @Test
+    fun `이름으로 이은 병원 프로필은 사업자번호가 있는 회사 정보를 덮지 않고 빈 칸만 채운다`() {
+        writer.write(SourceType.WORK24, complete(work24("K-SNUH", "서울대학교병원 간호사 채용", "서울대학교병원")), later())
+        val company = jobPostingRepository.findAllByWantedAuthNoIn(listOf("K-SNUH")).single().company!!
+        company.homePg = "http://www.snuh.org"
+        entityManager.flush()
+
+        writer.write(
+            SourceType.HOSPITAL,
+            complete(hospital("HOSP-000000000000000000000004", "신규간호사 채용", "서울대학교병원", "서울특별시 종로구 대학로 101")),
+            later(),
+        )
+        entityManager.clear()
+
+        val linked = jobPostingRepository.findAllByWantedAuthNoIn(listOf("HOSP-000000000000000000000004")).single().company!!
+        assertThat(linked.id).isEqualTo(company.id)
+        assertThat(linked.homePg).isEqualTo("http://www.snuh.org")
+        assertThat(linked.corpAddr).isEqualTo("서울특별시 종로구 대학로 101")
+        assertThat(linked.businessNumber).isEqualTo("biz-K-SNUH")
+    }
+
     private fun listedAuthNos(searchKeyword: String): List<String> {
         val body = mockMvc.perform(get("/api/v1/job-postings").param("searchKeyword", searchKeyword).param("size", "50"))
             .andExpect(status().isOk)

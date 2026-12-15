@@ -134,7 +134,7 @@ class Event(...) {
 
 | 엔티티 | 테이블 | 감사 필드 | 도메인 로직 | 관계 |
 |--------|-------|----------|------------|------|
-| JobPosting | job_postings | O (created, updated) | updateWork24Detail(), changeCompany() | OneToMany(JobBookmark), ManyToOne(JobCompany). `source_type` = 수집 출처, `duplicate_of_id` = 겹치는 고용24 공고 ID (FK 없음) |
+| JobPosting | job_postings | O (created, updated) | updateWork24Detail(), changeCompany() | OneToMany(JobBookmark), ManyToOne(JobCompany). `source_type` = 수집 출처, `duplicate_of_id` = 겹치는 우선 출처 공고 ID (FK 없음), `duplicate_hint_ids` = 수집 출처가 같은 공고라고 알려 준 우선 출처 공고 ID (쉼표 구분, `LongSetConverter`) |
 | JobCompany | job_companies | O (created, updated) | 없음 | OneToMany(JobPosting) |
 | JobBookmark | job_bookmarks | O (created만) | 없음 | ManyToOne(User, JobPosting) |
 
@@ -142,7 +142,7 @@ class Event(...) {
 
 | Enum | 값 | 사용처 |
 |------|---|-------|
-| SourceType | WORK24, ALIO | JobPosting.sourceType, JobSyncState.sourceType — 선언 순서가 동기화 순서이자 중복 공고 우선순위 |
+| SourceType | WORK24, ALIO, HOSPITAL | JobPosting.sourceType, JobSyncState.sourceType — 선언 순서가 동기화 순서이자 중복 공고 우선순위 (고용24 > 잡알리오 > 병원 채용 페이지) |
 | CloseType | FIXED, ON_HIRE, ONGOING | JobPosting.closeType |
 | EmploymentType | FULL_TIME, CONTRACT, INTERN, PART_TIME, DISPATCH, ETC | JobPosting.employmentType |
 | SalaryType | ANNUAL, MONTHLY, HOURLY, DAILY | JobPosting.salaryType |
@@ -157,8 +157,8 @@ class Event(...) {
 - `JobPosting`은 `title`, `companyName`, `jobCategory` 같은 별도 정규화 필드를 기본 구조로 두지 않고, 고용24 상세 응답 필드(`wantedTitle`, `jobsNm`, `salTpNm`, `workRegion` 등)를 직접 저장한다.
 - 목록 정렬에 필요한 `postedAt`, `expiresAt`, `salaryMin`을 서비스 메타데이터로 정규화해 저장한다. 원문 표시는 각각 고용24 `regDt`, `receiptCloseDt`, `salTpNm`을 사용한다.
 - `salaryMin`은 서로 다른 지급 주기를 비교할 수 있도록 연간 추정액으로 저장한다. 월급×12, 시급×2,508, 일급×261을 적용한다.
-- 식별자는 `wantedAuthNo`(unique) 하나로 관리한다. 고용24는 구인인증번호, 잡알리오는 `ALIO-{채용공시일련번호}`. 출처는 `sourceType` 으로 구분하고 별도 `externalId` 컬럼은 두지 않는다.
-- 서비스 메타데이터로는 `wantedAuthNo`, `sourceType`, `isActive`, 정렬용 `postedAt`/`expiresAt`/`salaryMin`, `duplicateOfId`, 감사 필드를 유지한다.
+- 식별자는 `wantedAuthNo`(unique) 하나로 관리한다. 고용24는 구인인증번호, 잡알리오는 `ALIO-{채용공시일련번호}`, 병원 채용 페이지는 `HOSP-{듀잇 서퍼 공고 ID, 16진수 24자리}`. 출처는 `sourceType` 으로 구분하고 별도 `externalId` 컬럼은 두지 않는다.
+- 서비스 메타데이터로는 `wantedAuthNo`, `sourceType`, `isActive`, 정렬용 `postedAt`/`expiresAt`/`salaryMin`, `duplicateOfId`, `duplicateHintIds`, 감사 필드를 유지한다.
 - 고용24 목록의 전체 `wantedAuthNo` 집합을 active snapshot으로 사용한다. 목록 total, 수집 건수, 고유 ID 수가 모두 일치한 완전한 비어 있지 않은 snapshot에서만 누락된 활성 공고를 비활성화한다.
 - 목록/total 누락, 페이지별 total 변경, 중복·빈 ID, 페이지 제한, 빈 snapshot 중 하나라도 있으면 비활성화를 건너뛴다. 상세 조회 실패는 해당 공고의 active ID를 제거하지 않고, 상세 조회에 성공해 비대상 직종으로 확정된 ID만 제거한다.
 - 완전한 snapshot이라도 동기화 전 DB 활성 공고 중 snapshot에 실제로 누락된 수가 50%를 초과하면 upstream 장애나 필터 이상으로 간주해 비활성화를 건너뛰고 오류 알림을 보낸다. snapshot 크기가 비슷해도 ID 교집합이 낮은 교체형 이상 응답을 같은 기준으로 차단한다.
@@ -167,8 +167,11 @@ class Event(...) {
 - 이름이 축약된 고용24 필드는 엔티티 필드 위에 주석으로 의미를 남긴다. 예: `mltsvcExcHope`, `staAreaRegionCd`, `walkDistCd`
 - `job_postings`처럼 DB Structure 화면에서 바로 의미를 확인해야 하는 테이블은 Hibernate `@Comment`를 함께 선언해 컬럼 comment가 실제 DB에 보이도록 유지한다.
 - 잡알리오 공고도 같은 필드에 저장한다: `wantedTitle`←공고제목, `jobsNm`="간호사", `receiptCloseDt`/`expiresAt`←공고종료일, `postedAt`←공고시작일, `empTpNm`·`eduNm`·`workRegion`←이름 목록(", " 구분), `empTpCd`·`regionCd`←잡알리오 코드 목록("," 구분, R10xx·R30xx), `collectPsncnt`←채용인원, `enterTpNm`←채용구분, `certificate`←신청자격, `pfCond`←우대조건, `etcPfCond`←우대내용, `selMthd`←전형절차, `dtlRecrContUrl`←잡알리오 공고 페이지. `jobsCd`·급여 필드는 비운다. 회사는 기관명으로 찾고 사업자번호는 없다.
-- `duplicateOfId`: 고용24와 같은 공고로 판정된 잡알리오 공고에 그 고용24 공고 ID 를 둔다. 동기화마다 다시 판정해 고용24 공고가 내려가면 지운다. 갱신은 JPQL 일괄 update 로 하고 `updatedAt` 은 건드리지 않는다 (누락 공고 비활성화의 동시성 기준).
+- 병원 채용 페이지 공고(듀잇 서퍼가 병원 사이트에서 읽고 검토해 넘겨준 공고)도 같은 필드에 저장한다: `wantedTitle`←제목, `jobsNm`="간호사", `relJobsNm`←간호 직무 목록, `receiptCloseDt`←접수 마감일(`yyyyMMdd`) 또는 "채용시까지"·"상시채용"(마감을 모르면 null), `expiresAt`←접수 마감일, `postedAt`←게시일(없으면 접수 시작일, 그것도 없으면 서퍼가 처음 본 날. 처음 본 날보다 늦지 않게 자른다), `empTpNm`←고용형태 이름 목록(정규직·계약직·시간제·인턴·임시직·파견직·기타, ", " 구분), `enterTpNm`←신입·경력·무관, `workRegion`←병원 주소, `regionCd`←시도 코드 2자리(11 서울 … 50 제주, 강원 51·전북 52 도 그대로), `jobCont`←"근무지: …" + 업무, `collectPsncnt`·`salTpNm`(급여 원문)·`certificate`·`pfCond`·`selMthd`·`rcptMthd`·`submitDoc`·`workdayWorkhrCont`←서퍼 상세, `dtlRecrContUrl`←병원 공고 주소. `jobsCd`·`empTpCd`·숫자 급여는 비운다. `isActive` 는 서퍼의 `visibleUntil`(마감일. 상시채용은 서퍼가 마지막으로 본 날 + 14일, 그 밖에 마감일이 없으면 접수 시작일(없으면 게시일, 그것도 없으면 처음 본 날) + 45일)이 오늘 이후인지로 정한다. 서퍼 목록에서 빠진 공고는 완전한 snapshot(`complete`)일 때 출처별 정합화로 비활성화된다. 회사는 병원 이름(심평원 요양기관명)·주소·홈페이지로 찾고 사업자번호는 없다.
+- `duplicateOfId`: 앞선(우선) 출처에 같은 공고가 있는 활성 공고에 그 공고 ID 를 둔다. 출처마다 앞선 출처 전부와 비교하고, 겹친 공고가 다시 더 앞선 출처와 겹치면 맨 앞 공고를 가리킨다 (병원 → 잡알리오 → 고용24 이면 고용24 공고 ID). 동기화마다 다시 판정해 우선 출처 공고가 내려가면 지운다. 갱신은 JPQL 일괄 update 로 하고 `updatedAt` 은 건드리지 않는다 (누락 공고 비활성화의 동시성 기준).
+- `duplicateHintIds`: 서퍼가 듀잇 서버 공고 목록과 대조해 같은 공고라고 알려 준 우선 출처 공고 ID (최대 20개, 동기화마다 덮어씀). 힌트 공고가 우선 출처의 활성 간호 공고이고 기간(마감일 차이 7일 이내, 마감일이 없으면 등록일 차이 30일 이내)과 시도가 맞을 때만 따르고, 아니면 규칙 판정(`JobPostingDuplicateMatcher`: 같은 마감일·회사명·제목 유사도·시도)으로 넘어간다. 힌트가 틀려도 엉뚱한 공고를 숨기지 않게 하기 위해서다.
 - 동기화 반영 시 공고는 `wantedAuthNo IN`(첨부 목록 EntityGraph + 키워드 목록 fetch join 한 번), 회사는 사업자번호·회사명 `IN` 으로 묶어서 조회한다 (1,000개 단위). 바뀐 것 없는 재동기화의 SQL 수는 공고 수와 상관없다 (`JobSyncQueryCountIntegrationTest`). 사업자번호가 있는 공고는 사업자번호가 없는 동명 회사만 이어 받는다. 사업자번호가 다른 동명 회사를 가져가지 않는다.
+- 이름이 같은 병원이 지역마다 있다 (예: 중앙병원). 주소를 아는 프로필은 같은 시도(`Province`, 광주·전남은 한 묶음)이거나 주소를 모르는 동명 회사에만 잇고, 없으면 새 회사를 만든다. 사업자번호 없이 이름으로 이은 프로필(잡알리오·병원)은 사업자번호로 확인된 회사 정보를 덮지 않고 빈 칸만 채운다.
 - `corpAttachList`·`keywordList` 는 내용이 바뀐 경우에만 교체한다. 같은 값으로 clear/addAll 하면 Hibernate 가 컬렉션 행을 지우고 다시 넣는다.
 - 배열 구조는 문자열 컬렉션으로 저장한다.
   - `corpAttachList.attachFileUrl` → `JobPosting.corpAttachList`

@@ -98,3 +98,7 @@ api:
   alio:
     # 공공데이터포털 15125273 (재정경제부_공공기관 채용정보 조회서비스) 일반 인증키 (Decoding). 비어 있으면 잡알리오 수집을 건너뛴다
     service-key: ${ALIO_SERVICE_KEY:}
+  hospital-jobs:
+    # 듀잇 서퍼의 병원 채용 공고 API. 토큰은 서퍼의 DUIT_HOSPITAL_JOBS_API_TOKEN 과 같은 값이며, 비어 있으면 병원 공고 수집을 건너뛴다
+    base-url: ${HOSPITAL_JOBS_API_BASE_URL:https://surfer.dutyit.net}
+    token: ${HOSPITAL_JOBS_API_TOKEN:}
