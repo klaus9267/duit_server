@@ -325,6 +325,22 @@ class JobSyncWriterTest {
         }
 
         @Test
+        fun `다른 병원 공고의 짝으로 알려 준 공고는 같은 병원의 다른 부서 공고와 제목만으로 묶지 않는다`() {
+            fun posting(id: Long, title: String, hints: Set<Long> = emptySet(), duplicateOfId: Long? = null) =
+                JobPostingDuplicateCandidate(id, title, "동군산병원", posted, deadline, duplicateOfId, duplicateHintIds = hints)
+
+            every { repository.findActiveDuplicateCandidates(SourceType.HOSPITAL) } returns listOf(
+                posting(30L, "2026년 동군산병원 QPS부 채용공고", hints = setOf(20L)),
+                posting(31L, "2026년 동군산병원 간호부 간호사(경력직) 채용공고", duplicateOfId = 20L),
+            )
+            every { repository.findActiveDuplicateTargets(any(), any(), any(), any(), any()) } returns
+                listOf(posting(20L, "동군산병원 QPS부 간호사 모집"))
+
+            assertThat(writer.refreshDuplicates()).isEqualTo(mapOf(30L to 20L))
+            verify(exactly = 1) { repository.updateDuplicateOf(listOf(31L), null) }
+        }
+
+        @Test
         fun `알려 준 공고라도 기간이 맞지 않으면 따르지 않는다`() {
             every { repository.findActiveDuplicateCandidates(SourceType.HOSPITAL) } returns listOf(
                 hospital(id = 30L, hints = setOf(20L), expiresAt = deadline.plusDays(30)),

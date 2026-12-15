@@ -89,11 +89,17 @@ class JobSyncWriter(
             ids = candidates.flatMapTo(mutableSetOf(), JobPostingDuplicateCandidate::duplicateHintIds),
         )
         val originalsById = originals.associateBy(JobPostingDuplicateCandidate::id)
-        val originalsByDeadline = originals.groupBy { it.expiresAt?.toLocalDate() }
+        val hinted = candidates.mapNotNull { candidate ->
+            JobPostingDuplicateMatcher.findHinted(candidate, candidate.duplicateHintIds.mapNotNull(originalsById::get))
+                ?.let { candidate.id to it }
+        }.toMap()
+        // 본문을 읽고 짝을 찾은 공고는 제목 규칙에서 뺀다. 같은 병원의 부서별 공고는 병원명·마감일이 같아 제목만으로는 서로 묶인다
+        val claimedIds = hinted.values.mapTo(mutableSetOf(), JobPostingDuplicateCandidate::id)
+        val originalsByDeadline = originals.filter { it.id !in claimedIds }.groupBy { it.expiresAt?.toLocalDate() }
         val openEnded = originalsByDeadline[null].orEmpty()
 
         val matched = candidates.associate { candidate ->
-            val original = JobPostingDuplicateMatcher.findHinted(candidate, candidate.duplicateHintIds.mapNotNull(originalsById::get))
+            val original = hinted[candidate.id]
                 ?: JobPostingDuplicateMatcher.findOriginal(
                     candidate,
                     candidate.expiresAt?.let { originalsByDeadline[it.toLocalDate()] }.orEmpty() + openEnded,
