@@ -52,7 +52,7 @@ class JobSyncWriterTest {
         every { syncStateRepository.findById(any<SourceType>()) } returns Optional.empty()
         every { syncStateRepository.save(any<JobSyncState>()) } answers { firstArg() }
 
-        writer = JobSyncWriter(companyRepository, repository, syncStateRepository, notificationService)
+        writer = JobSyncWriter(companyRepository, repository, syncStateRepository, notificationService, mockk(relaxed = true))
     }
 
     // 저장되면 IDENTITY 로 id 가 붙는 것을 흉내 낸다

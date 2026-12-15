@@ -16,6 +16,11 @@ interface AlarmRepository : JpaRepository<Alarm, Long> {
 
     fun existsByUserIdAndJobPostingIdAndType(userId: Long, jobPostingId: Long, type: AlarmType): Boolean
 
+    /** 지우는 공고를 가리키는 알람. 알람은 공고를 외래 키로 가리켜 공고보다 먼저 지운다 */
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM Alarm a WHERE a.jobPosting.id IN :jobPostingIds")
+    fun deleteByJobPostingIdIn(@Param("jobPostingIds") jobPostingIds: Collection<Long>): Int
+
     // ─────────────────────────────────────────────────────────────────────
     // 구독 알람 — 한 사용자에게 같은 대상의 알람은 사유가 여러 개여도 한 건만 만든다
     // ─────────────────────────────────────────────────────────────────────

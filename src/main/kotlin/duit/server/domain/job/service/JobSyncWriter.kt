@@ -1,5 +1,6 @@
 package duit.server.domain.job.service
 
+import duit.server.domain.alarm.repository.AlarmRepository
 import duit.server.domain.job.dto.JobPostingDuplicateCandidate
 import duit.server.domain.job.entity.Company
 import duit.server.domain.job.entity.JobPosting
@@ -28,6 +29,7 @@ class JobSyncWriter(
     private val jobPostingRepository: JobPostingRepository,
     private val jobSyncStateRepository: JobSyncStateRepository,
     private val subscriptionNotificationService: SubscriptionNotificationService,
+    private val alarmRepository: AlarmRepository,
 ) {
     companion object {
         private const val SNAPSHOT_DROP_GUARD_FACTOR = 2L
@@ -38,6 +40,8 @@ class JobSyncWriter(
 
     @Transactional
     fun write(sourceType: SourceType, batch: JobFetchBatch, snapshotStartedAt: LocalDateTime): JobSyncOutcome {
+        // 지운 공고가 빠진 공고로 세어져 급감 감지에 걸리지 않게 먼저 지운다
+        removeAll(sourceType, batch.removedExternalIds)
         val guard = checkSnapshot(sourceType, batch, snapshotStartedAt)
         val createdIds = upsertAll(sourceType, batch.postings)
         val reconciled = guard is SnapshotGuard.Reconcile
@@ -171,6 +175,20 @@ class JobSyncWriter(
             batch.activeExternalIds.size,
             deactivated,
         )
+    }
+
+    /**
+     * 출처가 게시 중단 요청으로 내린 공고를 지운다. 비활성으로만 두면 상세 조회로 계속 보이기 때문이다.
+     * 북마크·첨부·키워드는 공고와 함께 지워지고, 공고를 가리키는 알람은 먼저 지운다.
+     */
+    private fun removeAll(sourceType: SourceType, externalIds: Set<String>) {
+        if (externalIds.isEmpty()) return
+        val postings = externalIds.chunked(IN_CLAUSE_CHUNK_SIZE)
+            .flatMap { jobPostingRepository.findAllBySourceTypeAndWantedAuthNoIn(sourceType, it) }
+        if (postings.isEmpty()) return
+        val alarms = postings.map { it.id!! }.chunked(IN_CLAUSE_CHUNK_SIZE).sumOf(alarmRepository::deleteByJobPostingIdIn)
+        jobPostingRepository.deleteAll(postings)
+        log.info("{} 게시 중단 공고 삭제: 공고={}, 알람={}", sourceType, postings.size, alarms)
     }
 
     /** 공고·회사를 묶음 조회해 공고마다 SELECT 를 날리지 않는다. 새로 저장한 활성 공고 ID 를 돌려준다 */

@@ -31,6 +31,7 @@ import java.time.format.DateTimeFormatter
  *
  * 서퍼가 병원 홈페이지·채용 사이트의 목록을 읽고, 간호사 공고인지 검토해 공개한 공고만 준다. 응답은 공개 중인 공고 전체(snapshot)다.
  * 서퍼가 수집을 멈췄거나 목록이 잘렸으면 complete=false 로 오고, 그때는 빠진 공고를 내리지 않는다.
+ * 게시 중단 요청을 받은 공고는 withdrawn 으로 오며, 듀잇에서 지운다.
  * 바뀐 게 없으면 서퍼가 본문 없이 304 로 답하므로 직전 응답을 다시 쓴다.
  * 고용24 필드 구조에 맞춰 저장해 기존 클라이언트가 그대로 보여 줄 수 있게 한다.
  */
@@ -101,18 +102,25 @@ class HospitalJobFetcher(
         check(response.schemaVersion == SCHEMA_VERSION) { "병원 채용 공고 API 형식이 다름: ${response.schemaVersion}" }
 
         val today = clock?.let(LocalDate::now) ?: LocalDate.now()
-        val received = response.postings.orEmpty()
+        val removedIds = response.withdrawn.orEmpty().mapNotNullTo(mutableSetOf()) { it.id?.takeIf(ID_PATTERN::matches) }
+        // 게시 중단과 공고에 함께 오면 지우는 쪽을 따른다
+        val received = response.postings.orEmpty().filterNot { it.id in removedIds }
         val ids = received.map { it.id?.takeIf(ID_PATTERN::matches) }
         val postings = received.mapNotNull { toFetchResult(it, today) }
-        // ID 는 있는데 다른 값을 읽지 못한 공고는 이번에 갱신하지 않되 내리지도 않는다
-        val unreadableIds = ids.filterNotNull().toSet() - postings.mapTo(mutableSetOf(), JobFetchResult::externalId)
+        val readIds = postings.mapTo(mutableSetOf(), JobFetchResult::externalId)
+        // ID 는 있는데 다른 값을 읽지 못한 공고는 이번에 갱신하지 않되 내리지도 않는다. 보여 줄 기한이 지났다고 읽히면 내린다
+        val unreadableIds = received
+            .filter { it.id?.takeIf(ID_PATTERN::matches)?.let { id -> id !in readIds } == true }
+            .filterNot { parseDate(it.visibleUntil)?.isBefore(today) == true }
+            .mapNotNullTo(mutableSetOf()) { it.id }
         // ID 를 읽지 못했거나 같은 ID 가 두 번 오면 어떤 공고를 지켜야 할지 모르니 불완전한 snapshot 으로 둔다
         val isComplete = response.complete && ids.none { it == null } && ids.toSet().size == ids.size
 
         logger.info(
-            "HOSPITAL 수집 완료: 공고={}, 읽지 못함={}, complete={}, lastCollectedAt={}",
+            "HOSPITAL 수집 완료: 공고={}, 읽지 못함={}, 게시 중단={}, complete={}, lastCollectedAt={}",
             postings.size,
             received.size - postings.size,
+            removedIds.size,
             isComplete,
             response.lastCollectedAt,
         )
@@ -120,6 +128,7 @@ class HospitalJobFetcher(
             postings = postings,
             activeExternalIds = postings.filter(JobFetchResult::isActive).mapTo(mutableSetOf(), JobFetchResult::externalId) + unreadableIds,
             isCompleteSnapshot = isComplete,
+            removedExternalIds = removedIds,
         )
     }
 

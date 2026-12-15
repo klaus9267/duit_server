@@ -1,9 +1,13 @@
 package duit.server.domain.job.service
 
+import duit.server.domain.alarm.entity.Alarm
+import duit.server.domain.alarm.entity.AlarmType
+import duit.server.domain.job.entity.JobBookmark
 import duit.server.domain.job.entity.JobPostingWork24Detail
 import duit.server.domain.job.entity.SourceType
 import duit.server.domain.job.repository.JobPostingRepository
 import duit.server.support.IntegrationTestSupport
+import duit.server.support.fixture.TestFixtures
 import duit.server.infrastructure.external.job.dto.CompanyFetchResult
 import duit.server.infrastructure.external.job.dto.JobFetchBatch
 import duit.server.infrastructure.external.job.dto.JobFetchResult
@@ -121,6 +125,54 @@ class JobSyncWriterIntegrationTest : IntegrationTestSupport() {
         company = CompanyFetchResult(corpNm = hospitalName, corpAddr = address, homePg = "https://hospital.example/"),
         duplicateHintIds = hints,
     )
+
+    @Test
+    fun `게시 중단된 병원 공고는 북마크·알람과 함께 지우고, 빠진 공고로 세지 않는다`() {
+        val ids = (1..3).map { "HOSP-00000000000000000000000$it" }
+        writer.write(
+            SourceType.HOSPITAL,
+            complete(*ids.map { hospital(it, "병동 간호사 채용 $it", "서울아산병원", "서울특별시 송파구 올림픽로43길 88") }.toTypedArray()),
+            later(),
+        )
+        val withdrawn = jobPostingRepository.findAllByWantedAuthNoIn(ids.take(2))
+        val kept = jobPostingRepository.findAllByWantedAuthNoIn(ids.drop(1)).single { it.wantedAuthNo == ids[2] }
+        val user = TestFixtures.user(providerId = "takedown-user").also(entityManager::persist)
+        withdrawn.forEach { posting ->
+            entityManager.persist(JobBookmark(user = user, jobPosting = posting))
+            entityManager.persist(Alarm(user = user, jobPosting = posting, type = AlarmType.JOB_SUBSCRIPTION_KEYWORD))
+        }
+        entityManager.persist(JobBookmark(user = user, jobPosting = kept))
+        entityManager.flush()
+        entityManager.clear()
+
+        // 두 공고가 한꺼번에 빠져도 급감으로 보지 않고 남은 공고로 정합화한다. 모르는 ID 는 건너뛴다
+        val outcome = writer.write(
+            SourceType.HOSPITAL,
+            complete(hospital(ids[2], "병동 간호사 채용 ${ids[2]}", "서울아산병원", "서울특별시 송파구 올림픽로43길 88"))
+                .copy(removedExternalIds = ids.take(2).toSet() + "HOSP-0000000000000000000000ff"),
+            later(),
+        )
+        entityManager.flush()
+        entityManager.clear()
+
+        assertThat(outcome.snapshotDrop).isNull()
+        assertThat(jobPostingRepository.findAllByWantedAuthNoIn(ids).map { it.wantedAuthNo }).containsExactly(ids[2])
+        assertThat(rowCount("SELECT count(*) FROM job_bookmarks WHERE job_posting_id IN (:ids)", withdrawn.map { it.id!! })).isZero()
+        assertThat(rowCount("SELECT count(*) FROM alarms WHERE job_posting_id IN (:ids)", withdrawn.map { it.id!! })).isZero()
+        assertThat(rowCount("SELECT count(*) FROM job_bookmarks WHERE job_posting_id IN (:ids)", listOf(kept.id!!))).isOne()
+
+        // 불완전한 snapshot 이어도 지운다
+        writer.write(
+            SourceType.HOSPITAL,
+            JobFetchBatch(emptyList(), emptySet(), isCompleteSnapshot = false, removedExternalIds = setOf(ids[2])),
+            later(),
+        )
+        entityManager.flush()
+        assertThat(jobPostingRepository.findAllByWantedAuthNoIn(ids)).isEmpty()
+    }
+
+    private fun rowCount(sql: String, ids: List<Long>): Long =
+        (entityManager.createNativeQuery(sql).setParameter("ids", ids).singleResult as Number).toLong()
 
     @Test
     fun `병원 공고는 알려 준 공고나 규칙으로 고용24·잡알리오와 겹치면 숨기고, 이름이 같은 다른 지역 병원은 다른 회사로 둔다`() {

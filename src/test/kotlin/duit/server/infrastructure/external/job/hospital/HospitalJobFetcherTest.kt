@@ -109,7 +109,12 @@ class HospitalJobFetcherTest {
         "unknownField" to "무시",
     )
 
-    private fun snapshot(vararg postings: Map<String, Any?>, complete: Boolean = true, schemaVersion: String = HospitalJobFetcher.SCHEMA_VERSION) =
+    private fun snapshot(
+        vararg postings: Map<String, Any?>,
+        complete: Boolean = true,
+        schemaVersion: String = HospitalJobFetcher.SCHEMA_VERSION,
+        withdrawn: List<String>? = null,
+    ) =
         objectMapper.writeValueAsString(
             mapOf(
                 "schemaVersion" to schemaVersion,
@@ -117,7 +122,7 @@ class HospitalJobFetcherTest {
                 "complete" to complete,
                 "lastCollectedAt" to "2026-12-15T00:50:00.000Z",
                 "postings" to postings.toList(),
-            )
+            ) + (withdrawn?.let { ids -> mapOf("withdrawn" to ids.map { mapOf("id" to it, "withdrawnAt" to "2026-12-15T00:40:00.000Z") }) } ?: emptyMap())
         )
 
     private fun expectSnapshot(body: String, etag: String? = ETAG) {
@@ -237,6 +242,45 @@ class HospitalJobFetcherTest {
             "HOSP-0123456789abcdef01234567",
             "HOSP-00000000000000000000000b",
             "HOSP-00000000000000000000000c",
+        )
+        assertThat(batch.isCompleteSnapshot).isTrue()
+    }
+
+    @Test
+    fun `다른 값을 읽지 못해도 보여 줄 기한이 지났다고 읽히는 공고는 지키지 않는다`() {
+        expectSnapshot(
+            snapshot(
+                posting(),
+                posting(id = "HOSP-00000000000000000000000b", hospital = null, visibleUntil = "2026-12-14"),
+                posting(id = "HOSP-00000000000000000000000c", hospital = null, visibleUntil = "2026-12-15"),
+            )
+        )
+
+        val batch = fetcher.fetchAll()
+
+        assertThat(batch.activeExternalIds).containsExactlyInAnyOrder(
+            "HOSP-0123456789abcdef01234567",
+            "HOSP-00000000000000000000000c",
+        )
+    }
+
+    @Test
+    fun `게시 중단된 공고는 지우라고 넘기고, 공고에 함께 와도 반영하지 않는다`() {
+        expectSnapshot(
+            snapshot(
+                posting(),
+                posting(id = "HOSP-00000000000000000000000b"),
+                withdrawn = listOf("HOSP-00000000000000000000000b", "HOSP-00000000000000000000000d", "HOSP-BAD"),
+            )
+        )
+
+        val batch = fetcher.fetchAll()
+
+        assertThat(batch.postings.map { it.externalId }).containsExactly("HOSP-0123456789abcdef01234567")
+        assertThat(batch.activeExternalIds).containsExactly("HOSP-0123456789abcdef01234567")
+        assertThat(batch.removedExternalIds).containsExactlyInAnyOrder(
+            "HOSP-00000000000000000000000b",
+            "HOSP-00000000000000000000000d",
         )
         assertThat(batch.isCompleteSnapshot).isTrue()
     }

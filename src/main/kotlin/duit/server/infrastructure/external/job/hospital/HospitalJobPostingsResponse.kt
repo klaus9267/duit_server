@@ -10,7 +10,15 @@ data class HospitalJobPostingsResponse(
     val complete: Boolean = false,
     val lastCollectedAt: String? = null,
     val postings: List<Posting>? = null,
+    /** 병원이나 저작권자의 요청으로 게시를 중단한 공고. 듀잇은 이 공고를 지운다. postings 에는 오지 않는다 */
+    val withdrawn: List<Withdrawn>? = null,
 ) {
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    data class Withdrawn(
+        val id: String? = null,
+        val withdrawnAt: String? = null,
+    )
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     data class Posting(
         /** `HOSP-` + 24자리 16진수. 서퍼 공고 ID 에서 만들어 바뀌지 않는다 */

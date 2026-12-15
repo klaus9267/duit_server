@@ -15,6 +15,8 @@ interface JobPostingRepository : JpaRepository<JobPosting, Long>, JobPostingRepo
     @EntityGraph(attributePaths = ["corpAttachList"])
     fun findAllByWantedAuthNoIn(wantedAuthNos: Collection<String>): List<JobPosting>
 
+    fun findAllBySourceTypeAndWantedAuthNoIn(sourceType: SourceType, wantedAuthNos: Collection<String>): List<JobPosting>
+
     /** 이미 읽은 공고들의 키워드 목록을 한 번에 채운다. 첨부·키워드는 둘 다 bag 이라 한 쿼리로 같이 페치하지 못한다 */
     @Query("SELECT jobPosting FROM JobPosting jobPosting LEFT JOIN FETCH jobPosting.keywordList WHERE jobPosting.id IN :ids")
     fun fetchKeywordLists(@Param("ids") ids: Collection<Long>): List<JobPosting>

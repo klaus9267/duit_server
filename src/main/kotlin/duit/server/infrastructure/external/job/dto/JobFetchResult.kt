@@ -6,6 +6,8 @@ data class JobFetchBatch(
     val postings: List<JobFetchResult>,
     val activeExternalIds: Set<String>,
     val isCompleteSnapshot: Boolean,
+    /** 출처가 게시 중단 요청을 받아 지우라고 알려 준 공고 ID. snapshot 이 불완전해도 지운다 */
+    val removedExternalIds: Set<String> = emptySet(),
 )
 
 /** 외부 소스에서 수집한 공고 1건 */
