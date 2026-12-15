@@ -11,7 +11,7 @@ data class JobPostingResponse(
     val id: Long,
 
     @Schema(
-        description = "출처 공고 식별자. 고용24는 구인인증번호, 잡알리오는 `ALIO-{채용공시일련번호}`",
+        description = "출처 공고 식별자. 고용24는 구인인증번호, 잡알리오는 `ALIO-{채용공시일련번호}`, 병원 채용 페이지는 `HOSP-{24자리 16진수}`",
         example = "K123456",
     )
     val wantedAuthNo: String,
@@ -124,10 +124,10 @@ data class JobPostingResponse(
     @Schema(description = "검색 키워드 목록")
     val keywordList: List<String>,
 
-    @Schema(description = "상세모집내용 URL. 잡알리오 공고는 잡알리오 공고 페이지")
+    @Schema(description = "상세모집내용 URL. 잡알리오 공고는 잡알리오 공고 페이지, 병원 채용 페이지 공고는 병원 사이트의 공고 본문")
     val dtlRecrContUrl: String?,
 
-    @Schema(description = "고용24 직종코드. 잡알리오 공고는 null", example = "304000")
+    @Schema(description = "고용24 직종코드. 다른 출처 공고는 null", example = "304000")
     val jobsCd: String?,
 
     @Schema(description = "최소학력코드", example = "05")
@@ -136,7 +136,10 @@ data class JobPostingResponse(
     @Schema(description = "최대학력코드", example = "07")
     val maxEdubgIcd: String?,
 
-    @Schema(description = "근무지역코드. 고용24는 시군구 코드, 잡알리오는 지역 코드 목록(쉼표 구분, 예: R3010,R3014)", example = "11680")
+    @Schema(
+        description = "근무지역코드. 고용24는 시군구 코드, 잡알리오는 지역 코드 목록(쉼표 구분, 예: R3010,R3014), 병원 채용 페이지는 시도 코드 2자리(예: 11)",
+        example = "11680",
+    )
     val regionCd: String?,
 
     @Schema(description = "고용형태코드. 고용24는 고용형태 코드, 잡알리오는 고용유형 코드 목록(쉼표 구분, 예: R1010,R1040)", example = "10")
@@ -175,7 +178,7 @@ data class JobPostingResponse(
     @Schema(description = "현재 사용자의 북마크 여부", example = "false")
     val isBookmarked: Boolean,
 
-    @Schema(description = "출처 공고 등록 시각 (잡알리오는 공고 시작일)", example = "2026-04-16T00:00:00")
+    @Schema(description = "출처 공고 등록 시각 (잡알리오는 공고 시작일, 병원 채용 페이지는 게시일)", example = "2026-04-16T00:00:00")
     val postedAt: LocalDateTime,
 
     @Schema(description = "정렬용 접수 마감 시각. 채용시까지/상시 공고는 null", example = "2026-04-30T00:00:00")

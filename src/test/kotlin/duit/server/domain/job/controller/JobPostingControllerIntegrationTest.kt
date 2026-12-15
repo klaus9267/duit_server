@@ -891,6 +891,72 @@ class JobPostingControllerIntegrationTest : IntegrationTestSupport() {
     }
 
     @Nested
+    @DisplayName("병원 채용 페이지 공고")
+    inner class HospitalJobPostings {
+
+        private fun listedTitles(vararg params: Pair<String, String>): List<String> {
+            val request = get("/api/v1/job-postings").param("size", "50").param("searchKeyword", "병원공고테스트")
+                .apply { params.forEach { (name, value) -> param(name, value) } }
+            return responseTitles(mockMvc.perform(request).andExpect(status().isOk).andReturn().response.contentAsString)
+        }
+
+        @Test
+        fun `병원 공고는 출처와 병원 공고 주소로 내려가고, 우선 출처와 겹치면 목록에서 빠진다`() {
+            val original = TestFixtures.jobPosting(title = "병원공고테스트 고용24 원본", companyName = "듀잇대학교병원")
+                .also(entityManager::persist)
+            entityManager.flush()
+            val posting = TestFixtures.hospitalJobPosting(title = "병원공고테스트 신규간호사", expiresAt = null)
+                .also(entityManager::persist)
+            TestFixtures.hospitalJobPosting(title = "병원공고테스트 겹친 공고", duplicateOfId = original.id)
+                .also(entityManager::persist)
+            entityManager.flush()
+            entityManager.clear()
+
+            assertThat(listedTitles()).containsExactlyInAnyOrder("병원공고테스트 고용24 원본", "병원공고테스트 신규간호사")
+            mockMvc.perform(get("/api/v1/job-postings/{id}", posting.id))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.sourceType").value("HOSPITAL"))
+                .andExpect(jsonPath("$.wantedAuthNo").value(posting.wantedAuthNo))
+                .andExpect(jsonPath("$.dtlRecrContUrl").value(posting.dtlRecrContUrl!!))
+                .andExpect(jsonPath("$.receiptCloseDt").value("채용시까지"))
+        }
+
+        @Test
+        fun `지역 필터 - 병원 공고는 시도 두 자리 코드로, 코드가 없으면 주소로 매칭한다`() {
+            TestFixtures.hospitalJobPosting(title = "병원공고테스트 서울", regionCode = "11").also(entityManager::persist)
+            TestFixtures.hospitalJobPosting(title = "병원공고테스트 강원", address = "강원특별자치도 춘천시 백령로 156", regionCode = "51")
+                .also(entityManager::persist)
+            TestFixtures.hospitalJobPosting(title = "병원공고테스트 코드 없는 전북", address = "전북특별자치도 전주시 덕진구 건지로 20", regionCode = null)
+                .also(entityManager::persist)
+            entityManager.flush()
+            entityManager.clear()
+
+            fun titlesIn(region: String) = listedTitles("workRegions" to region)
+
+            assertThat(titlesIn("SEOUL")).containsExactly("병원공고테스트 서울")
+            assertThat(titlesIn("GANGWON")).containsExactly("병원공고테스트 강원")
+            assertThat(titlesIn("JEONBUK")).containsExactly("병원공고테스트 코드 없는 전북")
+            assertThat(titlesIn("BUSAN")).isEmpty()
+        }
+
+        @Test
+        fun `고용형태 필터 - 병원 공고는 고용형태 이름으로 매칭하고 임시직은 계약직이다`() {
+            TestFixtures.hospitalJobPosting(title = "병원공고테스트 정규직·계약직", employmentTypes = "정규직, 계약직")
+                .also(entityManager::persist)
+            TestFixtures.hospitalJobPosting(title = "병원공고테스트 임시직", employmentTypes = "임시직").also(entityManager::persist)
+            TestFixtures.hospitalJobPosting(title = "병원공고테스트 시간제", employmentTypes = "시간제").also(entityManager::persist)
+            entityManager.flush()
+            entityManager.clear()
+
+            fun titlesOf(type: String) = listedTitles("employmentTypes" to type)
+
+            assertThat(titlesOf("FULL_TIME")).containsExactly("병원공고테스트 정규직·계약직")
+            assertThat(titlesOf("CONTRACT")).containsExactlyInAnyOrder("병원공고테스트 정규직·계약직", "병원공고테스트 임시직")
+            assertThat(titlesOf("PART_TIME")).containsExactly("병원공고테스트 시간제")
+        }
+    }
+
+    @Nested
     @DisplayName("GET /api/v1/job-postings/calendar")
     inner class GetCalendarJobPostings {
 

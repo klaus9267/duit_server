@@ -166,24 +166,30 @@ class JobPostingRepositoryImpl(
         fetchDuplicateCandidates(jobPosting.isActive.isTrue, jobPosting.sourceType.eq(sourceType))
 
     override fun findActiveDuplicateTargets(
-        sourceType: SourceType,
+        sourceTypes: Collection<SourceType>,
         expiresAts: Set<LocalDateTime>,
         postedFrom: LocalDateTime,
         postedTo: LocalDateTime,
+        ids: Set<Long>,
     ): List<JobPostingDuplicateCandidate> {
         val openEnded = jobPosting.expiresAt.isNull.and(jobPosting.postedAt.between(postedFrom, postedTo))
         val deadlineMatched = expiresAts.takeIf { it.isNotEmpty() }
             ?.let { jobPosting.expiresAt.`in`(it).or(openEnded) }
             ?: openEnded
+        val period = ids.takeIf { it.isNotEmpty() }
+            ?.let { deadlineMatched.or(jobPosting.id.`in`(it)) }
+            ?: deadlineMatched
 
         return fetchDuplicateCandidates(
             jobPosting.isActive.isTrue,
-            jobPosting.sourceType.eq(sourceType),
-            deadlineMatched,
+            jobPosting.sourceType.`in`(sourceTypes),
+            // 목록에 없는 공고(간호사 직종이 아닌 고용24 공고)와 겹친다고 숨기면 공고가 앱에서 아예 사라진다
+            JobPostingListing.nurseTarget(jobPosting),
+            period,
         )
     }
 
-    // 본문 TEXT 컬럼을 읽지 않도록 판정에 쓰는 컬럼만 고른다
+    // 본문 TEXT 컬럼을 읽지 않도록 판정에 쓰는 컬럼만 고른다 (근무예정지는 짧은 주소라 함께 읽는다)
     private fun fetchDuplicateCandidates(vararg conditions: BooleanExpression): List<JobPostingDuplicateCandidate> =
         queryFactory
             .select(
@@ -193,6 +199,8 @@ class JobPostingRepositoryImpl(
                 jobPosting.postedAt,
                 jobPosting.expiresAt,
                 jobPosting.duplicateOfId,
+                jobPosting.duplicateHintIds,
+                jobPosting.workRegion,
             )
             .from(jobPosting)
             .leftJoin(jobPosting.company(), jobCompany)
@@ -206,6 +214,8 @@ class JobPostingRepositoryImpl(
                     postedAt = row.get(jobPosting.postedAt)!!,
                     expiresAt = row.get(jobPosting.expiresAt),
                     duplicateOfId = row.get(jobPosting.duplicateOfId),
+                    duplicateHintIds = row.get(jobPosting.duplicateHintIds).orEmpty(),
+                    workRegion = row.get(jobPosting.workRegion),
                 )
             }
 
@@ -323,7 +333,7 @@ private val employmentTypeCodeValues = mapOf(
 
 private val employmentTypeAliases = mapOf(
     EmploymentType.FULL_TIME to listOf("정규직", "기간의 정함이 없는 근로계약"),
-    EmploymentType.CONTRACT to listOf("계약직", "기간의 정함이 있는 근로계약"),
+    EmploymentType.CONTRACT to listOf("계약직", "기간의 정함이 있는 근로계약", "임시직"),
     EmploymentType.PART_TIME to listOf("파트타임", "시간제", "아르바이트"),
     EmploymentType.DISPATCH to listOf("파견직"),
     EmploymentType.INTERN to listOf("인턴"),

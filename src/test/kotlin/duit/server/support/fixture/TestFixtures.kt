@@ -233,6 +233,38 @@ object TestFixtures {
         )
     }
 
+    fun hospitalJobPosting(
+        title: String = "2026년 신규간호사 채용",
+        hospitalName: String = "듀잇대학교병원",
+        address: String = "서울특별시 종로구 대학로 101",
+        regionCode: String? = "11",
+        employmentTypes: String = "정규직",
+        postedAt: LocalDateTime = LocalDateTime.now().minusDays(1).truncatedTo(ChronoUnit.DAYS),
+        expiresAt: LocalDateTime? = LocalDateTime.now().plusDays(10).truncatedTo(ChronoUnit.DAYS),
+        isActive: Boolean = true,
+        duplicateOfId: Long? = null,
+    ): JobPosting = JobPosting(
+        wantedAuthNo = "HOSP-%024x".format(System.nanoTime()),
+        sourceType = SourceType.HOSPITAL,
+        isActive = isActive,
+        duplicateOfId = duplicateOfId,
+    ).apply {
+        updateWork24Detail(
+            detail = JobPostingWork24Detail(
+                jobsNm = "간호사",
+                wantedTitle = title,
+                receiptCloseDt = expiresAt?.format(DateTimeFormatter.BASIC_ISO_DATE) ?: "채용시까지",
+                expiresAt = expiresAt,
+                postedAt = postedAt,
+                empTpNm = employmentTypes,
+                workRegion = address,
+                dtlRecrContUrl = "https://recruit.example.ac.kr/notice/${System.nanoTime()}",
+                regionCd = regionCode,
+            ),
+            company = Company(corpNm = hospitalName, corpAddr = address),
+        )
+    }
+
     fun jobBookmark(
         user: User,
         jobPosting: JobPosting,

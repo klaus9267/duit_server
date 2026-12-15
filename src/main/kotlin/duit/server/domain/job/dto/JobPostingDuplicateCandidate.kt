@@ -10,4 +10,8 @@ data class JobPostingDuplicateCandidate(
     val postedAt: LocalDateTime,
     val expiresAt: LocalDateTime?,
     val duplicateOfId: Long? = null,
+    /** 수집 출처가 같은 공고라고 알려 준 우선 출처 공고 ID */
+    val duplicateHintIds: Set<Long> = emptySet(),
+    /** 근무예정지 원문. 시도가 다르면 같은 공고로 보지 않는다 */
+    val workRegion: String? = null,
 )
