@@ -9,11 +9,11 @@
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
  **마지막 작업일**: 2026-12-15
- **진행 중인 작업**: 병원 채용 페이지 공고 수집 (feat/hospital-job-postings → dev). 듀잇 서퍼(feat/hospital-job-collection)가 병원 사이트에서 읽고 검토한 간호사 공고를 API 로 받아 세 번째 출처 `HOSPITAL` 로 저장한다. 운영 배포는 두 단계다: 1단계는 토큰 없이 배포(V11 적용, 병원 수집 건너뜀), 2단계는 `.env` 에 `HOSPITAL_JOBS_API_TOKEN` 을 넣고 다시 배포. 2단계는 이용약관 개정(채용 정보 제공처에 병원 채용 페이지 추가, duty-it-web PR) 시행일에 한다. 이전 작업(구독 알림 정비 + 회사 찾기·북마크 API)은 운영 배포했다 (#180). 운영 도구(duit-surfer) 입력 폼이 행사 시작일 없이도 받도록 하는 작업이 남았다. 잡알리오 웹 출처 로고 분기는 남았다. 행사 다중 주최 남은 단계는 P-15 (레거시 주최 필드, 클라이언트 전환 후). 다음은 `users.device_token` 컬럼 삭제. iOS 앱 FCM 토큰 미등록은 앱 쪽 Linear P-16
+ **진행 중인 작업**: 병원 채용 페이지 공고 수집. 듀잇 서퍼가 병원 사이트에서 읽고 검토한 간호사 공고를 API 로 받아 세 번째 출처 `HOSPITAL` 로 저장한다. 1단계(토큰 없이 배포, V11 적용, 병원 수집 건너뜀)는 2026-12-15 운영 배포했다 (#181 → #182). 서퍼도 같은 날 수집을 시작했다. 남은 2단계는 이용약관 개정(채용 정보 제공처에 병원 채용 페이지 추가, duty-it-web PR #55, 운영자 승인 필요) 시행일인 12월 23일에 `.env` 에 `HOSPITAL_JOBS_API_TOKEN` 을 넣고 다시 배포하는 것이다. 이전 작업(구독 알림 정비 + 회사 찾기·북마크 API)은 운영 배포했다 (#180). 운영 도구(duit-surfer) 입력 폼이 행사 시작일 없이도 받도록 하는 작업이 남았다. 잡알리오 웹 출처 로고 분기는 남았다. 행사 다중 주최 남은 단계는 P-15 (레거시 주최 필드, 클라이언트 전환 후). 다음은 `users.device_token` 컬럼 삭제. iOS 앱 FCM 토큰 미등록은 앱 쪽 Linear P-16
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
- **브랜치**: feat/hospital-job-postings
+ **브랜치**: dev (feat/hospital-job-postings 머지됨)
  **신규 의존성**: 없음
  **신규 env**: `HOSPITAL_JOBS_API_BASE_URL` (기본 `https://surfer.dutyit.net`), `HOSPITAL_JOBS_API_TOKEN` (서퍼의 `DUIT_HOSPITAL_JOBS_API_TOKEN` 과 같은 값. 비어 있으면 병원 공고 수집을 건너뛴다)
  **신규 마이그레이션**: V11 (`job_postings.duplicate_hint_ids`)
@@ -58,6 +58,7 @@
 - 전체 테스트 932개 통과 (실패 0, 건너뜀 2, MySQL Testcontainers 포함)
 - 새 테스트: `HospitalJobFetcherTest`(매핑, 마감·활성, 게시일 보정, 잘못된 항목·`complete=false` 의 불완전 처리, 기한이 지난 읽지 못한 공고, 게시 중단 목록, ETag/304, 토큰 없음, 401 재시도 없음, 5xx 재시도, 스키마 불일치), `JobSyncWriterIntegrationTest` 게시 중단(북마크·알람과 함께 삭제, 급감 감지 제외, 불완전 snapshot 에서도 삭제), `ProvinceTest`, `JobPostingDuplicateMatcherTest`(힌트 기간·시도·순서), `JobSyncWriterTest`(병원 → 잡알리오 → 고용24 루트, 기간 밖 힌트 무시), `JobSyncWriterIntegrationTest`(힌트·규칙 판정 후 목록, 제주·서울 동명 병원, 사업자번호 회사는 빈 칸만 채움), `JobPostingRepositoryIntegrationTest`(비간호 대상 제외, 힌트 조회), `JobPostingControllerIntegrationTest`(병원 공고 응답·숨김, 지역·고용형태 필터), `JobPostingDuplicateHintMigrationTest`(V11, MySQL)
 - 서퍼를 실제 병원 사이트 대상으로 테스트 DB 에 50분 돌려 간호사 공고 29건이 공개 상태가 됐다 (삼성서울·서울대·아주대·중앙대·한림대·이화여대 등). 같은 병원 이름으로 듀잇 운영 API 를 검색하면 고용24·잡알리오 공고는 거의 없어(건양대부여 1건), 대부분 듀잇에 없던 공고다
+- 1단계 운영 배포(#182): CD 성공. 운영 `/v3/api-docs` 에 `HOSPITAL` 이 보이고 health 는 UP 이다. 토큰이 없어 병원 공고는 아직 받지 않는다. 서퍼는 같은 날 18:05 부터 수집해 8분 만에 서울아산·세브란스·길병원 간호사 공고 7건을 API 에 올렸다
 
 ---
 
