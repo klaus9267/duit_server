@@ -21,7 +21,7 @@ data class JobPostingCalendarResponse(
     @Schema(description = "접수마감일 원문. 채용시까지·상시 공고는 그 문구가 들어 있다", example = "2026-12-20")
     val receiptCloseDt: String?,
 
-    @Schema(description = "등록 시각. 달력의 첫 번째 날짜 (잡알리오는 공고 시작일)", example = "2026-12-01T00:00:00")
+    @Schema(description = "등록 시각. 달력의 첫 번째 날짜 (잡알리오는 공고 시작일, 병원 채용 페이지는 게시일)", example = "2026-12-01T00:00:00")
     val postedAt: LocalDateTime,
 
     @Schema(description = "접수 마감 시각. 달력의 두 번째 날짜. 채용시까지·상시 공고는 null", example = "2026-12-20T00:00:00")

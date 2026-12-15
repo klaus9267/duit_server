@@ -15,11 +15,14 @@ internal object JobPostingListing {
     /** 목록·달력 공통 노출 조건 */
     fun conditions(jobPosting: QJobPosting, bookmarkedOnly: Boolean = false): List<BooleanExpression> = listOfNotNull(
         jobPosting.isActive.isTrue,
-        // 직종코드는 고용24 코드다. 잡알리오 공고는 수집할 때 간호사 공고만 골라 저장한다
-        jobPosting.jobsCd.`in`(JobPosting.NURSE_TARGET_JOB_CODES).or(jobPosting.sourceType.ne(SourceType.WORK24)),
-        // 고용24와 겹치는 잡알리오 공고는 숨긴다. 사용자가 직접 북마크한 공고 목록에서는 그대로 보여 준다
+        nurseTarget(jobPosting),
+        // 우선 출처와 겹치는 공고(잡알리오·병원 채용 페이지)는 숨긴다. 사용자가 직접 북마크한 공고 목록에서는 그대로 보여 준다
         jobPosting.duplicateOfId.isNull.takeUnless { bookmarkedOnly },
     )
+
+    /** 간호사 공고. 직종코드는 고용24 코드이고, 다른 출처는 수집할 때 간호사 공고만 골라 저장한다 */
+    fun nurseTarget(jobPosting: QJobPosting): BooleanExpression =
+        jobPosting.jobsCd.`in`(JobPosting.NURSE_TARGET_JOB_CODES).or(jobPosting.sourceType.ne(SourceType.WORK24))
 
     /** 목록은 마감이 지난 공고를 빼고 보여 준다 (달력은 지난 날짜도 그리므로 쓰지 않는다) */
     fun notExpired(jobPosting: QJobPosting, today: LocalDate = LocalDate.now()): BooleanExpression =

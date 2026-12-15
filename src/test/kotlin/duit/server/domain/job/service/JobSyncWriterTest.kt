@@ -52,7 +52,7 @@ class JobSyncWriterTest {
         every { syncStateRepository.findById(any<SourceType>()) } returns Optional.empty()
         every { syncStateRepository.save(any<JobSyncState>()) } answers { firstArg() }
 
-        writer = JobSyncWriter(companyRepository, repository, syncStateRepository, notificationService)
+        writer = JobSyncWriter(companyRepository, repository, syncStateRepository, notificationService, mockk(relaxed = true))
     }
 
     // 저장되면 IDENTITY 로 id 가 붙는 것을 흉내 낸다
@@ -260,7 +260,13 @@ class JobSyncWriterTest {
                 alio(id = 3L, duplicateOfId = 10L),
             )
             every {
-                repository.findActiveDuplicateTargets(SourceType.WORK24, setOf(deadline), posted.minusDays(3), posted.plusDays(3))
+                repository.findActiveDuplicateTargets(
+                    listOf(SourceType.WORK24),
+                    setOf(deadline),
+                    posted.minusDays(3),
+                    posted.plusDays(3),
+                    emptySet(),
+                )
             } returns listOf(work24)
 
             val duplicates = writer.refreshDuplicates()
@@ -272,11 +278,63 @@ class JobSyncWriterTest {
         }
 
         @Test
-        fun `활성 잡알리오 공고가 없으면 고용24 공고를 조회하지 않는다`() {
-            every { repository.findActiveDuplicateCandidates(SourceType.ALIO) } returns emptyList()
+        fun `활성 공고가 없는 출처는 우선 출처 공고를 조회하지 않는다`() {
+            every { repository.findActiveDuplicateCandidates(any()) } returns emptyList()
 
             assertThat(writer.refreshDuplicates()).isEmpty()
-            verify(exactly = 0) { repository.findActiveDuplicateTargets(any(), any(), any(), any()) }
+            verify(exactly = 0) { repository.findActiveDuplicateTargets(any(), any(), any(), any(), any()) }
+        }
+
+        private fun hospital(id: Long, hints: Set<Long>, expiresAt: LocalDateTime? = deadline, duplicateOfId: Long? = null) =
+            JobPostingDuplicateCandidate(
+                id = id,
+                title = "2027년 신규간호사 채용 공고",
+                companyName = "서울아산병원",
+                postedAt = posted,
+                expiresAt = expiresAt,
+                duplicateOfId = duplicateOfId,
+                duplicateHintIds = hints,
+            )
+
+        @Test
+        fun `병원 공고는 고용24와 잡알리오를 함께 보고, 겹친 잡알리오 공고를 가리키면 그 공고가 겹친 고용24 공고로 잇는다`() {
+            every { repository.findActiveDuplicateCandidates(SourceType.ALIO) } returns listOf(alio(id = 1L))
+            every {
+                repository.findActiveDuplicateTargets(listOf(SourceType.WORK24), any(), any(), any(), any())
+            } returns listOf(work24)
+            // 30: 잡알리오 1을 같은 공고라고 알려 준 병원 공고, 31: 알려 준 공고가 없고 규칙으로도 겹치지 않는 병원 공고
+            every { repository.findActiveDuplicateCandidates(SourceType.HOSPITAL) } returns listOf(
+                hospital(id = 30L, hints = setOf(1L)),
+                hospital(id = 31L, hints = emptySet(), duplicateOfId = 10L),
+            )
+            every {
+                repository.findActiveDuplicateTargets(
+                    listOf(SourceType.WORK24, SourceType.ALIO),
+                    setOf(deadline),
+                    posted.minusDays(3),
+                    posted.plusDays(3),
+                    setOf(1L),
+                )
+            } returns listOf(work24, alio(id = 1L, duplicateOfId = 10L))
+
+            val duplicates = writer.refreshDuplicates()
+
+            assertThat(duplicates).isEqualTo(mapOf(1L to 10L, 30L to 10L))
+            verify(exactly = 1) { repository.updateDuplicateOf(listOf(30L), 10L) }
+            verify(exactly = 1) { repository.updateDuplicateOf(listOf(31L), null) }
+        }
+
+        @Test
+        fun `알려 준 공고라도 기간이 맞지 않으면 따르지 않는다`() {
+            every { repository.findActiveDuplicateCandidates(SourceType.HOSPITAL) } returns listOf(
+                hospital(id = 30L, hints = setOf(20L), expiresAt = deadline.plusDays(30)),
+            )
+            every { repository.findActiveDuplicateTargets(any(), any(), any(), any(), any()) } returns listOf(
+                JobPostingDuplicateCandidate(20L, "2027년 신규간호사 채용", "서울아산병원", posted, deadline),
+            )
+
+            assertThat(writer.refreshDuplicates()).isEmpty()
+            verify(exactly = 0) { repository.updateDuplicateOf(any(), any()) }
         }
     }
 

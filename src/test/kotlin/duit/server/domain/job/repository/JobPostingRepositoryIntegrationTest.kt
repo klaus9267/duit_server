@@ -106,31 +106,39 @@ class JobPostingRepositoryIntegrationTest : IntegrationTestSupport() {
         }
     }
 
+    private val deadline = LocalDateTime.of(2026, 11, 17, 0, 0)
+    private val posted = LocalDateTime.of(2026, 11, 2, 0, 0)
+
+    private fun work24(
+        wantedAuthNo: String,
+        expiresAt: LocalDateTime?,
+        postedAt: LocalDateTime = posted,
+        isActive: Boolean = true,
+        jobsCd: String = "304000",
+    ) = jobPostingRepository.save(
+        JobPosting(wantedAuthNo = wantedAuthNo, isActive = isActive).apply {
+            updateWork24Detail(
+                JobPostingWork24Detail(wantedTitle = wantedAuthNo, expiresAt = expiresAt, postedAt = postedAt, jobsCd = jobsCd),
+                company = TestFixtures.company(corpNm = "기관-$wantedAuthNo"),
+            )
+        }
+    )
+
     @Test
     fun `중복 판정 대상은 마감일이 같거나 마감일 없이 등록일 범위 안인 같은 출처 활성 공고만 고른다`() {
-        val deadline = LocalDateTime.of(2026, 11, 17, 0, 0)
-        val posted = LocalDateTime.of(2026, 11, 2, 0, 0)
-        fun work24(wantedAuthNo: String, expiresAt: LocalDateTime?, postedAt: LocalDateTime = posted, isActive: Boolean = true) =
-            jobPostingRepository.save(
-                JobPosting(wantedAuthNo = wantedAuthNo, isActive = isActive).apply {
-                    updateWork24Detail(
-                        JobPostingWork24Detail(wantedTitle = wantedAuthNo, expiresAt = expiresAt, postedAt = postedAt),
-                        company = TestFixtures.company(corpNm = "기관-$wantedAuthNo"),
-                    )
-                }
-            )
-
         val sameDeadline = work24("K-SAME", deadline)
         val openEndedInRange = work24("K-OPEN-IN", null, posted.plusDays(1))
         work24("K-OPEN-OUT", null, posted.plusDays(10))
         work24("K-OTHER-DEADLINE", deadline.plusDays(1))
         work24("K-INACTIVE", deadline, isActive = false)
+        // 간호사 직종이 아니라 목록에 없는 고용24 공고
+        work24("K-NOT-NURSE", deadline, jobsCd = "023000")
         jobPostingRepository.save(TestFixtures.alioJobPosting(serialNumber = 2L, postedAt = posted, expiresAt = deadline))
         entityManager.flush()
         entityManager.clear()
 
         val targets = jobPostingRepository.findActiveDuplicateTargets(
-            sourceType = SourceType.WORK24,
+            sourceTypes = listOf(SourceType.WORK24),
             expiresAts = setOf(deadline),
             postedFrom = posted.minusDays(3),
             postedTo = posted.plusDays(3),
@@ -140,6 +148,39 @@ class JobPostingRepositoryIntegrationTest : IntegrationTestSupport() {
         assertThat(targets.first { it.id == sameDeadline.id }.companyName).isEqualTo("기관-K-SAME")
         assertThat(jobPostingRepository.findActiveDuplicateCandidates(SourceType.ALIO).map { it.title })
             .containsExactly("국립중앙의료원 신규간호사 채용 공고")
+    }
+
+    @Test
+    fun `알려 준 공고는 기간이 달라도 대상에 넣고, 후보는 알려 준 공고 ID 를 함께 읽는다`() {
+        val hinted = work24("K-HINTED", deadline.plusDays(2))
+        work24("K-NOT-HINTED", deadline.plusDays(2))
+        val alio = jobPostingRepository.save(TestFixtures.alioJobPosting(serialNumber = 4L, postedAt = posted, expiresAt = deadline))
+        jobPostingRepository.save(
+            JobPosting(wantedAuthNo = "HOSP-0123456789abcdef01234567", sourceType = SourceType.HOSPITAL).apply {
+                updateWork24Detail(JobPostingWork24Detail(wantedTitle = "신규간호사 채용", expiresAt = deadline, postedAt = posted))
+                duplicateHintIds = setOf(hinted.id!!, alio.id!!)
+            }
+        )
+        jobPostingRepository.save(
+            JobPosting(wantedAuthNo = "HOSP-0123456789abcdef01234568", sourceType = SourceType.HOSPITAL).apply {
+                updateWork24Detail(JobPostingWork24Detail(wantedTitle = "경력간호사 채용", expiresAt = deadline, postedAt = posted))
+            }
+        )
+        entityManager.flush()
+        entityManager.clear()
+
+        val candidates = jobPostingRepository.findActiveDuplicateCandidates(SourceType.HOSPITAL).associateBy { it.title }
+        assertThat(candidates.getValue("신규간호사 채용").duplicateHintIds).containsExactlyInAnyOrder(hinted.id, alio.id)
+        assertThat(candidates.getValue("경력간호사 채용").duplicateHintIds).isEmpty()
+
+        val targets = jobPostingRepository.findActiveDuplicateTargets(
+            sourceTypes = listOf(SourceType.WORK24, SourceType.ALIO),
+            expiresAts = setOf(deadline),
+            postedFrom = posted.minusDays(3),
+            postedTo = posted.plusDays(3),
+            ids = setOf(hinted.id!!),
+        )
+        assertThat(targets.map { it.id }).containsExactlyInAnyOrder(hinted.id, alio.id)
     }
 
     @Test

@@ -21,11 +21,15 @@ interface JobPostingRepositoryCustom {
 
     fun findActiveDuplicateCandidates(sourceType: SourceType): List<JobPostingDuplicateCandidate>
 
-    /** 마감일이 [expiresAts] 중 하나이거나, 마감일 없이 [postedFrom]~[postedTo] 에 등록된 활성 공고 */
+    /**
+     * [sourceTypes] 출처의 목록 노출 대상 활성 공고 중 마감일이 [expiresAts] 중 하나이거나, 마감일 없이 [postedFrom]~[postedTo] 에
+     * 등록됐거나, ID 가 [ids] 에 있는 공고
+     */
     fun findActiveDuplicateTargets(
-        sourceType: SourceType,
+        sourceTypes: Collection<SourceType>,
         expiresAts: Set<LocalDateTime>,
         postedFrom: LocalDateTime,
         postedTo: LocalDateTime,
+        ids: Set<Long> = emptySet(),
     ): List<JobPostingDuplicateCandidate>
 }

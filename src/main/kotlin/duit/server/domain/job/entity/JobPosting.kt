@@ -24,8 +24,8 @@ class JobPosting(
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long? = null,
 
-    /** 출처 공고 식별자. 고용24는 구인인증번호, 잡알리오는 `ALIO-{채용공시일련번호}` */
-    @Comment("출처 공고 식별자 (고용24 구인인증번호, 잡알리오 ALIO-채용공시일련번호)")
+    /** 출처 공고 식별자. 고용24는 구인인증번호, 잡알리오는 `ALIO-{채용공시일련번호}`, 병원 채용 페이지는 `HOSP-{서퍼 공고 ID}` */
+    @Comment("출처 공고 식별자 (고용24 구인인증번호, 잡알리오 ALIO-채용공시일련번호, 병원 HOSP-서퍼 공고 ID)")
     @Column(name = "wanted_auth_no", nullable = false, updatable = false, unique = true)
     val wantedAuthNo: String,
 
@@ -59,8 +59,8 @@ class JobPosting(
     @Column(name = "salary_min")
     var salaryMin: Long? = null,
 
-    /** 같은 공고로 판정된 우선 출처(고용24) 공고 ID. 값이 있으면 목록에 노출하지 않는다 */
-    @Comment("같은 공고로 판정된 고용24 공고 ID (목록 미노출)")
+    /** 같은 공고로 판정된 우선 출처 공고 ID. 값이 있으면 목록에 노출하지 않는다 */
+    @Comment("같은 공고로 판정된 우선 출처 공고 ID (목록 미노출)")
     @Column(name = "duplicate_of_id")
     var duplicateOfId: Long? = null,
 ) {
@@ -70,6 +70,12 @@ class JobPosting(
 
     @OneToMany(mappedBy = "jobPosting", cascade = [CascadeType.ALL], orphanRemoval = true)
     val bookmarks: List<JobBookmark> = emptyList()
+
+    /** 수집 출처가 같은 공고라고 알려 준 우선 출처 공고 ID. 중복 판정에서 기간이 맞으면 따른다 */
+    @Comment("수집 출처가 같은 공고라고 알려 준 우선 출처 공고 ID (쉼표 구분)")
+    @Convert(converter = LongSetConverter::class)
+    @Column(name = "duplicate_hint_ids", length = 500)
+    var duplicateHintIds: Set<Long> = emptySet()
 
     @Comment("연결된 기업 정보 ID")
     @ManyToOne(fetch = FetchType.LAZY, cascade = [CascadeType.PERSIST, CascadeType.MERGE])

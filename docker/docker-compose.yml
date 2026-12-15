@@ -39,6 +39,8 @@ services:
       FIREBASE_KEY_JSON: ${FIREBASE_KEY_JSON}
       WORK24_KEY: ${WORK24_KEY}
       ALIO_SERVICE_KEY: ${ALIO_SERVICE_KEY:-}
+      HOSPITAL_JOBS_API_BASE_URL: ${HOSPITAL_JOBS_API_BASE_URL:-https://surfer.dutyit.net}
+      HOSPITAL_JOBS_API_TOKEN: ${HOSPITAL_JOBS_API_TOKEN:-}
     restart: unless-stopped
     networks:
       - duit-network-prod
@@ -89,6 +91,8 @@ services:
       FIREBASE_KEY_JSON: ${FIREBASE_KEY_JSON}
       WORK24_KEY: ${WORK24_KEY}
       ALIO_SERVICE_KEY: ${ALIO_SERVICE_KEY:-}
+      HOSPITAL_JOBS_API_BASE_URL: ${HOSPITAL_JOBS_API_BASE_URL:-https://surfer.dutyit.net}
+      HOSPITAL_JOBS_API_TOKEN: ${HOSPITAL_JOBS_API_TOKEN:-}
     restart: unless-stopped
     networks:
       - duit-network-prod

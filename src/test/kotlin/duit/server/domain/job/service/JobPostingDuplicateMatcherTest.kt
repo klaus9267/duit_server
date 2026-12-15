@@ -72,4 +72,50 @@ class JobPostingDuplicateMatcherTest {
         assertThat(JobPostingDuplicateMatcher.findOriginal(alio, listOf(sameAsWork24, lessSimilar, work24)))
             .isEqualTo(work24)
     }
+
+    @Test
+    fun `알려 준 공고는 기관명과 제목이 달라도 마감일이 7일 이내면 같은 공고다`() {
+        val hospital = JobPostingDuplicateCandidate(
+            id = 30L,
+            title = "2027년도 신규 간호사 공개채용",
+            companyName = "서울아산병원",
+            postedAt = posted,
+            expiresAt = deadline.plusDays(7),
+        )
+        val renamed = work24.copy(companyName = "재단법인 아산사회복지재단", title = "간호직 신규 채용")
+
+        assertThat(JobPostingDuplicateMatcher.findHinted(hospital, listOf(renamed))).isEqualTo(renamed)
+        assertThat(JobPostingDuplicateMatcher.findHinted(hospital.copy(expiresAt = deadline.plusDays(8)), listOf(renamed))).isNull()
+    }
+
+    @Test
+    fun `알려 준 공고는 한쪽에 마감일이 없으면 등록일이 30일 이내일 때만 같은 공고다`() {
+        val untilFilled = alio.copy(id = 30L, expiresAt = null)
+
+        assertThat(JobPostingDuplicateMatcher.findHinted(untilFilled, listOf(work24.copy(postedAt = posted.plusDays(30)))))
+            .isNotNull()
+        assertThat(JobPostingDuplicateMatcher.findHinted(untilFilled, listOf(work24.copy(postedAt = posted.minusDays(31)))))
+            .isNull()
+    }
+
+    @Test
+    fun `이름이 같아도 근무지 시도가 다르면 같은 공고가 아니다`() {
+        val jeju = JobPostingDuplicateCandidate(30L, "간호사 채용", "중앙병원", posted, deadline, workRegion = "제주특별자치도 제주시 연북로 1")
+        val seoul = jeju.copy(id = 10L, workRegion = "(04533) 서울특별시 중구 을지로 1")
+
+        assertThat(JobPostingDuplicateMatcher.findOriginal(jeju, listOf(seoul))).isNull()
+        assertThat(JobPostingDuplicateMatcher.findHinted(jeju, listOf(seoul))).isNull()
+        assertThat(JobPostingDuplicateMatcher.findOriginal(jeju, listOf(seoul.copy(workRegion = "제주 제주시")))).isNotNull()
+        assertThat(JobPostingDuplicateMatcher.findOriginal(jeju, listOf(seoul.copy(workRegion = null)))).isNotNull()
+    }
+
+    @Test
+    fun `알려 준 공고가 여럿이면 제목이 가장 비슷한 공고, 같으면 id 가 작은 공고를 고른다`() {
+        val hospital = alio.copy(id = 30L)
+        val lessSimilar = work24.copy(id = 5L, title = "간호사 채용")
+        val sameAsWork24 = work24.copy(id = 20L)
+
+        assertThat(JobPostingDuplicateMatcher.findHinted(hospital, listOf(sameAsWork24, lessSimilar, work24))).isEqualTo(work24)
+        assertThat(JobPostingDuplicateMatcher.findHinted(hospital, emptyList())).isNull()
+    }
 }
