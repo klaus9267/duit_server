@@ -67,6 +67,15 @@ class HospitalJobFetcher(
         private const val MAX_DUPLICATE_HINTS = 20
         private const val MAX_TITLE_LENGTH = 200
 
+        /** 길이를 정하지 않은 VARCHAR 컬럼(고용형태·모집인원·급여·경력·회사명) */
+        private const val MAX_SHORT_TEXT_LENGTH = 255
+
+        /** dtl_recr_cont_url·home_pg 컬럼 길이 */
+        private const val MAX_URL_LENGTH = 1000
+
+        /** java.net.URI 가 받지 않는 문자. 서퍼는 WHATWG URL 로 적어 쿼리에 남을 수 있다 */
+        private val URL_UNSAFE_CHARACTERS = Regex("""[\s"<>\\^`{|}\[\]]|%(?![0-9A-Fa-f]{2})""")
+
         private fun defaultRestClient(baseUrl: String): RestClient = RestClient.builder()
             .baseUrl(baseUrl)
             .requestFactory(
@@ -87,10 +96,12 @@ class HospitalJobFetcher(
 
         val today = clock?.let(LocalDate::now) ?: LocalDate.now()
         val received = response.postings.orEmpty()
+        val ids = received.map { it.id?.takeIf(ID_PATTERN::matches) }
         val postings = received.mapNotNull { toFetchResult(it, today) }
-        val uniqueIds = postings.mapTo(mutableSetOf(), JobFetchResult::externalId)
-        // 읽지 못한 공고가 있으면 그 공고가 내려가지 않도록 불완전한 snapshot 으로 둔다
-        val isComplete = response.complete && postings.size == received.size && uniqueIds.size == postings.size
+        // ID 는 있는데 다른 값을 읽지 못한 공고는 이번에 갱신하지 않되 내리지도 않는다
+        val unreadableIds = ids.filterNotNull().toSet() - postings.mapTo(mutableSetOf(), JobFetchResult::externalId)
+        // ID 를 읽지 못했거나 같은 ID 가 두 번 오면 어떤 공고를 지켜야 할지 모르니 불완전한 snapshot 으로 둔다
+        val isComplete = response.complete && ids.none { it == null } && ids.toSet().size == ids.size
 
         logger.info(
             "HOSPITAL 수집 완료: 공고={}, 읽지 못함={}, complete={}, lastCollectedAt={}",
@@ -101,7 +112,7 @@ class HospitalJobFetcher(
         )
         return JobFetchBatch(
             postings = postings,
-            activeExternalIds = postings.filter(JobFetchResult::isActive).mapTo(mutableSetOf(), JobFetchResult::externalId),
+            activeExternalIds = postings.filter(JobFetchResult::isActive).mapTo(mutableSetOf(), JobFetchResult::externalId) + unreadableIds,
             isCompleteSnapshot = isComplete,
         )
     }
@@ -152,7 +163,7 @@ class HospitalJobFetcher(
     private fun toFetchResult(posting: HospitalJobPostingsResponse.Posting, today: LocalDate): JobFetchResult? {
         val id = posting.id?.takeIf(ID_PATTERN::matches) ?: return null
         val title = posting.title.trimToNull()?.take(MAX_TITLE_LENGTH) ?: return null
-        val url = posting.url.trimToNull()?.takeIf(::isWebUrl) ?: return null
+        val url = webUrl(posting.url) ?: webUrl(posting.listUrl) ?: return null
         val hospital = posting.hospital ?: return null
         val hospitalName = hospital.name.trimToNull() ?: return null
         val visibleUntil = parseDate(posting.visibleUntil) ?: return null
@@ -184,10 +195,10 @@ class HospitalJobFetcher(
                 receiptCloseDt = receiptCloseDt,
                 expiresAt = applicationEnd?.atStartOfDay(),
                 postedAt = postedOn.atStartOfDay(),
-                empTpNm = posting.employmentTypes.joined(),
-                collectPsncnt = details.headcount.trimToNull(),
-                salTpNm = details.salary.trimToNull(),
-                enterTpNm = posting.careerLevels.joined(),
+                empTpNm = posting.employmentTypes.joined()?.take(MAX_SHORT_TEXT_LENGTH),
+                collectPsncnt = details.headcount.trimToNull()?.take(MAX_SHORT_TEXT_LENGTH),
+                salTpNm = details.salary.trimToNull()?.take(MAX_SHORT_TEXT_LENGTH),
+                enterTpNm = posting.careerLevels.joined()?.take(MAX_SHORT_TEXT_LENGTH),
                 certificate = details.requirements.trimToNull(),
                 pfCond = details.preferences.trimToNull(),
                 selMthd = details.selectionSteps.trimToNull(),
@@ -200,9 +211,9 @@ class HospitalJobFetcher(
                 regionCd = hospital.regionCode?.takeIf(REGION_CODE_PATTERN::matches),
             ),
             company = CompanyFetchResult(
-                corpNm = hospitalName,
+                corpNm = hospitalName.take(MAX_SHORT_TEXT_LENGTH),
                 corpAddr = hospital.address.trimToNull(),
-                homePg = hospital.homepage.trimToNull()?.takeIf(::isWebUrl),
+                homePg = webUrl(hospital.homepage),
             ),
             duplicateHintIds = posting.sameAsDuitPostingIds.orEmpty()
                 .filter { it > 0 }
@@ -214,9 +225,20 @@ class HospitalJobFetcher(
     private fun parseDate(value: String?): LocalDate? =
         value.trimToNull()?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
-    private fun isWebUrl(value: String): Boolean =
-        runCatching { URI(value) }.getOrNull()
-            ?.let { (it.scheme == "https" || it.scheme == "http") && !it.host.isNullOrBlank() } == true
+    /** http(s) 주소만 받고, URI 가 거부하는 문자는 퍼센트 인코딩한다. 컬럼보다 길면 버린다 */
+    private fun webUrl(value: String?): String? {
+        val raw = value.trimToNull() ?: return null
+        val authorityEnd = raw.indexOf("://").takeIf { it >= 0 }
+            ?.let { start -> raw.indexOfAny(charArrayOf('/', '?', '#'), start + 3).takeIf { it >= 0 } ?: raw.length }
+            ?: return null
+        val encoded = raw.substring(0, authorityEnd) + URL_UNSAFE_CHARACTERS.replace(raw.substring(authorityEnd)) { match ->
+            match.value.toByteArray(Charsets.UTF_8).joinToString("") { "%%%02X".format(it) }
+        }
+        return runCatching { URI(encoded) }.getOrNull()
+            ?.takeIf { (it.scheme == "https" || it.scheme == "http") && !it.host.isNullOrBlank() }
+            ?.let { encoded }
+            ?.takeIf { it.length <= MAX_URL_LENGTH }
+    }
 
     private fun List<String>?.joined(): String? =
         this?.mapNotNull { it.trimToNull() }?.distinct()?.joinToString(", ")?.ifEmpty { null }

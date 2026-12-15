@@ -211,20 +211,76 @@ class HospitalJobFetcherTest {
     }
 
     @Test
-    fun `읽을 수 없는 공고는 빼고, 빠진 공고가 내려가지 않게 불완전한 snapshot 으로 둔다`() {
+    fun `ID 를 읽을 수 없는 공고가 있으면 어떤 공고를 지킬지 모르니 불완전한 snapshot 으로 둔다`() {
+        expectSnapshot(snapshot(posting(), posting(id = "HOSP-BAD")))
+
+        val batch = fetcher.fetchAll()
+
+        assertThat(batch.postings.map { it.externalId }).containsExactly("HOSP-0123456789abcdef01234567")
+        assertThat(batch.isCompleteSnapshot).isFalse()
+    }
+
+    @Test
+    fun `다른 값을 읽지 못한 공고는 갱신하지 않지만 내리지도 않고, 나머지 공고는 정합화한다`() {
         expectSnapshot(
             snapshot(
                 posting(),
-                posting(id = "HOSP-BAD"),
-                posting(id = "HOSP-00000000000000000000000a", url = "javascript:view(1)"),
                 posting(id = "HOSP-00000000000000000000000b", hospital = null),
+                posting(id = "HOSP-00000000000000000000000c", visibleUntil = "언젠가"),
             )
         )
 
         val batch = fetcher.fetchAll()
 
         assertThat(batch.postings.map { it.externalId }).containsExactly("HOSP-0123456789abcdef01234567")
-        assertThat(batch.isCompleteSnapshot).isFalse()
+        assertThat(batch.activeExternalIds).containsExactlyInAnyOrder(
+            "HOSP-0123456789abcdef01234567",
+            "HOSP-00000000000000000000000b",
+            "HOSP-00000000000000000000000c",
+        )
+        assertThat(batch.isCompleteSnapshot).isTrue()
+    }
+
+    @Test
+    fun `본문 주소를 쓸 수 없으면 목록 주소를 쓰고, URI 가 받지 않는 문자는 인코딩한다`() {
+        expectSnapshot(
+            snapshot(
+                posting(id = "HOSP-00000000000000000000000a", url = "javascript:view(1)"),
+                posting(id = "HOSP-00000000000000000000000b", url = "https://h.example/view.asp?no=12|3&q={간호}&r=[1]&p=50%"),
+                posting(id = "HOSP-00000000000000000000000c", url = "https://h.example/view?id=" + "1".repeat(1000)),
+            )
+        )
+
+        val batch = fetcher.fetchAll()
+        val urls = batch.postings.associate { it.externalId.last() to it.detail.dtlRecrContUrl }
+
+        assertThat(urls.getValue('a')).isEqualTo("https://www.amc.seoul.kr/recruit/list.do")
+        assertThat(urls.getValue('b')).isEqualTo("https://h.example/view.asp?no=12%7C3&q=%7B간호%7D&r=%5B1%5D&p=50%25")
+        assertThat(urls.getValue('c')).isEqualTo("https://www.amc.seoul.kr/recruit/list.do")
+        assertThat(batch.isCompleteSnapshot).isTrue()
+    }
+
+    @Test
+    fun `길이를 정하지 않은 컬럼에 들어갈 값은 255자로 자른다`() {
+        val long = "가".repeat(300)
+        expectSnapshot(
+            snapshot(
+                posting().toMutableMap().apply {
+                    put("employmentTypes", List(10) { "정규직$it-" + "나".repeat(90) })
+                    put("careerLevels", List(10) { "경력$it-" + "다".repeat(90) })
+                    put("details", mapOf("headcount" to long, "salary" to long))
+                    put("hospital", (get("hospital") as Map<*, *>) + ("name" to "라".repeat(300)))
+                }
+            )
+        )
+
+        val result = fetcher.fetchAll().postings.single()
+
+        assertThat(result.detail.empTpNm).hasSize(255)
+        assertThat(result.detail.enterTpNm).hasSize(255)
+        assertThat(result.detail.collectPsncnt).hasSize(255)
+        assertThat(result.detail.salTpNm).hasSize(255)
+        assertThat(result.company.corpNm).hasSize(255)
     }
 
     @Test

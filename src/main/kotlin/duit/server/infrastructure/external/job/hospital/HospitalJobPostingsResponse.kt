@@ -18,6 +18,8 @@ data class HospitalJobPostingsResponse(
         val title: String? = null,
         /** 병원 채용 페이지의 공고 본문 주소 (본문 주소가 없으면 목록 주소) */
         val url: String? = null,
+        /** 공고가 올라온 채용 목록 주소. 본문 주소를 쓸 수 없을 때 대신 쓴다 */
+        val listUrl: String? = null,
         val hospital: Hospital? = null,
         /** 목록에 적힌 게시일 */
         val postedOn: String? = null,
@@ -25,7 +27,10 @@ data class HospitalJobPostingsResponse(
         val applicationEnd: String? = null,
         /** fixed, until_filled(채용시까지), always_open(상시), unknown */
         val deadlineKind: String? = null,
-        /** 더 새 소식이 없으면 이날까지 보여 준다. 마감일이 있으면 마감일 */
+        /**
+         * 더 새 소식이 없으면 이날까지 보여 준다. 마감일이 있으면 마감일.
+         * 최근(30일 안)에 내려간 공고도 함께 오며, 그때는 내려간 전날이라 바로 비활성이 된다
+         */
         val visibleUntil: String? = null,
         val nurseRoles: List<String>? = null,
         val employmentTypes: List<String>? = null,
