@@ -33,6 +33,7 @@ class EventControllerV2(
             **주의사항:**
             - 페이지 번호 점프는 지원하지 않습니다 (순차 탐색만 가능)
             - status와 statusGroup 중 하나만 사용 가능합니다
+            - 승인 대기(status=PENDING 또는 statusGroup=PENDING) 조회는 관리자 로그인이나 API 키가 필요합니다 (없으면 401, 권한이 없으면 403)
         """
     )
     @ResponseStatus(HttpStatus.OK)
@@ -44,7 +45,7 @@ class EventControllerV2(
     @GetMapping("{eventId}")
     @Operation(
         summary = "행사 단건 조회",
-        description = "행사 ID로 행사 상세 정보를 조회합니다. 로그인 시 북마크 여부가 포함됩니다."
+        description = "행사 ID로 행사 상세 정보를 조회합니다. 로그인 시 북마크 여부가 포함됩니다. 승인 대기 행사는 관리자 로그인이나 API 키로만 보이고, 그 밖에는 404 입니다."
     )
     @ResponseStatus(HttpStatus.OK)
     fun getEventDetail(@PathVariable eventId: Long) = eventService.getEventDetail(eventId)

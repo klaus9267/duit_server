@@ -14,12 +14,14 @@ import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.context.SecurityContextHolder
+import java.security.MessageDigest
 
 @DisplayName("JwtAuthenticationFilter")
 class JwtAuthenticationFilterTest {
 
     private val jwtTokenProvider = mockk<JwtTokenProvider>()
-    private val filter = JwtAuthenticationFilter(jwtTokenProvider)
+    private val apiKeyAuthenticator = ApiKeyAuthenticator("surfer:${sha256Hex("service-key")}")
+    private val filter = JwtAuthenticationFilter(jwtTokenProvider, apiKeyAuthenticator)
 
     @AfterEach
     fun clearContext() = SecurityContextHolder.clearContext()
@@ -52,6 +54,27 @@ class JwtAuthenticationFilterTest {
         confirmVerified(jwtTokenProvider)
         assertNull(SecurityContextHolder.getContext().authentication)
     }
+
+    @Test
+    fun `JWT 가 아니고 등록된 API 키면 운영 도구로 인증한다`() {
+        every { jwtTokenProvider.getAuthenticationOrNull("service-key") } returns null
+
+        filter.doFilter(requestWith("Bearer service-key"), MockHttpServletResponse(), MockFilterChain())
+
+        assertEquals(ServiceClient("surfer"), SecurityContextHolder.getContext().authentication?.principal)
+    }
+
+    @Test
+    fun `등록되지 않은 API 키면 인증 정보를 비워 둔다`() {
+        every { jwtTokenProvider.getAuthenticationOrNull("other-key") } returns null
+
+        filter.doFilter(requestWith("Bearer other-key"), MockHttpServletResponse(), MockFilterChain())
+
+        assertNull(SecurityContextHolder.getContext().authentication)
+    }
+
+    private fun sha256Hex(value: String) =
+        MessageDigest.getInstance("SHA-256").digest(value.toByteArray()).joinToString("") { "%02x".format(it) }
 
     private fun requestWith(authorization: String) =
         MockHttpServletRequest("GET", "/api/v2/events").apply { addHeader("Authorization", authorization) }

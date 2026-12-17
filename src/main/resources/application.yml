@@ -62,6 +62,9 @@ jwt:
   secret: ${JWT_SECRET}
   access-token-validity: ${JWT_VALIDITY}
 
+# 운영 도구(서퍼) API 키: "이름:SHA-256(키) hex" 를 쉼표로 잇는다. 비어 있으면 API 키 인증을 쓰지 않는다 (ApiKeyAuthenticator)
+api-keys: ${SERVICE_API_KEYS:}
+
 # Swagger 설정
 springdoc:
   swagger-ui:
@@ -79,6 +82,8 @@ discord:
       url: ${DISCORD_ALARM_WEBHOOK_URL}
     error-monitoring:
       url: ${DISCORD_ERROR_WEBHOOK_URL}
+    admin-login:
+      url: ${DISCORD_ADMIN_LOGIN_WEBHOOK_URL:}  # 관리자 로그인 알림. 비어 있으면 보내지 않는다
 
 # Firebase 설정
 firebase:

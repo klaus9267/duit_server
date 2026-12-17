@@ -5,7 +5,7 @@ services:
     container_name: duit-server-blue
     profiles: ["blue", "app", "full"]
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - /home/vagom/duit-server/images:/home/vagom/duit-server/images
     environment:
@@ -41,6 +41,8 @@ services:
       ALIO_SERVICE_KEY: ${ALIO_SERVICE_KEY:-}
       HOSPITAL_JOBS_API_BASE_URL: ${HOSPITAL_JOBS_API_BASE_URL:-https://surfer.dutyit.net}
       HOSPITAL_JOBS_API_TOKEN: ${HOSPITAL_JOBS_API_TOKEN:-}
+      SERVICE_API_KEYS: ${SERVICE_API_KEYS:-}
+      DISCORD_ADMIN_LOGIN_WEBHOOK_URL: ${DISCORD_ADMIN_LOGIN_WEBHOOK_URL:-}
     restart: unless-stopped
     networks:
       - duit-network-prod
@@ -57,7 +59,7 @@ services:
     container_name: duit-server-green
     profiles: ["green", "app", "full"]
     ports:
-      - "8082:8080"
+      - "127.0.0.1:8082:8080"
     volumes:
       - /home/vagom/duit-server/images:/home/vagom/duit-server/images
     environment:
@@ -93,6 +95,8 @@ services:
       ALIO_SERVICE_KEY: ${ALIO_SERVICE_KEY:-}
       HOSPITAL_JOBS_API_BASE_URL: ${HOSPITAL_JOBS_API_BASE_URL:-https://surfer.dutyit.net}
       HOSPITAL_JOBS_API_TOKEN: ${HOSPITAL_JOBS_API_TOKEN:-}
+      SERVICE_API_KEYS: ${SERVICE_API_KEYS:-}
+      DISCORD_ADMIN_LOGIN_WEBHOOK_URL: ${DISCORD_ADMIN_LOGIN_WEBHOOK_URL:-}
     restart: unless-stopped
     networks:
       - duit-network-prod

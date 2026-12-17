@@ -1,5 +1,6 @@
 package duit.server.application.security
 
+import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Component
 
@@ -21,6 +22,7 @@ class SecurityUtil {
             is String -> principal.toLongOrNull()
                 ?: throw IllegalStateException("유효하지 않은 사용자 정보입니다")
 
+            is ServiceClient -> throw AccessDeniedException("사용자 로그인이 필요한 기능입니다")
             else -> throw IllegalStateException("인증되지 않은 사용자입니다")
         }
     }

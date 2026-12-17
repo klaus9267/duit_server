@@ -10,7 +10,8 @@ import org.springframework.web.filter.OncePerRequestFilter
 
 @Component
 class JwtAuthenticationFilter(
-    private val jwtTokenProvider: JwtTokenProvider
+    private val jwtTokenProvider: JwtTokenProvider,
+    private val apiKeyAuthenticator: ApiKeyAuthenticator,
 ) : OncePerRequestFilter() {
     
     companion object {
@@ -25,7 +26,8 @@ class JwtAuthenticationFilter(
     ) {
         val token = resolveToken(request)
         
-        token?.let(jwtTokenProvider::getAuthenticationOrNull)
+        // 사용자 JWT 가 아니면 운영 도구 API 키인지 본다
+        token?.let { jwtTokenProvider.getAuthenticationOrNull(it) ?: apiKeyAuthenticator.authenticateOrNull(it) }
             ?.let { SecurityContextHolder.getContext().authentication = it }
         
         filterChain.doFilter(request, response)

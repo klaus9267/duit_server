@@ -1,5 +1,6 @@
 package duit.server.domain.event.service
 
+import duit.server.application.security.AdminAccess
 import duit.server.application.security.SecurityUtil
 import duit.server.domain.bookmark.service.BookmarkedEventIdsCache
 import duit.server.domain.common.dto.pagination.CursorPageResponse
@@ -21,6 +22,7 @@ import duit.server.domain.event.repository.EventRepository
 import duit.server.domain.subscription.service.SubscriptionNotificationService
 import duit.server.infrastructure.external.discord.DiscordService
 import duit.server.infrastructure.external.file.FileStorageService
+import jakarta.persistence.EntityNotFoundException
 import org.springframework.data.domain.PageRequest
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException
 import org.springframework.stereotype.Service
@@ -41,6 +43,7 @@ class EventService(
     private val eventCacheEvictService: EventCacheEvictService,
     private val subscriptionNotificationService: SubscriptionNotificationService,
     private val bookmarkedEventIdsCache: BookmarkedEventIdsCache,
+    private val adminAccess: AdminAccess,
 ) {
     @Transactional
     fun createEvent(
@@ -123,6 +126,8 @@ class EventService(
      */
     @Transactional(propagation = Propagation.SUPPORTS)
     fun getEvents(param: EventCursorPaginationParam): CursorPageResponse<EventResponseV2> {
+        // 승인 대기 행사는 승인 전까지 관리자와 운영 도구(API 키)만 본다
+        if (param.requestsPending()) adminAccess.check(allowApiKey = true)
         val currentUserId = securityUtil.getCurrentUserIdOrNull()
 
         val page = if (isCacheable(param)) {
@@ -157,10 +162,15 @@ class EventService(
         )
     }
 
-    /** 목록과 같은 이유로 트랜잭션을 열지 않는다: 행사를 읽고 커넥션을 반납한 뒤 북마크 ID 캐시를 본다 (performance D-027) */
+    /**
+     * 목록과 같은 이유로 트랜잭션을 열지 않는다: 행사를 읽고 커넥션을 반납한 뒤 북마크 ID 캐시를 본다 (performance D-027).
+     * 승인 대기 행사는 관리자·API 키가 아니면 없는 행사처럼 404 다
+     */
     @Transactional(propagation = Propagation.SUPPORTS)
     fun getEventDetail(eventId: Long): EventResponseV2 {
         val detail = eventQueryService.findEventDetail(eventId)
+            .takeIf { it.eventStatus != EventStatus.PENDING || adminAccess.isGranted() }
+            ?: throw EntityNotFoundException("Event을(를) 찾을 수 없습니다: $eventId")
         val currentUserId = securityUtil.getCurrentUserIdOrNull() ?: return detail
 
         return detail.copy(isBookmarked = detail.id in bookmarkedEventIdsCache.get(currentUserId))

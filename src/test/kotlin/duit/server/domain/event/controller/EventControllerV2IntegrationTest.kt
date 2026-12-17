@@ -26,6 +26,9 @@ import java.time.LocalDateTime
 @DisplayName("Event API v2 통합 테스트")
 class EventControllerV2IntegrationTest : IntegrationTestSupport() {
 
+    // 승인 대기 조회는 관리자나 API 키가 필요하다 (application-test.yml 의 api-keys)
+    private val serviceApiKeyHeader = "Bearer test-service-key"
+
     // 테스트 데이터
     private lateinit var host1: Host
     private lateinit var host2: Host
@@ -473,6 +476,7 @@ class EventControllerV2IntegrationTest : IntegrationTestSupport() {
                     mockMvc.perform(
                         get("/api/v2/events")
                             .param("status", "PENDING")
+                            .header("Authorization", serviceApiKeyHeader)
                             .param("size", "10")
                     )
                         .andDo(print())
@@ -562,6 +566,7 @@ class EventControllerV2IntegrationTest : IntegrationTestSupport() {
                     mockMvc.perform(
                         get("/api/v2/events")
                             .param("statusGroup", "PENDING")
+                            .header("Authorization", serviceApiKeyHeader)
                             .param("size", "10")
                     )
                         .andDo(print())
@@ -610,6 +615,7 @@ class EventControllerV2IntegrationTest : IntegrationTestSupport() {
                         get("/api/v2/events")
                             .param("searchKeyword", "개발")
                             .param("statusGroup", "PENDING")
+                            .header("Authorization", serviceApiKeyHeader)
                             .param("size", "10")
                     )
                         .andDo(print())
