@@ -8,15 +8,45 @@
 
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
- **마지막 작업일**: 2026-12-16
- **진행 중인 작업**: 병원 채용 페이지 공고 수집. 듀잇 서퍼가 병원 사이트에서 읽고 검토한 간호사 공고를 API 로 받아 세 번째 출처 `HOSPITAL` 로 저장한다. 1단계(토큰 없이 배포, V11 적용, 병원 수집 건너뜀)는 2026-12-15 운영 배포했다 (#181 → #182). 서퍼도 같은 날 수집을 시작했다. 2단계(`.env` 에 `HOSPITAL_JOBS_API_TOKEN` 추가)는 운영자 결정으로 2026-12-16 에 앞당겨 켰다. 약관 개정 공지(duty-it-web PR #55)는 같은 날 올라갔고 시행일은 12월 23일이다. 이전 작업(구독 알림 정비 + 회사 찾기·북마크 API)은 운영 배포했다 (#180). 운영 도구(duit-surfer) 입력 폼이 행사 시작일 없이도 받도록 하는 작업이 남았다. 잡알리오 웹 출처 로고 분기는 남았다. 행사 다중 주최 남은 단계는 P-15 (레거시 주최 필드, 클라이언트 전환 후). 다음은 `users.device_token` 컬럼 삭제. iOS 앱 FCM 토큰 미등록은 앱 쪽 Linear P-16
+ **마지막 작업일**: 2026-12-18
+ **진행 중인 작업**: 운영 도구(듀잇 서퍼)를 관리자 계정 대신 API 키로 붙이는 작업 (2026-12-18). 서버 배포 뒤 서퍼에 키를 넣는다. 병원 채용 페이지 공고 수집. 듀잇 서퍼가 병원 사이트에서 읽고 검토한 간호사 공고를 API 로 받아 세 번째 출처 `HOSPITAL` 로 저장한다. 1단계(토큰 없이 배포, V11 적용, 병원 수집 건너뜀)는 2026-12-15 운영 배포했다 (#181 → #182). 서퍼도 같은 날 수집을 시작했다. 2단계(`.env` 에 `HOSPITAL_JOBS_API_TOKEN` 추가)는 운영자 결정으로 2026-12-16 에 앞당겨 켰다. 약관 개정 공지(duty-it-web PR #55)는 같은 날 올라갔고 시행일은 12월 23일이다. 이전 작업(구독 알림 정비 + 회사 찾기·북마크 API)은 운영 배포했다 (#180). 운영 도구(duit-surfer) 입력 폼이 행사 시작일 없이도 받도록 하는 작업이 남았다. 잡알리오 웹 출처 로고 분기는 남았다. 행사 다중 주최 남은 단계는 P-15 (레거시 주최 필드, 클라이언트 전환 후). 다음은 `users.device_token` 컬럼 삭제. iOS 앱 FCM 토큰 미등록은 앱 쪽 Linear P-16
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
- **브랜치**: dev (feat/hospital-job-postings 머지됨)
+ **브랜치**: fix/request-origin-handling
  **신규 의존성**: 없음
- **신규 env**: `HOSPITAL_JOBS_API_BASE_URL` (기본 `https://surfer.dutyit.net`), `HOSPITAL_JOBS_API_TOKEN` (서퍼의 `DUIT_HOSPITAL_JOBS_API_TOKEN` 과 같은 값. 비어 있으면 병원 공고 수집을 건너뛴다)
- **신규 마이그레이션**: V11 (`job_postings.duplicate_hint_ids`)
+ **신규 env**: `SERVICE_API_KEYS` (운영 도구 API 키 해시. 비어 있으면 API 키 인증 없음), `DISCORD_ADMIN_LOGIN_WEBHOOK_URL` (관리자 로그인 알림. 비어 있으면 보내지 않음). 이전: `HOSPITAL_JOBS_API_BASE_URL` (기본 `https://surfer.dutyit.net`), `HOSPITAL_JOBS_API_TOKEN` (서퍼의 `DUIT_HOSPITAL_JOBS_API_TOKEN` 과 같은 값. 비어 있으면 병원 공고 수집을 건너뛴다)
+ **신규 마이그레이션**: 없음 (마지막은 V11 `job_postings.duplicate_hint_ids`)
+
+## 2026-12-18 (운영 도구 API 키, 관리자 로그인 알림, 승인 대기 행사 조회 정리)
+
+**분류**: feature | api | ops | test | docs
+
+### 작업 내용
+- 운영 도구 API 키: 듀잇 서퍼가 관리자 계정으로 로그인해 토큰을 받아 쓰던 것을 API 키로 바꾼다. `ApiKeyAuthenticator` 가 `SERVICE_API_KEYS` 의 해시와 맞춰 `ServiceClient` 로 인증하고, 관리자 기능 가운데 `@RequireAdmin(allowApiKey = true)` 만 연다 (행사 등록·승인·수정·삭제). 회원·관리자·주최 관리는 관리자 로그인 전용으로 남긴다. 관리자 판단은 `AdminAccess` 로 모았다 (`AdminAuthorizationInterceptor`, 행사 조회)
+- 관리자 로그인 알림: 관리자 ID 로그인, 그리고 관리자인 사용자의 소셜 로그인이 성공하면 Discord 로 관리자 ID·사용자·방식·접속 주소·User-Agent·시각을 보낸다. 로그인 응답을 기다리게 하지 않도록 비동기로 보낸다
+- 승인 대기 행사: v2 목록의 `PENDING` 필터와 v2 상세의 승인 대기 행사를 관리자·API 키 전용으로 했다. 앱(ACTIVE·FINISHED 만 씀)과 웹은 영향이 없다. 서퍼의 중복 확인·승인 전 조회는 API 키를 붙여 계속 본다
+- v1 목록 북마크 필터: `isBookmarked=true` 의 북마크 조인 조건을 현재 사용자로만 묶었다. 비로그인이면 빈 목록이다. 비로그인 전체 목록에서 행이 북마크 수만큼 불어나던 조인도 함께 줄었다 (운영 기준 2118행 → 874행, 결과는 DISTINCT 라 같음)
+- 접속 주소: 관리자 로그인 실패 집계와 로그인 알림은 `ClientIpResolver` 로 구한 주소를 쓴다. 운영 앞단(Cloudflare Tunnel → nginx) 구성에 맞췄다 (규칙은 `api-conventions.md` 인증 패턴)
+- 운영 compose 의 앱 포트(8080·8082)를 `127.0.0.1` 에만 열었다. 앞단 nginx 만 앱에 붙는다. CD 가 저장소의 `docker/docker-compose.yml` 을 배포마다 복사하므로 저장소도 같이 바꿨다
+
+### 기술적 결정
+- API 키는 JWT 와 같은 `Authorization: Bearer` 로 받는다. 서퍼의 기존 요청 코드를 그대로 쓰고, JWT 검증에 실패한 값만 키 해시와 비교한다. 서버 설정에는 SHA-256 해시만 두어 env 가 새도 키 원문은 드러나지 않는다. 비교는 `MessageDigest.isEqual`
+- 키 하나에 기능 목록을 붙이는 권한 모델은 두지 않았다. 쓰는 쪽이 서퍼 하나라 `allowApiKey` 플래그로 충분하다. 쓰는 쪽이 늘면 `ServiceClient` 에 범위를 둔다
+- Tomcat `RemoteIpValve`(`server.forward-headers-strategy`)는 쓰지 않았다. `X-Forwarded-Host`·`X-Forwarded-Proto` 까지 믿게 되어 주소 생성(`BASE_URL` 대신 요청 기반)에 번질 수 있다. 접속 주소가 필요한 곳(관리자 로그인 두 곳)만 `ClientIpResolver` 를 부른다
+- 승인 대기 상세는 403 대신 404 로 답한다. 앱 딥링크가 이미 승인 대기 상세를 없는 행사로 처리하고 있어 그 동작에 맞췄다
+
+### 운영
+- 운영 nginx 를 `127.0.0.1:80`/`[::1]:80` 에만 열고(cloudflared 가 로컬로 붙음), `CF-Connecting-IP` 를 실제 주소로 삼아 `X-Forwarded-For` 를 `$remote_addr` 하나로 넘기게 했다 (백업 `/etc/nginx/nginx.conf.bak-20261218`). `nginx -s reload` 는 listen 주소가 바뀌면 bind 에 실패하므로 `systemctl restart nginx` 로 바꾼다
+- 서버 배포 뒤 할 일: 운영 `.env` 에 `SERVICE_API_KEYS`·`DISCORD_ADMIN_LOGIN_WEBHOOK_URL` 을 넣고 앱을 다시 띄운다. 서퍼에 키 원문(`DUIT_API_TOKEN`)을 넣고 서비스를 다시 띄운다
+
+### 검증
+- `ClientIpResolverTest`, `ApiKeyAuthenticatorTest`, `AdminLoginAlertTest`, `JwtAuthenticationFilterTest`(API 키), `AdminAuthorizationInterceptorTest`(API 키 허용·거부)
+- `EventPendingAccessIntegrationTest`: 승인 대기 목록·상세의 비로그인·일반 사용자·관리자·API 키 응답, API 키로 승인 가능, 회원 목록·관리자 해제·본인 정보 403
+- `AdminAuthControllerIntegrationTest`: 프록시를 거친 요청은 프록시가 붙인 주소로 실패를 세고, 프록시를 거치지 않은 요청은 접속 주소로 센다
+- 기존 v2 승인 대기 필터 테스트는 API 키를 붙여 부른다. 전체 테스트 966개 통과 (건너뜀 20, 기존과 같음)
+
+---
 
 ## 2026-12-16 (병원 공고 노출 시작, 부서별 공고 중복 판정)
 

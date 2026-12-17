@@ -55,6 +55,9 @@ jwt:
   secret: testSecretKeyForUnitTestingOnly12345678901234567890testSecretKeyForUnitTestingOnly12345678901234567890testSecretKeyForUnitTestingOnly12345678901234567890
   access-token-validity: 3600000  # 1시간 (테스트용으로 짧게)
 
+# API 키 테스트용 설정 (키 원문: test-service-key)
+api-keys: "surfer-test:b606c5f8627d02065f5ad082858a7612189f77631976c9a5212f4b5d8aa0466a"
+
 # Redis 설정 (테스트용 - 없어도 됨)
 spring.data.redis:
   host: localhost

@@ -97,6 +97,11 @@ fun publicEndpoint() = ...
 ```
 
 - `/api/v1/admin*` 경로의 핸들러는 로그인(`POST /api/v1/admin/auth/login`)을 제외하고 모두 `@RequireAdmin` 이어야 한다 (`AdminEndpointAccessTest` 가 검증)
+- 운영 도구(듀잇 서퍼)는 관리자 계정 대신 API 키로 부른다. `Authorization: Bearer <키>` 로 보내고, JWT 로 읽히지 않는 값이면 `ApiKeyAuthenticator` 가 `api-keys`(env `SERVICE_API_KEYS`, `이름:SHA-256 hex` 를 쉼표로 이음)와 비교해 `ServiceClient` 로 인증한다. 서버에는 키 원문을 두지 않는다. 키는 `openssl rand -hex 32`, 해시는 `printf %s <키> | sha256sum`
+- API 키로 열리는 관리자 기능은 `@RequireAdmin(allowApiKey = true)` 를 붙인 것뿐이다. 지금은 행사 등록(`POST /api/v1/events/admin`)·승인·수정·일괄 삭제. 회원 목록, 관리자 목록·해제, 주최 관리는 관리자 로그인만 받는다 (403). 사용자 본인 정보가 필요한 API(`SecurityUtil.getCurrentUserId`)도 API 키면 403
+- 승인 대기 행사(`PENDING`)는 관리자나 API 키로만 본다. v2 목록에서 `status=PENDING` 이나 `statusGroup=PENDING` 을 비로그인으로 부르면 401, 일반 사용자는 403. v2 상세는 그 밖의 사용자에게 404 (없는 행사와 같게). 판단은 `AdminAccess`
+- 관리자 로그인 실패 집계(`banned_ips`)와 로그인 알림에 쓰는 접속 주소는 `ClientIpResolver` 로 구한다. 접속한 쪽이 내부 주소(루프백·사설망)일 때만 `X-Forwarded-For` 를 오른쪽부터 읽어 처음 나오는 외부 주소를 쓴다. 운영은 Cloudflare Tunnel → nginx(`CF-Connecting-IP` 를 실제 주소로 삼아 `X-Forwarded-For` 를 그 값 하나로 덮어씀) → 앱 순서라 이 값이 방문자 주소다. 다른 앞단을 두면 nginx 설정을 같이 맞춘다
+- 관리자 ID 로그인과 관리자 사용자의 소셜 로그인이 성공하면 Discord(`DISCORD_ADMIN_LOGIN_WEBHOOK_URL`)로 알린다 (`AdminLoginAlert`). 웹훅이 비어 있으면 보내지 않는다
 
 ### CORS 정책
 - 허용 origin은 `SecurityConfig.corsConfigurationSource()`에서 명시적으로 관리한다

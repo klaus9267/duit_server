@@ -72,7 +72,7 @@ class EventServiceUnitTest {
         eventQueryService: EventQueryService = mockk(relaxed = true),
         eventCacheEvictService: EventCacheEvictService = mockk(relaxed = true),
         subscriptionNotificationService: SubscriptionNotificationService = mockk(relaxed = true),
-    ) = EventService(eventRepository, securityUtil, discordService, EventHostResolver(hostService, fileStorageService), fileStorageService, eventQueryService, eventCacheEvictService, subscriptionNotificationService, bookmarkedEventIdsCache)
+    ) = EventService(eventRepository, securityUtil, discordService, EventHostResolver(hostService, fileStorageService), fileStorageService, eventQueryService, eventCacheEvictService, subscriptionNotificationService, bookmarkedEventIdsCache, mockk(relaxed = true))
 
     @Nested
     @DisplayName("createEvent")

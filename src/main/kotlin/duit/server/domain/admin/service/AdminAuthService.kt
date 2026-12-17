@@ -4,6 +4,7 @@ import duit.server.application.security.JwtTokenProvider
 import duit.server.domain.admin.dto.AdminLoginResponse
 import duit.server.domain.admin.repository.AdminRepository
 import duit.server.domain.admin.repository.BannedIpRepository
+import duit.server.domain.auth.dto.LoginClient
 import org.slf4j.LoggerFactory
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
@@ -16,15 +17,16 @@ class AdminAuthService(
     private val bannedIpRepository: BannedIpRepository,
     private val bannedIpService: BannedIpService,
     private val passwordEncoder: PasswordEncoder,
-    private val jwtTokenProvider: JwtTokenProvider
+    private val jwtTokenProvider: JwtTokenProvider,
+    private val adminLoginAlert: AdminLoginAlert,
 ) {
 
     private val logger = LoggerFactory.getLogger(AdminAuthService::class.java)
 
     @Transactional
-    fun login(adminId: String, password: String, ip: String): AdminLoginResponse {
+    fun login(adminId: String, password: String, client: LoginClient): AdminLoginResponse {
         // 1. IP 차단 확인
-        bannedIpRepository.findByIpAddress(ip)
+        bannedIpRepository.findByIpAddress(client.ip)
             ?.takeIf { it.isBanned }
             ?.let { throw IllegalStateException("IP가 차단되었습니다. 관리자에게 문의하세요.") }
 
@@ -32,12 +34,13 @@ class AdminAuthService(
         val admin = findUniqueAdmin(adminId)
             ?.takeIf { passwordEncoder.matches(password, it.password) }
             ?: run {
-                bannedIpService.handleLoginFailure(ip)
+                bannedIpService.handleLoginFailure(client.ip)
                 throw IllegalArgumentException("아이디 또는 비밀번호가 일치하지 않습니다")
             }
 
-        // 3. 로그인 성공 - JWT 발급
+        // 3. 로그인 성공 - JWT 발급, 알림
         val token = jwtTokenProvider.createAccessToken(admin.user.id!!)
+        adminLoginAlert.onAdminLogin(admin, client)
         return AdminLoginResponse(token)
     }
 

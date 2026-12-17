@@ -5,6 +5,7 @@ import duit.server.domain.admin.entity.Admin
 import duit.server.domain.admin.entity.BannedIp
 import duit.server.domain.admin.repository.AdminRepository
 import duit.server.domain.admin.repository.BannedIpRepository
+import duit.server.domain.auth.dto.LoginClient
 import duit.server.domain.user.entity.User
 import io.mockk.*
 import org.junit.jupiter.api.Assertions.*
@@ -23,7 +24,10 @@ class AdminAuthServiceUnitTest {
     private lateinit var bannedIpService: BannedIpService
     private lateinit var passwordEncoder: PasswordEncoder
     private lateinit var jwtTokenProvider: JwtTokenProvider
+    private lateinit var adminLoginAlert: AdminLoginAlert
     private lateinit var adminAuthService: AdminAuthService
+
+    private val client = LoginClient("192.168.1.1", "test-agent")
 
     private lateinit var user: User
     private lateinit var admin: Admin
@@ -35,8 +39,9 @@ class AdminAuthServiceUnitTest {
         bannedIpService = mockk(relaxed = true)
         passwordEncoder = mockk()
         jwtTokenProvider = mockk()
+        adminLoginAlert = mockk(relaxed = true)
         adminAuthService = AdminAuthService(
-            adminRepository, bannedIpRepository, bannedIpService, passwordEncoder, jwtTokenProvider
+            adminRepository, bannedIpRepository, bannedIpService, passwordEncoder, jwtTokenProvider, adminLoginAlert
         )
 
         user = User(id = 1L, nickname = "관리자", providerId = "admin-p1")
@@ -55,7 +60,7 @@ class AdminAuthServiceUnitTest {
             every { passwordEncoder.matches("password123", "encoded-pw") } returns true
             every { jwtTokenProvider.createAccessToken(1L) } returns "jwt-token"
 
-            val result = adminAuthService.login("testadmin", "password123", "192.168.1.1")
+            val result = adminAuthService.login("testadmin", "password123", client)
 
             assertEquals("jwt-token", result.accessToken)
         }
@@ -67,7 +72,7 @@ class AdminAuthServiceUnitTest {
             every { bannedIpRepository.findByIpAddress("192.168.1.1") } returns bannedIp
 
             assertThrows<IllegalStateException> {
-                adminAuthService.login("testadmin", "password123", "192.168.1.1")
+                adminAuthService.login("testadmin", "password123", client)
             }
         }
 
@@ -80,7 +85,7 @@ class AdminAuthServiceUnitTest {
             every { passwordEncoder.matches("password123", "encoded-pw") } returns true
             every { jwtTokenProvider.createAccessToken(1L) } returns "jwt-token"
 
-            val result = adminAuthService.login("testadmin", "password123", "192.168.1.1")
+            val result = adminAuthService.login("testadmin", "password123", client)
 
             assertEquals("jwt-token", result.accessToken)
         }
@@ -92,7 +97,7 @@ class AdminAuthServiceUnitTest {
             every { adminRepository.findAllByAdminId("wrongadmin") } returns emptyList()
 
             assertThrows<IllegalArgumentException> {
-                adminAuthService.login("wrongadmin", "password123", "192.168.1.1")
+                adminAuthService.login("wrongadmin", "password123", client)
             }
             verify(exactly = 1) { bannedIpService.handleLoginFailure("192.168.1.1") }
         }
@@ -105,7 +110,7 @@ class AdminAuthServiceUnitTest {
             every { passwordEncoder.matches("wrongpw", "encoded-pw") } returns false
 
             assertThrows<IllegalArgumentException> {
-                adminAuthService.login("testadmin", "wrongpw", "192.168.1.1")
+                adminAuthService.login("testadmin", "wrongpw", client)
             }
             verify(exactly = 1) { bannedIpService.handleLoginFailure("192.168.1.1") }
         }
@@ -119,7 +124,7 @@ class AdminAuthServiceUnitTest {
             every { passwordEncoder.matches("password123", "encoded-pw") } returns true
 
             assertThrows<IllegalArgumentException> {
-                adminAuthService.login("testadmin", "password123", "192.168.1.1")
+                adminAuthService.login("testadmin", "password123", client)
             }
             verify(exactly = 1) { bannedIpService.handleLoginFailure("192.168.1.1") }
             verify(exactly = 0) { jwtTokenProvider.createAccessToken(any()) }
