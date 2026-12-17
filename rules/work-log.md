@@ -9,11 +9,11 @@
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
  **마지막 작업일**: 2026-12-18
- **진행 중인 작업**: 운영 도구(듀잇 서퍼)를 관리자 계정 대신 API 키로 붙이는 작업 (2026-12-18). 서버 배포 뒤 서퍼에 키를 넣는다. 병원 채용 페이지 공고 수집. 듀잇 서퍼가 병원 사이트에서 읽고 검토한 간호사 공고를 API 로 받아 세 번째 출처 `HOSPITAL` 로 저장한다. 1단계(토큰 없이 배포, V11 적용, 병원 수집 건너뜀)는 2026-12-15 운영 배포했다 (#181 → #182). 서퍼도 같은 날 수집을 시작했다. 2단계(`.env` 에 `HOSPITAL_JOBS_API_TOKEN` 추가)는 운영자 결정으로 2026-12-16 에 앞당겨 켰다. 약관 개정 공지(duty-it-web PR #55)는 같은 날 올라갔고 시행일은 12월 23일이다. 이전 작업(구독 알림 정비 + 회사 찾기·북마크 API)은 운영 배포했다 (#180). 운영 도구(duit-surfer) 입력 폼이 행사 시작일 없이도 받도록 하는 작업이 남았다. 잡알리오 웹 출처 로고 분기는 남았다. 행사 다중 주최 남은 단계는 P-15 (레거시 주최 필드, 클라이언트 전환 후). 다음은 `users.device_token` 컬럼 삭제. iOS 앱 FCM 토큰 미등록은 앱 쪽 Linear P-16
+ **진행 중인 작업**: 운영 도구 API 키·관리자 로그인 알림은 2026-12-18 운영 배포했다 (#186 → #187). 서퍼는 같은 날 키로 옮겼다. 병원 채용 페이지 공고 수집. 듀잇 서퍼가 병원 사이트에서 읽고 검토한 간호사 공고를 API 로 받아 세 번째 출처 `HOSPITAL` 로 저장한다. 1단계(토큰 없이 배포, V11 적용, 병원 수집 건너뜀)는 2026-12-15 운영 배포했다 (#181 → #182). 서퍼도 같은 날 수집을 시작했다. 2단계(`.env` 에 `HOSPITAL_JOBS_API_TOKEN` 추가)는 운영자 결정으로 2026-12-16 에 앞당겨 켰다. 약관 개정 공지(duty-it-web PR #55)는 같은 날 올라갔고 시행일은 12월 23일이다. 이전 작업(구독 알림 정비 + 회사 찾기·북마크 API)은 운영 배포했다 (#180). 운영 도구(duit-surfer) 입력 폼이 행사 시작일 없이도 받도록 하는 작업이 남았다. 잡알리오 웹 출처 로고 분기는 남았다. 행사 다중 주최 남은 단계는 P-15 (레거시 주최 필드, 클라이언트 전환 후). 다음은 `users.device_token` 컬럼 삭제. iOS 앱 FCM 토큰 미등록은 앱 쪽 Linear P-16
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
- **브랜치**: fix/request-origin-handling
+ **브랜치**: dev (fix/request-origin-handling 머지됨)
  **신규 의존성**: 없음
  **신규 env**: `SERVICE_API_KEYS` (운영 도구 API 키 해시. 비어 있으면 API 키 인증 없음), `DISCORD_ADMIN_LOGIN_WEBHOOK_URL` (관리자 로그인 알림. 비어 있으면 보내지 않음). 이전: `HOSPITAL_JOBS_API_BASE_URL` (기본 `https://surfer.dutyit.net`), `HOSPITAL_JOBS_API_TOKEN` (서퍼의 `DUIT_HOSPITAL_JOBS_API_TOKEN` 과 같은 값. 비어 있으면 병원 공고 수집을 건너뛴다)
  **신규 마이그레이션**: 없음 (마지막은 V11 `job_postings.duplicate_hint_ids`)
@@ -38,7 +38,10 @@
 
 ### 운영
 - 운영 nginx 를 `127.0.0.1:80`/`[::1]:80` 에만 열고(cloudflared 가 로컬로 붙음), `CF-Connecting-IP` 를 실제 주소로 삼아 `X-Forwarded-For` 를 `$remote_addr` 하나로 넘기게 했다 (백업 `/etc/nginx/nginx.conf.bak-20261218`). `nginx -s reload` 는 listen 주소가 바뀌면 bind 에 실패하므로 `systemctl restart nginx` 로 바꾼다
-- 서버 배포 뒤 할 일: 운영 `.env` 에 `SERVICE_API_KEYS`·`DISCORD_ADMIN_LOGIN_WEBHOOK_URL` 을 넣고 앱을 다시 띄운다. 서퍼에 키 원문(`DUIT_API_TOKEN`)을 넣고 서비스를 다시 띄운다
+- 배포 (2026-12-18 02:18~02:26): 운영 `.env` 에 `SERVICE_API_KEYS`(서퍼 키 해시)·`DISCORD_ADMIN_LOGIN_WEBHOOK_URL` 을 먼저 넣고 (백업 `.env.bak-20261218-keys`), 서퍼 워커를 멈춘 채 #187 을 배포한 뒤 서퍼에 키를 넣어 새 릴리스로 띄웠다. 키 없이 읽으면 승인 대기 행사가 404 라서, 서퍼가 방금 제보한 행사를 지워진 것으로 볼 수 있기 때문이다
+- 운영 `.env` 는 `root:root 644` 로 둔다. `deploy.sh` 가 sudo 없이 `docker compose` 를 실행해 vagom 이 읽어야 한다
+- CD 의 scp 단계가 두 번 `connection reset by peer` 로 실패했다. 운영 sshd 가 인터넷 스캔 때문에 `MaxStartups` 제한에 걸린 동안이었다 (journal 의 `exited MaxStartups throttling`). 실패한 job 만 다시 돌리면 된다
+- 배포 뒤 확인: 비로그인 승인 대기 목록 401·상세 404, 서퍼 키로는 200, 키로 회원·관리자·본인 정보는 403, 비로그인 `isBookmarked=true` 0건, 앱 포트는 `127.0.0.1` 에만 열림
 
 ### 검증
 - `ClientIpResolverTest`, `ApiKeyAuthenticatorTest`, `AdminLoginAlertTest`, `JwtAuthenticationFilterTest`(API 키), `AdminAuthorizationInterceptorTest`(API 키 허용·거부)
