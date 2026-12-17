@@ -1,8 +1,10 @@
 package duit.server.domain.auth.service
 
 import duit.server.application.security.JwtTokenProvider
+import duit.server.domain.admin.service.AdminLoginAlert
 import duit.server.domain.auth.dto.AuthResponse
 import duit.server.domain.auth.dto.FirebaseTokenClaims
+import duit.server.domain.auth.dto.LoginClient
 import duit.server.domain.user.dto.UserResponse
 import duit.server.domain.user.entity.ProviderType
 import duit.server.domain.user.repository.UserRepository
@@ -18,12 +20,13 @@ class AuthService(
     private val firebaseTokenVerifier: FirebaseTokenVerifier,
     private val jwtTokenProvider: JwtTokenProvider,
     private val userRepository: UserRepository,
-    private val userService: UserService
+    private val userService: UserService,
+    private val adminLoginAlert: AdminLoginAlert,
 ) {
     private val logger = LoggerFactory.getLogger(AuthService::class.java)
 
     @Transactional
-    fun socialLogin(idToken: String): AuthResponse {
+    fun socialLogin(idToken: String, client: LoginClient): AuthResponse {
         val totalStart = System.currentTimeMillis()
         val trimmedToken = idToken.trim()
 
@@ -51,6 +54,9 @@ class AuthService(
         val jwtStart = System.currentTimeMillis()
         val accessToken = jwtTokenProvider.createAccessToken(user.id!!)
         val jwtElapsed = System.currentTimeMillis() - jwtStart
+
+        // 관리자 사용자의 토큰은 관리자 권한을 가지므로 알린다 (새 사용자는 관리자일 수 없다)
+        existingUser?.let { adminLoginAlert.onSocialLogin(it, client) }
 
         val totalElapsed = System.currentTimeMillis() - totalStart
 

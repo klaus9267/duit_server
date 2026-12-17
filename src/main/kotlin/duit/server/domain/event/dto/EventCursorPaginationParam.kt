@@ -49,11 +49,11 @@ data class EventCursorPaginationParam(
     @get:Parameter(description = "이벤트 타입 필터 (다중 선택 가능)")
     val types: List<EventType>? = null,
 
-    @get:Parameter(description = "이벤트 상태 (statusGroup과 둘 중 하나만 사용)")
+    @get:Parameter(description = "이벤트 상태 (statusGroup과 둘 중 하나만 사용). PENDING 은 관리자 로그인이나 API 키 필요")
     val status: EventStatus? = null,
 
     @get:Parameter(
-        description = "이벤트 상태 그룹 (status와 둘 중 하나만 사용)",
+        description = "이벤트 상태 그룹 (status와 둘 중 하나만 사용). PENDING 은 관리자 로그인이나 API 키 필요",
         example = "ACTIVE"
     )
     @get:Schema(defaultValue = "ACTIVE")
@@ -118,6 +118,8 @@ data class EventCursorPaginationParam(
             "recruitmentDateFrom 은 recruitmentDateTo 보다 늦을 수 없습니다"
         }
     }
+
+    fun requestsPending(): Boolean = status == EventStatus.PENDING || statusGroup == EventStatusGroup.PENDING
 
     fun eventDateRange(): DateRangeFilter = DateRangeFilter(eventDateFrom, eventDateTo)
 

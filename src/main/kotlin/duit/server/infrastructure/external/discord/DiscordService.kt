@@ -1,6 +1,7 @@
 package duit.server.infrastructure.external.discord
 
 import duit.server.domain.event.entity.Event
+import duit.server.infrastructure.external.discord.dto.AdminLoginNotice
 import duit.server.infrastructure.external.discord.dto.DiscordEmbed
 import duit.server.infrastructure.external.discord.dto.DiscordField
 import duit.server.infrastructure.external.discord.dto.DiscordThumbnail
@@ -27,6 +28,9 @@ class DiscordService(
 
     @Value("\${discord.webhook.error-monitoring.url:}")
     private val discordErrorWebhookUrl: String? = null
+
+    @Value("\${discord.webhook.admin-login.url:}")
+    private val discordAdminLoginWebhookUrl: String? = null
 
     fun sendNewEventNotification(event: Event) {
         if (discordAlarmWebhookUrl.isNullOrBlank()) {
@@ -151,6 +155,50 @@ class DiscordService(
                 logger.error("Failed to send error notification to Discord", e)
             }
         }
+    }
+
+    /** 관리자 로그인 알림. 웹훅이 없으면 건너뛴다. 로그인 응답을 기다리게 하지 않도록 비동기로 보낸다 */
+    fun sendAdminLoginNotification(notice: AdminLoginNotice) {
+        if (discordAdminLoginWebhookUrl.isNullOrBlank()) {
+            logger.warn("Discord admin-login webhook URL is not configured. Skipping admin login notification.")
+            return
+        }
+
+        CompletableFuture.runAsync {
+            try {
+                restClient.post()
+                    .uri(discordAdminLoginWebhookUrl)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(createAdminLoginMessage(notice))
+                    .retrieve()
+                    .toBodilessEntity()
+            } catch (e: Exception) {
+                logger.error("Failed to send admin login notification to Discord", e)
+            }
+        }
+    }
+
+    private fun createAdminLoginMessage(notice: AdminLoginNotice): DiscordWebhookMessage {
+        // User-Agent 는 요청자가 정하는 값이라 길이를 자르고 코드 블록 안에 넣는다
+        val userAgent = notice.userAgent?.replace("`", "'")?.take(200)?.takeIf { it.isNotBlank() } ?: "(없음)"
+        return DiscordWebhookMessage(
+            username = "DU-IT Admin Login",
+            embeds = listOf(
+                DiscordEmbed(
+                    title = "🔐 듀잇 관리자 로그인",
+                    color = 0xF5A623,
+                    fields = listOf(
+                        DiscordField(name = "관리자 ID", value = "`${notice.adminId}`", inline = true),
+                        DiscordField(name = "사용자", value = "${notice.userId} (${notice.nickname.replace("`", "'").take(50)})", inline = true),
+                        DiscordField(name = "방식", value = notice.method, inline = true),
+                        DiscordField(name = "IP", value = "`${notice.ip}`", inline = true),
+                        DiscordField(name = "시각", value = notice.loggedInAt.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")), inline = true),
+                        DiscordField(name = "User-Agent", value = "```\n$userAgent\n```", inline = false),
+                    ),
+                    timestamp = notice.loggedInAt.atZone(ZoneId.of("Asia/Seoul")).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+                )
+            )
+        )
     }
 
 }

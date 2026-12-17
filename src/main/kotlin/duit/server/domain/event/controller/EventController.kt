@@ -37,7 +37,7 @@ class EventController(
 
     @PostMapping("/admin", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
     @Operation(summary = "관리자 행사 생성", description = "관리자가 행사를 생성합니다 (자동 승인). 주최는 data.hosts 로 여러 개 지정 가능(순서 유지, 응답 host = 첫 번째). 신규 주최 로고는 hostThumbnails 파트 + hosts[].thumbnailIndex 로 매핑")
-    @RequireAdmin
+    @RequireAdmin(allowApiKey = true)
     @ResponseStatus(HttpStatus.CREATED)
     fun createEventByAdmin(
         @Valid @RequestPart("data") eventRequest: EventCreateRequest,
@@ -87,13 +87,13 @@ class EventController(
 
     @PatchMapping("{eventId}/approve")
     @Operation(summary = "행사 승인", description = "행사를 승인합니다")
-    @RequireAdmin
+    @RequireAdmin(allowApiKey = true)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun approveEvent(@PathVariable eventId: Long) = eventService.updateStatus(eventId)
 
     @PutMapping("{eventId}", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
     @Operation(summary = "행사 수정 (관리자)", description = "관리자가 행사를 수정합니다. data.hosts 를 보내면 주최 목록을 통째로 교체합니다. 신규 주최 로고는 hostThumbnails 파트 + hosts[].thumbnailIndex 로 매핑")
-    @RequireAdmin
+    @RequireAdmin(allowApiKey = true)
     @ResponseStatus(HttpStatus.OK)
     fun updateEvent(
         @PathVariable eventId: Long,
@@ -111,7 +111,7 @@ class EventController(
 
     @DeleteMapping("batch")
     @Operation(summary = "행사 목록 삭제(관리자)")
-    @RequireAdmin
+    @RequireAdmin(allowApiKey = true)
     @ResponseStatus(HttpStatus.OK)
     fun deleteEvents(
         @RequestParam eventIds: List<Long>

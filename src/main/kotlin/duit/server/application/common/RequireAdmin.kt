@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement
  * - Swagger에서 자동으로 🔒 자물쇠 표시
  * - 401/403 응답 자동 추가
  * - AdminAuthorizationInterceptor 가 런타임에 관리자 여부를 검증함
+ * - allowApiKey = true 면 운영 도구 API 키(api-keys)로도 호출할 수 있다. 회원 정보·관리자 계정처럼 사람이 직접 다룰 곳은 false 로 둔다
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.RUNTIME)
@@ -58,4 +59,4 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement
         )
     ]
 )
-annotation class RequireAdmin
+annotation class RequireAdmin(val allowApiKey: Boolean = false)

@@ -57,7 +57,7 @@ class EventServiceCacheTest {
         eventService = EventService(
             eventRepository, securityUtil, discordService,
             EventHostResolver(hostService, fileStorageService), fileStorageService, eventQueryService, eventCacheEvictService,
-            mockk(relaxed = true), bookmarkedEventIdsCache
+            mockk(relaxed = true), bookmarkedEventIdsCache, mockk(relaxed = true)
         )
     }
 

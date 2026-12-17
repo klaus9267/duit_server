@@ -1,10 +1,13 @@
 package duit.server.domain.admin.controller
 
 import duit.server.domain.admin.entity.Admin
+import duit.server.domain.admin.repository.BannedIpRepository
 import duit.server.domain.user.entity.User
 import duit.server.support.IntegrationTestSupport
 import duit.server.support.fixture.TestFixtures
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
@@ -12,6 +15,9 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.security.crypto.password.PasswordEncoder
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionDefinition
+import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers.print
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -160,6 +166,59 @@ class AdminAuthControllerIntegrationTest : IntegrationTestSupport() {
                     .andDo(print())
                     .andExpect(status().isBadRequest)
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("로그인 실패를 세는 접속 주소")
+    inner class ClientAddressTests {
+
+        @Autowired
+        private lateinit var bannedIpRepository: BannedIpRepository
+
+        @Autowired
+        private lateinit var transactionManager: PlatformTransactionManager
+
+        private val addresses = listOf("203.0.113.50", "198.51.100.20", "203.0.113.99", "8.8.8.8")
+
+        // 실패 기록은 REQUIRES_NEW 로 커밋되어 테스트 트랜잭션과 함께 롤백되지 않는다
+        @AfterEach
+        fun cleanUp() {
+            TransactionTemplate(transactionManager).apply {
+                propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW
+            }.executeWithoutResult {
+                addresses.forEach { ip -> bannedIpRepository.findByIpAddress(ip)?.let(bannedIpRepository::delete) }
+            }
+        }
+
+        private fun failLogin(forwardedFor: String?, peer: String = "127.0.0.1") =
+            mockMvc.perform(
+                post("/api/v1/admin/auth/login")
+                    .with { it.apply { remoteAddr = peer } }
+                    .apply { forwardedFor?.let { header("X-Forwarded-For", it) } }
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(mapOf("adminId" to "testadmin", "password" to "wrong")))
+            ).also {
+                // 운영에서는 요청마다 트랜잭션이 따로라 매번 새로 읽는다. 테스트 트랜잭션에 남은 엔티티를 비워 같게 맞춘다
+                entityManager.clear()
+            }
+
+        @Test
+        @DisplayName("프록시를 거친 요청은 프록시가 붙인 주소로 실패를 세고 5회 뒤 막는다")
+        fun countsByProxyAddedAddress() {
+            (1..5).forEach { i -> failLogin("10.0.0.$i, 192.0.2.$i, 203.0.113.50").andExpect(status().isBadRequest) }
+
+            failLogin("8.8.8.8, 203.0.113.50").andExpect(status().isConflict)
+            assertNull(bannedIpRepository.findByIpAddress("8.8.8.8"))
+        }
+
+        @Test
+        @DisplayName("프록시를 거치지 않은 요청은 접속 주소로 센다")
+        fun directRequestIgnoresHeader() {
+            failLogin("203.0.113.99", peer = "198.51.100.20").andExpect(status().isBadRequest)
+
+            assertEquals(1, bannedIpRepository.findByIpAddress("198.51.100.20")?.failureCount)
+            assertNull(bannedIpRepository.findByIpAddress("203.0.113.99"))
         }
     }
 

@@ -17,6 +17,9 @@ interface AdminRepository : JpaRepository<Admin, Long> {
     @Query("SELECT CASE WHEN COUNT(a) > 0 THEN true ELSE false END FROM Admin a WHERE a.user.id = :userId")
     fun existsByUserId(@Param("userId") userId: Long): Boolean
 
+    @Query("SELECT a.adminId FROM Admin a WHERE a.user.id = :userId ORDER BY a.id")
+    fun findAdminIdsByUserId(@Param("userId") userId: Long): List<String>
+
     @Query(
         value = """
             SELECT new duit.server.domain.admin.dto.AdminResponse(

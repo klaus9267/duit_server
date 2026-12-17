@@ -33,13 +33,15 @@ class AdminAuthorizationInterceptorTest {
 
     private val adminAnnotatedMethod: Method =
         AnnotatedHandlers::class.java.getMethod("adminOnly")
+    private val apiKeyAllowedMethod: Method =
+        AnnotatedHandlers::class.java.getMethod("adminOrApiKey")
     private val plainMethod: Method =
         AnnotatedHandlers::class.java.getMethod("plain")
 
     @BeforeEach
     fun setUp() {
         adminRepository = mockk()
-        interceptor = AdminAuthorizationInterceptor(adminRepository)
+        interceptor = AdminAuthorizationInterceptor(AdminAccess(adminRepository))
         request = mockk(relaxed = true)
         response = mockk(relaxed = true)
     }
@@ -112,6 +114,33 @@ class AdminAuthorizationInterceptorTest {
     }
 
     @Nested
+    @DisplayName("API 키로 인증된 요청")
+    inner class WithApiKey {
+
+        @Test
+        @DisplayName("allowApiKey = true 인 핸들러는 관리자 조회 없이 통과한다")
+        fun passesWhenApiKeyAllowed() {
+            authenticate(ServiceClient("surfer"))
+
+            val result = interceptor.preHandle(request, response, handlerMethod(apiKeyAllowedMethod))
+
+            assertTrue(result)
+            verify(exactly = 0) { adminRepository.existsByUserId(any()) }
+        }
+
+        @Test
+        @DisplayName("allowApiKey 를 켜지 않은 핸들러는 AccessDeniedException 을 던진다")
+        fun deniesWhenApiKeyNotAllowed() {
+            authenticate(ServiceClient("surfer"))
+
+            assertThrows<AccessDeniedException> {
+                interceptor.preHandle(request, response, handlerMethod(adminAnnotatedMethod))
+            }
+            verify(exactly = 0) { adminRepository.existsByUserId(any()) }
+        }
+    }
+
+    @Nested
     @DisplayName("@RequireAdmin 이 없는 핸들러")
     inner class WithoutAnnotation {
 
@@ -147,6 +176,9 @@ class AdminAuthorizationInterceptorTest {
     class AnnotatedHandlers {
         @RequireAdmin
         fun adminOnly() = Unit
+
+        @RequireAdmin(allowApiKey = true)
+        fun adminOrApiKey() = Unit
 
         fun plain() = Unit
     }

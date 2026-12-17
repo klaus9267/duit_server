@@ -15,12 +15,13 @@ interface EventRepository : JpaRepository<Event, Long>, EventRepositoryCustom {
     // todo - v2로 옮기면 삭제 예정
     // 목록 쿼리의 event_hosts 존재 조건은 주최 없는 행사를 hosts inner join 시절처럼 제외한다 (EventRepositoryImpl 도 같음)
     // 행사 기간이 없는 행사는 모집 마감을 행사일로 보고 묶고, 시작일 정렬에서는 맨 뒤로 보낸다
+    // 북마크는 로그인한 사용자 것만 잇는다. 비로그인(userId null)이면 아무 북마크와도 이어지지 않아 isBookmarked=true 는 빈 목록이다
     @Query(
         value = """
         SELECT e.*
         FROM events e
         LEFT JOIN views v ON v.event_id = e.id
-        LEFT JOIN bookmarks b ON b.event_id = e.id AND (b.user_id = :#{#filter.userId} OR :#{#filter.userId} IS NULL)
+        LEFT JOIN bookmarks b ON b.event_id = e.id AND b.user_id = :#{#filter.userId}
         WHERE EXISTS (SELECT 1 FROM event_hosts eh0 WHERE eh0.event_id = e.id)
         AND (:#{#filter.excludePending} = false OR e.status_group <> 'PENDING')
         AND (:#{#filter.eventTypesToString()} IS NULL OR FIND_IN_SET(e.event_type, :#{#filter.eventTypesToString()}) > 0)
@@ -51,7 +52,7 @@ interface EventRepository : JpaRepository<Event, Long>, EventRepositoryCustom {
         countQuery = """
         SELECT COUNT(DISTINCT e.id)
         FROM events e
-        LEFT JOIN bookmarks b ON b.event_id = e.id AND (b.user_id = :#{#filter.userId} OR :#{#filter.userId} IS NULL)
+        LEFT JOIN bookmarks b ON b.event_id = e.id AND b.user_id = :#{#filter.userId}
         WHERE EXISTS (SELECT 1 FROM event_hosts eh0 WHERE eh0.event_id = e.id)
         AND (:#{#filter.excludePending} = false OR e.status_group <> 'PENDING')
         AND (:#{#filter.eventTypesToString()} IS NULL OR FIND_IN_SET(e.event_type, :#{#filter.eventTypesToString()}) > 0)
