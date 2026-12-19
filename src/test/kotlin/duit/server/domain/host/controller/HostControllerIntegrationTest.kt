@@ -8,6 +8,7 @@ import duit.server.support.fixture.TestFixtures
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.greaterThanOrEqualTo
 import org.hamcrest.Matchers.hasSize
+import org.hamcrest.Matchers.matchesPattern
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
@@ -16,6 +17,8 @@ import org.springframework.http.MediaType
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers.print
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
@@ -112,11 +115,9 @@ class HostControllerIntegrationTest : IntegrationTestSupport() {
             @Test
             @DisplayName("name과 thumbnail로 주최측을 생성한다")
             fun createHostWithThumbnail() {
-                val thumbnail = MockMultipartFile(
-                    "thumbnail", "logo.png", "image/png", "fake-image".toByteArray()
-                )
+                val thumbnail = TestFixtures.pngFile("thumbnail")
 
-                mockMvc.perform(
+                val thumbnailUrl = mockMvc.perform(
                     multipart("/api/v1/hosts")
                         .file(thumbnail)
                         .param("name", "썸네일 주최기관")
@@ -125,12 +126,51 @@ class HostControllerIntegrationTest : IntegrationTestSupport() {
                     .andDo(print())
                     .andExpect(status().isCreated)
                     .andExpect(jsonPath("$.name").value("썸네일 주최기관"))
+                    .andReturn().response.contentAsString
+                    .let { objectMapper.readTree(it)["thumbnail"].asText() }
+
+                mockMvc.perform(get(thumbnailUrl.substringAfter("http://localhost:8080")))
+                    .andExpect(status().isOk)
+                    .andExpect(content().contentType("image/png"))
+                    .andExpect(header().string("Content-Security-Policy", "default-src 'none'; sandbox"))
+            }
+
+            @Test
+            @DisplayName("썸네일 이름은 서버가 정하고 확장자는 파일 내용을 따른다")
+            fun storesThumbnailUnderServerName() {
+                val thumbnail = TestFixtures.pngFile("thumbnail", originalFilename = "로고 원본.gif")
+
+                mockMvc.perform(
+                    multipart("/api/v1/hosts")
+                        .file(thumbnail)
+                        .param("name", "이름 바꾼 썸네일 주최기관")
+                        .header("Authorization", adminAuthHeader(user.id!!))
+                )
+                    .andExpect(status().isCreated)
+                    .andExpect(jsonPath("$.thumbnail").value(matchesPattern(".*/uploads/hosts/\\d+_[0-9a-f-]{36}\\.png")))
             }
         }
 
         @Nested
         @DisplayName("실패")
         inner class Failure {
+
+            @Test
+            @DisplayName("이미지가 아닌 내용을 이미지 이름으로 올리면 400을 반환한다")
+            fun rejectsNonImageContent() {
+                val thumbnail = MockMultipartFile(
+                    "thumbnail", "page.png", "image/png", "<!doctype html><p>not an image</p>".toByteArray()
+                )
+
+                mockMvc.perform(
+                    multipart("/api/v1/hosts")
+                        .file(thumbnail)
+                        .param("name", "이미지 아닌 썸네일")
+                        .header("Authorization", adminAuthHeader(user.id!!))
+                )
+                    .andDo(print())
+                    .andExpect(status().isBadRequest)
+            }
 
             @Test
             @DisplayName("인증 없이 접근하면 401을 반환한다")

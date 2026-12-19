@@ -3,9 +3,11 @@ package duit.server.domain.admin.service
 import duit.server.application.security.JwtTokenProvider
 import duit.server.domain.admin.entity.Admin
 import duit.server.domain.admin.entity.AdminLoginChallenge
+import duit.server.domain.admin.entity.AdminLoginFailure
 import duit.server.domain.admin.entity.AdminTrustedDevice
 import duit.server.domain.admin.entity.BannedIp
 import duit.server.domain.admin.repository.AdminLoginChallengeRepository
+import duit.server.domain.admin.repository.AdminLoginFailureRepository
 import duit.server.domain.admin.repository.AdminRepository
 import duit.server.domain.admin.repository.AdminTrustedDeviceRepository
 import duit.server.domain.admin.repository.BannedIpRepository
@@ -42,6 +44,7 @@ class AdminAuthServiceUnitTest {
     private lateinit var challengeRepository: AdminLoginChallengeRepository
     private lateinit var trustedDeviceRepository: AdminTrustedDeviceRepository
     private lateinit var loginCodeSender: AdminLoginCodeSender
+    private lateinit var loginFailureRepository: AdminLoginFailureRepository
     private lateinit var adminAuthService: AdminAuthService
 
     private val ip = "192.168.1.1"
@@ -62,6 +65,9 @@ class AdminAuthServiceUnitTest {
         trustedDeviceRepository = mockk()
         loginCodeSender = mockk(relaxed = true)
         every { loginCodeSender.isConfigured() } returns true
+        loginFailureRepository = mockk()
+        every { loginFailureRepository.save(any()) } answers { firstArg() }
+        every { loginFailureRepository.countByAdminAndCreatedAtAfter(any(), any()) } returns 0
         adminAuthService = service(loginCodeEnabled = true)
 
         user = User(id = 1L, nickname = "관리자", providerId = "admin-p1")
@@ -73,7 +79,7 @@ class AdminAuthServiceUnitTest {
 
     private fun service(loginCodeEnabled: Boolean) = AdminAuthService(
         adminRepository, bannedIpRepository, bannedIpService, passwordEncoder, jwtTokenProvider, adminLoginAlert,
-        challengeRepository, trustedDeviceRepository, loginCodeSender, loginCodeEnabled,
+        challengeRepository, trustedDeviceRepository, loginCodeSender, loginFailureRepository, loginCodeEnabled,
     )
 
     private fun givenPassword(password: String, matches: Boolean) {
@@ -223,12 +229,14 @@ class AdminAuthServiceUnitTest {
         @DisplayName("비밀번호가 틀리면 신뢰 기기 토큰이 있어도 실패로 센다")
         fun deviceTokenDoesNotSkipPassword() {
             givenPassword("wrongpw", matches = false)
+            every { trustedDeviceRepository.findByTokenHash(AdminLoginSecrets.hash("device-token")) } returns trustedDevice("device-token")
 
             assertThrows<IllegalArgumentException> {
                 adminAuthService.login("testadmin", "wrongpw", "device-token", client)
             }
             verify(exactly = 1) { bannedIpService.handleLoginFailure(ip) }
-            verify(exactly = 0) { trustedDeviceRepository.findByTokenHash(any()) }
+            verify(exactly = 1) { loginFailureRepository.save(any()) }
+            verify(exactly = 0) { jwtTokenProvider.createAdminAccessToken(any()) }
         }
 
         @Test
@@ -302,6 +310,107 @@ class AdminAuthServiceUnitTest {
             verify(exactly = 1) { bannedIpService.handleLoginFailure(ip) }
             verify(exactly = 0) { jwtTokenProvider.createAdminAccessToken(any()) }
             verify(exactly = 0) { loginCodeSender.sendAfterCommit(any()) }
+        }
+    }
+
+    @Nested
+    @DisplayName("관리자 계정별 비밀번호 실패")
+    inner class PasswordFailureTests {
+
+        private fun givenRecentFailures(count: Long) {
+            every { loginFailureRepository.countByAdminAndCreatedAtAfter(admin, any()) } returns count
+        }
+
+        @Test
+        @DisplayName("틀린 비밀번호는 관리자 계정에도 접속 주소와 함께 남긴다")
+        fun recordsFailureForAdmin() {
+            givenPassword("wrongpw", matches = false)
+            val saved = slot<AdminLoginFailure>()
+            every { loginFailureRepository.save(capture(saved)) } answers { firstArg() }
+
+            assertThrows<IllegalArgumentException> {
+                adminAuthService.login("testadmin", "wrongpw", null, client)
+            }
+
+            assertEquals(admin, saved.captured.admin)
+            assertEquals(ip, saved.captured.ipAddress)
+            verify(exactly = 0) { adminLoginAlert.onPasswordFailureLimit(any(), any(), any(), any(), any()) }
+        }
+
+        @Test
+        @DisplayName("없는 관리자 ID 의 실패는 계정 기록을 남기지 않는다")
+        fun unknownAdminIdIsNotRecorded() {
+            every { adminRepository.findAllByAdminId("nobody") } returns emptyList()
+
+            assertThrows<IllegalArgumentException> {
+                adminAuthService.login("nobody", "password123", null, client)
+            }
+
+            verify(exactly = 1) { bannedIpService.handleLoginFailure(ip) }
+            verify(exactly = 0) { loginFailureRepository.save(any()) }
+        }
+
+        @Test
+        @DisplayName("실패가 한도에 닿는 순간 Discord 로 한 번 알린다")
+        fun alertsWhenLimitReached() {
+            givenPassword("wrongpw", matches = false)
+            every { loginFailureRepository.countByAdminAndCreatedAtAfter(admin, any()) } returnsMany listOf(
+                AdminAuthService.MAX_PASSWORD_FAILURES - 1L,
+                AdminAuthService.MAX_PASSWORD_FAILURES.toLong(),
+            )
+
+            assertThrows<IllegalArgumentException> {
+                adminAuthService.login("testadmin", "wrongpw", null, client)
+            }
+
+            verify(exactly = 1) {
+                adminLoginAlert.onPasswordFailureLimit(
+                    admin, ip, AdminAuthService.MAX_PASSWORD_FAILURES.toLong(), AdminAuthService.PASSWORD_FAILURE_WINDOW, any()
+                )
+            }
+        }
+
+        @Test
+        @DisplayName("한도에 닿은 계정은 신뢰 기기가 아니면 비밀번호가 맞아도 틀린 비밀번호와 같은 응답을 준다")
+        fun limitedAccountAnswersLikeWrongPassword() {
+            givenPassword("password123", matches = true)
+            givenRecentFailures(AdminAuthService.MAX_PASSWORD_FAILURES.toLong())
+
+            val exception = assertThrows<IllegalArgumentException> {
+                adminAuthService.login("testadmin", "password123", null, client)
+            }
+
+            assertEquals("아이디 또는 비밀번호가 일치하지 않습니다", exception.message)
+            verify(exactly = 0) { passwordEncoder.matches(any(), any()) }
+            verify(exactly = 1) { bannedIpService.handleLoginFailure(ip) }
+            verify(exactly = 0) { loginFailureRepository.save(any()) }
+            verify(exactly = 0) { loginCodeSender.sendAfterCommit(any()) }
+            verify(exactly = 0) { jwtTokenProvider.createAdminAccessToken(any()) }
+        }
+
+        @Test
+        @DisplayName("한도에 닿은 계정도 신뢰 기기에서는 비밀번호를 확인해 로그인한다")
+        fun trustedDeviceStillLogsIn() {
+            givenPassword("password123", matches = true)
+            givenRecentFailures(AdminAuthService.MAX_PASSWORD_FAILURES + 5L)
+            every { trustedDeviceRepository.findByTokenHash(AdminLoginSecrets.hash("device-token")) } returns trustedDevice("device-token")
+
+            val result = adminAuthService.login("testadmin", "password123", "device-token", client)
+
+            assertEquals("admin-jwt", result.accessToken)
+            verify(exactly = 1) { adminLoginAlert.onAdminLogin(admin, client, AdminLoginMethod.TRUSTED_DEVICE) }
+        }
+
+        @Test
+        @DisplayName("한도 아래면 다른 주소에서 온 로그인도 그대로 인증 코드를 요구한다")
+        fun belowLimitProceeds() {
+            givenPassword("password123", matches = true)
+            givenRecentFailures(AdminAuthService.MAX_PASSWORD_FAILURES - 1L)
+            givenCodeRequestsInWindow(0)
+
+            val result = adminAuthService.login("testadmin", "password123", null, client)
+
+            assertTrue(result.verificationRequired)
         }
     }
 

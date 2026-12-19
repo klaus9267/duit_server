@@ -34,15 +34,19 @@ class AuthService(
         val firebaseStart = System.currentTimeMillis()
         val token = firebaseTokenVerifier.verifyIdToken(trimmedToken)
         val firebaseElapsed = System.currentTimeMillis() - firebaseStart
+        val providerType = resolveProviderType(token)
 
         val dbStart = System.currentTimeMillis()
         val existingUser = userRepository.findByProviderId(token.uid)
         val dbElapsed = System.currentTimeMillis() - dbStart
 
+        existingUser?.let {
+            require(it.providerType == providerType) { "가입할 때와 다른 방식으로 로그인했습니다. 가입한 방식으로 다시 로그인해 주세요." }
+        }
+
         var createUserElapsed = 0L
         val user = existingUser ?: run {
             val createStart = System.currentTimeMillis()
-            val providerType = determineProviderType(token)
             val newUser = userService.createUser(providerType, token.uid, token.email, token.name)
             createUserElapsed = System.currentTimeMillis() - createStart
             newUser
@@ -68,19 +72,17 @@ class AuthService(
         )
     }
 
-    private fun determineProviderType(token: FirebaseTokenClaims): ProviderType {
-        val providerId = token.claims["firebase"]?.let {
-            (it as? Map<*, *>)?.get("sign_in_provider") as? String
-        }
+    // 앱과 웹이 제공하는 로그인 방식만 받는다. 카카오 로그인은 2026-01 앱에서 내렸다
+    private fun resolveProviderType(token: FirebaseTokenClaims): ProviderType {
+        val signInProvider = (token.claims["firebase"] as? Map<*, *>)?.get("sign_in_provider") as? String
+        return SIGN_IN_PROVIDERS[signInProvider]
+            ?: throw IllegalArgumentException("지원하지 않는 로그인 방식입니다. Google 또는 Apple 로 로그인해 주세요.")
+    }
 
-        return when (providerId) {
-            "google.com" -> ProviderType.GOOGLE
-            "apple.com" -> ProviderType.APPLE
-            "oidc.kakao" -> ProviderType.KAKAO
-            "oidc.kakao_rest" -> ProviderType.KAKAO
-            else -> {
-                throw RuntimeException("잘못된 소셜로그인 사용 정보 입니다.")
-            }
-        }
+    companion object {
+        private val SIGN_IN_PROVIDERS = mapOf(
+            "google.com" to ProviderType.GOOGLE,
+            "apple.com" to ProviderType.APPLE,
+        )
     }
 }
