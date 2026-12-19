@@ -44,6 +44,10 @@ interface SubscriptionRepository : JpaRepository<Subscription, Long> {
     @EntityGraph(attributePaths = ["user", "user.admin"])
     fun findAllByTypeAndEventType(type: SubscriptionType, eventType: String): List<Subscription>
 
+    // 옛 앱 방식의 유형 구독 (대체 유형이 이 유형인 새 유형의 행사에도 울린다, Subscription.legacyMatch)
+    @EntityGraph(attributePaths = ["user", "user.admin"])
+    fun findAllByTypeAndEventTypeAndLegacyMatchTrue(type: SubscriptionType, eventType: String): List<Subscription>
+
     @EntityGraph(attributePaths = ["user", "user.admin", "company"])
     fun findAllByTypeAndCompanyIdIn(type: SubscriptionType, companyIds: Collection<Long>): List<Subscription>
 

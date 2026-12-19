@@ -14,7 +14,7 @@ class SubscriptionLabels(
     fun of(subscription: Subscription): String? = when (subscription.type) {
         SubscriptionType.EVENT_KEYWORD, SubscriptionType.JOB_KEYWORD, SubscriptionType.VOLUNTEER_KEYWORD -> subscription.keyword
         SubscriptionType.EVENT_HOST -> subscription.host?.name
-        SubscriptionType.EVENT_TYPE -> subscription.eventType?.let { eventTypeCatalog.snapshot().nameOf(it) }
+        SubscriptionType.EVENT_TYPE -> subscription.eventType?.let { eventTypeCatalog.snapshotContaining(listOf(it)).nameOf(it) }
         SubscriptionType.JOB_COMPANY -> subscription.company?.corpNm
         SubscriptionType.VOLUNTEER_ORGANIZATION -> subscription.volunteerOrganization?.name
         SubscriptionType.VOLUNTEER_REGION -> listOfNotNull(subscription.region?.displayName, subscription.sigungu).joinToString(" ")

@@ -68,6 +68,16 @@ class Subscription(
     @Column(name = "event_type", length = 30)
     val eventType: String? = null,
 
+    /**
+     * 옛 앱 방식의 유형 구독인지 ([SubscriptionType.EVENT_TYPE] 에서만 뜻이 있다).
+     * 옛 앱에는 관리자가 추가한 유형의 행사가 대체 유형으로 보이므로, 이 구독은 대체 유형이 이 유형인 새 유형의 행사에도 울린다
+     * (옛 앱으로 연수를 구독한 사람은 연수로 보이는 인턴십 행사도 알림을 받는다).
+     * 새 클라이언트가 eventTypeCode 로 만든 구독은 false 로, 그 유형의 행사에만 울린다.
+     * 이 컬럼 전의 구독과 이전 서버가 만든 구독은 모두 옛 앱의 것이라 DB 기본값이 true 다 (V20)
+     */
+    @Column(name = "legacy_match", nullable = false)
+    val legacyMatch: Boolean = true,
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "company_id")
     val company: Company? = null,

@@ -24,6 +24,7 @@ import duit.server.domain.user.entity.User
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -48,6 +49,7 @@ class SubscriptionNotificationServiceUnitTest {
         every { subscriptionRepository.findAllByType(any()) } returns emptyList()
         every { subscriptionRepository.findAllByTypeAndHostIdIn(any(), any()) } returns emptyList()
         every { subscriptionRepository.findAllByTypeAndEventType(any(), any()) } returns emptyList()
+        every { subscriptionRepository.findAllByTypeAndEventTypeAndLegacyMatchTrue(any(), any()) } returns emptyList()
         every { subscriptionRepository.findAllByTypeAndCompanyIdIn(any(), any()) } returns emptyList()
         every { alarmRepository.findUserIdsByEventIdAndTypeIn(any(), any()) } returns emptyList()
         every { alarmRepository.findUserJobPostingKeys(any(), any()) } returns emptyList()
@@ -61,14 +63,17 @@ class SubscriptionNotificationServiceUnitTest {
         every { pushSender.sendAfterCommit(capture(pushes)) } answers { sentPushes += pushes.captured }
     }
 
+    /** 기본 유형에 운영자가 추가한 인턴십(옛 앱에는 연수로 보인다)까지 있는 유형 목록 */
+    private val eventTypes = EventTypeFixtures.catalog(EventTypeFixtures.snapshot(EventTypeFixtures.INTERNSHIP))
+
     /** [now]: 알람을 만드는 시각. 기본은 조용한 시간이 아닌 낮 */
     private fun service(now: LocalDateTime = LocalDateTime.of(2026, 12, 12, 14, 0)) = SubscriptionNotificationService(
-        EventSubscriptionMatcher(subscriptionRepository),
+        EventSubscriptionMatcher(subscriptionRepository, eventTypes),
         JobSubscriptionMatcher(subscriptionRepository),
         alarmRepository,
         pushSender,
         PushQuietHours(enabled = true, clock = Clock.fixed(now.atZone(ZONE).toInstant(), ZONE)),
-        SubscriptionLabels(EventTypeFixtures.catalog()),
+        SubscriptionLabels(eventTypes),
     )
 
     @Nested
@@ -173,6 +178,42 @@ class SubscriptionNotificationServiceUnitTest {
 
             assertThat(savedAlarms.associate { it.user.id to it.pushPending }).containsExactlyInAnyOrderEntriesOf(mapOf(10L to true, 11L to false))
             assertThat(sentPushes).isEmpty()
+        }
+
+        @Test
+        fun `새 유형의 행사는 그 유형 구독과, 대체 유형을 옛 앱으로 구독한 사람에게 알린다`() {
+            val internship = Event(
+                id = 101L,
+                title = "간호학생 여름 인턴십",
+                startAt = LocalDateTime.now().plusDays(7),
+                endAt = null,
+                recruitmentStartAt = null,
+                recruitmentEndAt = null,
+                uri = "https://example.com/intern",
+                thumbnail = null,
+                eventType = "INTERNSHIP",
+                hosts = listOf(firstHost),
+            )
+            every { subscriptionRepository.findAllByTypeAndEventType(SubscriptionType.EVENT_TYPE, "INTERNSHIP") } returns
+                listOf(Subscription(id = 5L, user = user(20L), type = SubscriptionType.EVENT_TYPE, eventType = "INTERNSHIP", legacyMatch = false))
+            every { subscriptionRepository.findAllByTypeAndEventTypeAndLegacyMatchTrue(SubscriptionType.EVENT_TYPE, "TRAINING") } returns
+                listOf(Subscription(id = 6L, user = user(21L), type = SubscriptionType.EVENT_TYPE, eventType = "TRAINING"))
+
+            service().notifyOnEventApproved(internship)
+
+            assertThat(savedAlarms.associate { it.user.id to it.subscriptionLabel })
+                .containsExactlyInAnyOrderEntriesOf(mapOf(20L to "인턴십·수련", 21L to "연수"))
+        }
+
+        @Test
+        fun `기본 유형의 행사는 그 유형 구독에만 알린다 (옛 앱 구독을 따로 찾지 않는다)`() {
+            every { subscriptionRepository.findAllByTypeAndEventType(SubscriptionType.EVENT_TYPE, "CONFERENCE") } returns
+                listOf(Subscription(id = 7L, user = user(22L), type = SubscriptionType.EVENT_TYPE, eventType = "CONFERENCE"))
+
+            service().notifyOnEventApproved(event)
+
+            assertThat(savedAlarms.map { it.user.id }).containsExactly(22L)
+            verify(exactly = 0) { subscriptionRepository.findAllByTypeAndEventTypeAndLegacyMatchTrue(any(), any()) }
         }
     }
 

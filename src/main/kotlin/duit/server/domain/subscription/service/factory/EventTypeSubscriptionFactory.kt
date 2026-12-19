@@ -26,7 +26,8 @@ class EventTypeSubscriptionFactory(
         require(!subscriptionRepository.existsByUserIdAndTypeAndEventType(user.id!!, type, eventType)) {
             "이미 해당 행사 유형을 구독 중입니다"
         }
-        return Subscription(user = user, type = type, eventType = eventType)
+        // 옛 앱(eventType 만 보낸다)의 구독은 그 기본 유형으로 보이는 새 유형의 행사에도 울린다 (Subscription.legacyMatch)
+        return Subscription(user = user, type = type, eventType = eventType, legacyMatch = request.eventTypeCode.isNullOrBlank())
     }
 
     override fun toResponse(subscription: Subscription): SubscriptionResponse {

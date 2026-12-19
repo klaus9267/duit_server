@@ -3,8 +3,8 @@
 -- event_types: 유형 한 개당 한 행. 앱·웹·서퍼는 GET /api/v1/event-types 로 이름(name)·설명(description)을 받는다.
 --   code: 행사·구독이 가리키는 키 (만든 뒤 바꾸지 않는다)
 --   legacy_code: 유형 11개가 박혀 있는 옛 앱에서 이 유형 대신 보일 기본 유형. 기본 유형 11개는 자기 자신
--- events.event_type 은 ENUM 이라 새 유형을 넣을 수 없어 VARCHAR 로 바꾸고, 행사·구독이 없는 유형을 가리키지 못하게 외래키를 건다.
--- 운영 데이터 확인(2026-12-20): events.event_type 은 NULL 이 없고, 두 테이블 모두 아래 11개 코드만 쓴다.
+-- events.event_type·subscriptions.event_type 을 VARCHAR 로 바꾸고 외래키를 거는 것은 V19·V20 이다.
+-- MySQL 의 DDL 은 트랜잭션으로 묶이지 않아, 표를 다시 쓰는 문장을 한 파일에 하나씩 둔다 (실패한 파일만 다시 돌리면 된다).
 --
 -- blue-green 전환 중 함께 도는 이전 서버는 그대로 동작한다: 같은 11개 코드를 VARCHAR 로 읽고 쓰며, 외래키도 통과한다.
 -- 새 유형은 이전 서버가 내려간 뒤에 추가한다 (이전 서버의 enum 이 모르는 값을 읽지 않게).
@@ -57,12 +57,3 @@ VALUES ('CONFERENCE', '컨퍼런스/학술대회',
        ('ETC', '기타',
         '다른 유형에 맞지 않는 행사. 퀴즈·댓글 이벤트, 챌린지, 장학생 모집 등이다.',
         110, 'ETC', '2026-12-20 00:00:00', '2026-12-20 00:00:00');
-
--- 표를 한 번만 다시 쓰도록 형 변경과 외래키를 한 문장으로 (외래키가 event_type 인덱스도 만든다: 유형 필터·유형별 행사 수)
-ALTER TABLE events
-    MODIFY COLUMN event_type VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
-    ADD CONSTRAINT fk_events_event_type FOREIGN KEY (event_type) REFERENCES event_types (code);
-
-ALTER TABLE subscriptions
-    MODIFY COLUMN event_type VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL,
-    ADD CONSTRAINT fk_subscriptions_event_type FOREIGN KEY (event_type) REFERENCES event_types (code);
