@@ -110,4 +110,7 @@ interface EventRepository : JpaRepository<Event, Long>, EventRepositoryCustom {
 
     @Query("SELECT DISTINCT eh.host.id FROM EventHost eh WHERE eh.host.id IN :hostIds")
     fun findHostIdsWithEvents(@Param("hostIds") hostIds: List<Long>): List<Long>
+
+    @Query("SELECT DISTINCT eh.host.id FROM EventHost eh WHERE eh.event.id IN :eventIds")
+    fun findHostIdsByEventIds(@Param("eventIds") eventIds: List<Long>): List<Long>
 }

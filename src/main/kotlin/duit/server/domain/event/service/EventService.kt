@@ -19,6 +19,7 @@ import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
 import duit.server.domain.event.repository.EventRepository
+import duit.server.domain.host.service.HostService
 import duit.server.domain.subscription.service.SubscriptionNotificationService
 import duit.server.infrastructure.external.discord.DiscordService
 import duit.server.infrastructure.external.file.FileStorageService
@@ -44,6 +45,7 @@ class EventService(
     private val subscriptionNotificationService: SubscriptionNotificationService,
     private val bookmarkedEventIdsCache: BookmarkedEventIdsCache,
     private val adminAccess: AdminAccess,
+    private val hostService: HostService,
 ) {
     @Transactional
     fun createEvent(
@@ -246,8 +248,10 @@ class EventService(
             else -> event.thumbnail
         }
 
+        val previousHostIds = event.hosts.mapNotNull { it.id }
         event.update(updateRequest, eventThumbnailUrl, hosts)
         val saved = eventRepository.save(event)
+        hostService.deleteHostsWithoutEvents(previousHostIds - saved.hosts.mapNotNull { it.id }.toSet())
 
         // 캐시 무효화
         eventCacheEvictService.evictAll()
@@ -257,11 +261,13 @@ class EventService(
 
     @Transactional
     fun deleteEvents(eventIds: List<Long>) {
+        val hostIds = eventRepository.findHostIdsByEventIds(eventIds)
         eventRepository.findAllByIdInAndThumbnailNotNull(eventIds)
             .forEach {
                 fileStorageService.deleteFile(it.thumbnail!!)
             }
         eventRepository.deleteAllById(eventIds)
+        hostService.deleteHostsWithoutEvents(hostIds)
 
         // 캐시 무효화
         eventCacheEvictService.evictAll()

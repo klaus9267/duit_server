@@ -120,6 +120,17 @@ class HostService(
         )
     }
 
+    /** 행사 삭제·주최 교체로 연결이 끊긴 주최 중 남은 행사가 없는 주최를 지운다. 구독자가 있는 주최는 남긴다 */
+    @Transactional
+    @CacheEvict(cacheNames = [HOSTS_CACHE], allEntries = true, condition = "#result > 0")
+    fun deleteHostsWithoutEvents(hostIds: Collection<Long>): Int {
+        if (hostIds.isEmpty()) return 0
+        return hostRepository.findAllWithoutEventsAndSubscriptions(hostIds)
+            .onEach { host -> host.thumbnail?.let(fileStorageService::deleteFile) }
+            .also(hostRepository::deleteAll)
+            .size
+    }
+
     companion object {
         const val HOSTS_CACHE = "hosts"
     }
