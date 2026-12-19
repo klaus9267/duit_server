@@ -68,6 +68,9 @@ dependencies {
     // XML
     implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-xml'
 
+    // VMS 모집글 페이지(HTML) 파싱
+    implementation 'org.jsoup:jsoup:1.24.1'
+
     // QueryDSL
     implementation 'com.querydsl:querydsl-jpa:5.0.0:jakarta'
     kapt 'com.querydsl:querydsl-apt:5.0.0:jakarta'
@@ -105,6 +108,9 @@ kapt {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // 운영 JVM 처럼(-Duser.timezone=Asia/Seoul) 처음부터 한국 시간으로 띄운다.
+    // UTC 러너에서 TimeZoneConfig 가 뜨기 전에 만든 테스트 값과 뜬 뒤의 값이 0~9시 사이에 날짜가 갈린다.
+    systemProperty 'user.timezone', 'Asia/Seoul'
     finalizedBy jacocoTestReport
 }
 

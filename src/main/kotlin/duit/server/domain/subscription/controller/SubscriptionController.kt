@@ -6,6 +6,7 @@ import duit.server.domain.subscription.dto.SubscriptionResponse
 import duit.server.domain.subscription.entity.SubscriptionType
 import duit.server.domain.subscription.service.SubscriptionService
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
@@ -41,6 +42,12 @@ class SubscriptionController(
 | EVENT_TYPE    | eventType | 해당 유형의 새 행사 등록/승인 시 |
 | JOB_KEYWORD   | keyword (1~50자) | 채용공고 제목·회사명·모집직종·근무지역·검색 키워드에 키워드의 모든 단어가 있을 때 |
 | JOB_COMPANY   | companyId | 해당 회사의 새 채용공고 수집 시 |
+| VOLUNTEER_KEYWORD | keyword (1~50자), eligibility | 봉사 제목·기관명에 키워드의 모든 단어가 있는 봉사가 모집을 시작할 때 |
+| VOLUNTEER_ORGANIZATION | volunteerOrganizationId, eligibility | 해당 기관의 봉사가 모집을 시작할 때 (마감했다 다시 열릴 때 포함) |
+| VOLUNTEER_REGION | region (+ sigungu), eligibility | 그 지역의 간호·의료 현장 봉사가 모집을 시작할 때 |
+
+**봉사 구독:** eligibility(ALL·NURSING_STUDENT·NURSE, 없으면 ALL)로 지원할 수 없는 봉사는 알리지 않는다
+(간호학생: 면허가 있어야 하는 봉사 제외, 간호사: 학생만 받는 봉사 제외). 알림은 봉사 피드(GET /api/v1/volunteers)에 보이는 카드만.
 
 **키워드 매칭:** 대소문자·띄어쓰기·문장부호를 보지 않는다 ("중환자 실" = "중환자실"). 띄어 쓴 단어는 모두 있어야 한다 ("서울 간호사").
 keyword 는 앞뒤 공백을 지우고 연속 공백을 하나로 줄여 저장한다. 같은 단어 묶음("간호사 서울" = "서울 간호사")은 중복 구독이다.
@@ -50,12 +57,12 @@ keyword 는 앞뒤 공백을 지우고 연속 공백을 하나로 줄여 저장�
 
 type 이 사용하지 않는 다른 필드는 무시된다 — 클라이언트가 같은 Form 재사용 가능. 자기 type 의 필수 필드(빈 keyword / null hostId 등) 누락만 400.
 
-**응답 (201 Created):** 생성된 구독 — 폴리모픽 [SubscriptionResponse] 자식 (oneOf 5종).
+**응답 (201 Created):** 생성된 구독 — 폴리모픽 [SubscriptionResponse] 자식 (oneOf 8종).
 클라이언트는 응답의 type 필드로 어떤 자식인지 분기해 해당 필드 접근.
 
 **예외:**
 - 400 INVALID_REQUEST: 자기 type 의 필수 필드 누락 / 50자 초과 또는 글자·숫자 없는 keyword / 동일 (사용자, type, 대상) 중복 구독
-- 404 NOT_FOUND: hostId / companyId 가 존재하지 않는 경우
+- 404 NOT_FOUND: hostId / companyId / volunteerOrganizationId 가 존재하지 않는 경우
 - 401 UNAUTHORIZED: 인증 없음
         """,
     )
@@ -77,6 +84,11 @@ type 이 사용하지 않는 다른 필드는 무시된다 — 클라이언트�
 - `EventTypeSubscriptionResponse`     — { id, type, eventType, createdAt }
 - `JobKeywordSubscriptionResponse`    — { id, type, keyword, createdAt }
 - `JobCompanySubscriptionResponse`    — { id, type, company: { id, name }, createdAt }
+- `VolunteerKeywordSubscriptionResponse` — { id, type, keyword, eligibility, createdAt }
+- `VolunteerOrganizationSubscriptionResponse` — { id, type, volunteerOrganization: { id, name }, eligibility, createdAt }
+- `VolunteerRegionSubscriptionResponse` — { id, type, region, sigungu?, eligibility, createdAt }
+
+봉사 구독(VOLUNTEER_*)은 includeVolunteer=true 이거나 type 으로 고를 때만 준다 (기존 앱은 모르는 type 을 받으면 목록 전체를 버린다).
 
 클라이언트는 원소의 type 필드로 분기해서 자기 type 의 필드를 읽으면 됨.
 페이지네이션은 없음
@@ -89,7 +101,9 @@ type 이 사용하지 않는 다른 필드는 무시된다 — 클라이언트�
     @ResponseStatus(HttpStatus.OK)
     fun getSubscriptions(
         @RequestParam(required = false) type: SubscriptionType?,
-    ): List<SubscriptionResponse> = subscriptionService.getSubscriptions(type)
+        @Parameter(description = "봉사 구독(VOLUNTEER_*)도 함께 받는다 (기본 false)")
+        @RequestParam(defaultValue = "false") includeVolunteer: Boolean,
+    ): List<SubscriptionResponse> = subscriptionService.getSubscriptions(type, includeVolunteer)
 
     @DeleteMapping("{subscriptionId}")
     @Operation(

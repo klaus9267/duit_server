@@ -18,10 +18,14 @@ interface SubscriptionRepository : JpaRepository<Subscription, Long> {
     // 회사 상세의 "새 공고 알림" 상태
     fun findFirstByUserIdAndTypeAndCompanyId(userId: Long, type: SubscriptionType, companyId: Long): Subscription?
 
+    // 봉사 기관 상세의 "모집 알림" 상태
+    fun findFirstByUserIdAndTypeAndVolunteerOrganizationId(userId: Long, type: SubscriptionType, volunteerOrganizationId: Long): Subscription?
+
     // 중복 구독 방지 (SubscriptionService.create 시 사용). 키워드는 KeywordSubscriptionRules 가 단어 묶음으로 비교한다
     fun existsByUserIdAndTypeAndHostId(userId: Long, type: SubscriptionType, hostId: Long): Boolean
     fun existsByUserIdAndTypeAndEventType(userId: Long, type: SubscriptionType, eventType: EventType): Boolean
     fun existsByUserIdAndTypeAndCompanyId(userId: Long, type: SubscriptionType, companyId: Long): Boolean
+    fun existsByUserIdAndTypeAndVolunteerOrganizationId(userId: Long, type: SubscriptionType, volunteerOrganizationId: Long): Boolean
 
     // ─────────────────────────────────────────────────────────────────────
     // 매칭 (행사 승인·채용공고 수집 시 구독자 찾기).
@@ -39,4 +43,8 @@ interface SubscriptionRepository : JpaRepository<Subscription, Long> {
 
     @EntityGraph(attributePaths = ["user", "user.admin", "company"])
     fun findAllByTypeAndCompanyIdIn(type: SubscriptionType, companyIds: Collection<Long>): List<Subscription>
+
+    /** 봉사 구독 전체 (새 봉사 카드를 메모리에서 맞춘다. 구독 수가 카드 수보다 훨씬 적다) */
+    @EntityGraph(attributePaths = ["user", "user.admin", "volunteerOrganization"])
+    fun findAllByTypeIn(types: Collection<SubscriptionType>): List<Subscription>
 }

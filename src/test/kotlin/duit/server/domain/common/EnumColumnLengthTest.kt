@@ -2,6 +2,8 @@ package duit.server.domain.common
 
 import duit.server.domain.alarm.entity.Alarm
 import duit.server.domain.alarm.entity.AlarmType
+import duit.server.domain.common.quota.ExternalApi
+import duit.server.domain.common.quota.ExternalApiDailyUsage
 import duit.server.domain.event.entity.EventType
 import duit.server.domain.job.entity.AddressLocation
 import duit.server.domain.job.entity.AddressLocationStatus
@@ -11,6 +13,15 @@ import duit.server.domain.location.entity.LocationUsageLog
 import duit.server.domain.location.entity.LocationUsagePurpose
 import duit.server.domain.subscription.entity.Subscription
 import duit.server.domain.subscription.entity.SubscriptionType
+import duit.server.domain.volunteer.entity.VolunteerCategory
+import duit.server.domain.volunteer.entity.VolunteerEligibility
+import duit.server.domain.volunteer.entity.VolunteerLocationPrecision
+import duit.server.domain.volunteer.entity.VolunteerPosting
+import duit.server.domain.volunteer.entity.VolunteerProgram
+import duit.server.domain.volunteer.entity.VolunteerSource
+import duit.server.domain.volunteer.entity.VolunteerStatus
+import duit.server.domain.volunteer.entity.VolunteerSyncState
+import duit.server.domain.volunteer.entity.VolunteerSyncTask
 import jakarta.persistence.Column
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
@@ -52,6 +63,22 @@ class EnumColumnLengthTest {
     @Test
     fun `LocationUsagePurpose 이름이 모두 location_usage_logs_purpose 선언 길이 안에 들어간다`() =
         assertFitsInColumn(LocationUsageLog::class.java, "purpose", LocationUsagePurpose.entries.map { it.name })
+
+    @Test
+    fun `봉사 enum 이름이 모두 각 컬럼 선언 길이 안에 들어간다`() {
+        val category = VolunteerCategory.entries.map { it.name }
+        val status = VolunteerStatus.entries.map { it.name }
+        assertFitsInColumn(VolunteerProgram::class.java, "category", category)
+        assertFitsInColumn(VolunteerProgram::class.java, "categoryOverride", category)
+        assertFitsInColumn(VolunteerProgram::class.java, "status", status)
+        assertFitsInColumn(VolunteerProgram::class.java, "locationPrecision", VolunteerLocationPrecision.entries.map { it.name })
+        assertFitsInColumn(VolunteerPosting::class.java, "category", category)
+        assertFitsInColumn(VolunteerPosting::class.java, "status", status)
+        assertFitsInColumn(VolunteerPosting::class.java, "source", VolunteerSource.entries.map { it.name })
+        assertFitsInColumn(VolunteerSyncState::class.java, "task", VolunteerSyncTask.entries.map { it.name })
+        assertFitsInColumn(ExternalApiDailyUsage::class.java, "api", ExternalApi.entries.map { it.name })
+        assertFitsInColumn(Subscription::class.java, "eligibility", VolunteerEligibility.entries.map { it.name })
+    }
 
     private fun assertFitsInColumn(entity: Class<*>, fieldName: String, names: List<String>) {
         val declaredLength = entity.getDeclaredField(fieldName)

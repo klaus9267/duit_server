@@ -21,7 +21,7 @@ class SubscriptionService(
         factories.associateBy { it.type }
 
     init {
-        val missing = SubscriptionType.values().toSet() - factoryByType.keys
+        val missing = SubscriptionType.entries.toSet() - factoryByType.keys
         check(missing.isEmpty()) { "SubscriptionFactory 누락: $missing" }
     }
 
@@ -33,11 +33,12 @@ class SubscriptionService(
         return factory.toResponse(saved)
     }
 
-    fun getSubscriptions(type: SubscriptionType?): List<SubscriptionResponse> {
+    /** 봉사 구독은 [includeVolunteer] 이거나 type 으로 고른 경우에만 준다 (모르는 type 을 받으면 목록을 버리는 옛 앱) */
+    fun getSubscriptions(type: SubscriptionType?, includeVolunteer: Boolean = false): List<SubscriptionResponse> {
         val userId = securityUtil.getCurrentUserId()
         val subscriptions = type
             ?.let { subscriptionRepository.findAllByUserIdAndTypeOrderByIdDesc(userId, it) }
-            ?: subscriptionRepository.findAllByUserIdOrderByIdDesc(userId)
+            ?: subscriptionRepository.findAllByUserIdOrderByIdDesc(userId).filter { includeVolunteer || !it.type.isVolunteer }
         return subscriptions.map { factoryByType.getValue(it.type).toResponse(it) }
     }
 

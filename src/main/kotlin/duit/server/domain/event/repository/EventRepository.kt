@@ -2,6 +2,8 @@ package duit.server.domain.event.repository
 
 import duit.server.domain.event.dto.EventSearchFilter
 import duit.server.domain.event.entity.Event
+import duit.server.domain.event.entity.EventStatus
+import duit.server.domain.event.entity.EventType
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.EntityGraph
@@ -94,6 +96,9 @@ interface EventRepository : JpaRepository<Event, Long>, EventRepositoryCustom {
 
     @EntityGraph(attributePaths = ["view"])
     fun findAllByIdInAndThumbnailNotNull(ids: List<Long>): List<Event>
+
+    /** 봉사 피드에 옮길 행사 (승인된 봉사 행사) */
+    fun findAllByEventTypeAndStatusNot(eventType: EventType, status: EventStatus): List<Event>
 
     @Query(
         """

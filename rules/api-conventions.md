@@ -430,3 +430,18 @@ fun createEvent(
 - 지도 영역 검색·마커 표시는 하지 않는다 (좌표 표시 금지, 추후 과제)
 - 로그인한 상태로 위치 조건을 쓰면 컨트롤러가 검색 전에 `LocationUsageService.recordCurrentUser` 로 이용사실을 남긴다 (위치정보법). 로그인하지 않은 요청은 특정 개인을 알 수 없어 남기지 않는다
 - `DISTANCE` 정렬은 같은 100m 구간 안에서 ID 최신순이다. 커서에는 구간과 ID 가 들어 있다
+### 봉사 피드 (2026-12-20~)
+- 봉사는 행사 경로가 아니라 따로 모은다: `api/v1/volunteers`(공개), `api/v1/volunteer-bookmarks`(인증), `api/v1/admin/volunteers`(`@RequireAdmin(allowApiKey = true)`, 서퍼 API 키 가능)
+- `GET /api/v1/volunteers` : `CursorPageResponse<VolunteerSummaryResponse>`. 정렬 `DEADLINE`(기본, 마감 임박순)·`LATEST`(최근 올라온 순)·`DISTANCE`(`latitude`·`longitude` 필수, `radiusKm` 1~100 기본 20). 커서는 정렬마다 다르다 (정렬을 바꾸면 처음부터, 다른 정렬의 커서는 400)
+  - 필터: `categories`(기본 NURSING·MEDICAL_SITE·HEALTH_CAMPAIGN), `eligibility`(ALL·NURSING_STUDENT·NURSE — 내 자격으로 지원할 수 없는 봉사를 뺀다), `regions`, `sigungu`(regions 를 하나만 골랐을 때), `dates`(활동일, 31개까지), `weekdays`, `timeSlots`, `online`, `keyword`(2~50자, 제목·기관), `organizationId`, `includeUpcoming`(기본 true)
+  - 청소년만 받는 봉사, 관리자가 숨긴 카드는 나오지 않는다. 로그인하면 `isBookmarked`
+  - 요일·시간대는 아는 회차만 합친 값이다. 모르는 카드(null)는 요일·시간대 필터에 나오지 않는다
+- `GET /api/v1/volunteers/{programId}` : 카드 + 본문·자격 요건·회차 목록(지난 회차 포함, 신청 링크 `applyUrl`)·AI 정리·DU-IT 행사(`event`, `EventResponse`). 숨긴 카드 404. 마감한 카드는 볼 수 있다
+- `GET /api/v1/volunteers/organizations?keyword&size` : 기관 검색 (키워드 없으면 모집 중 카드가 많은 순). `GET .../organizations/{id}` : 기관 + 카드(최대 50) + 로그인 사용자의 `VOLUNTEER_ORGANIZATION` 구독 ID
+- 북마크 `POST /api/v1/volunteer-bookmarks/{programId}` 토글 → `{programId, isBookmarked}`. `GET /api/v1/volunteer-bookmarks?cursor&size` 최근 북마크 순
+- 구독: `POST /api/v1/subscriptions` 에 `VOLUNTEER_KEYWORD`(keyword)·`VOLUNTEER_ORGANIZATION`(volunteerOrganizationId)·`VOLUNTEER_REGION`(region, sigungu 선택) + `eligibility`(기본 ALL). 같은 지역(시군구까지)·같은 기관은 중복 400
+- **옛 앱 호환**: 앱은 모르는 구독 type·알람 대상을 만나면 목록 전체를 버리거나 빈 칸을 그린다. 그래서 봉사 구독은 `GET /api/v1/subscriptions?includeVolunteer=true`(또는 type 지정)일 때만, 봉사 알람은 `GET /api/v2/alarms?includeVolunteer=true` 일 때만 준다. 알람 대상은 `targetType=VOLUNTEER_PROGRAM`, `volunteerProgram`(카드 요약)
+- 봉사 알림: 새로 열린 카드를 구독자에게 사용자당 카드마다 한 건 (사유 기관 > 키워드 > 지역, 구독의 eligibility 로 자격이 맞는 것만). 지역 구독은 간호·의료 현장만. DU-IT 행사로 이미 알림을 받은 사람은 건너뛴다. 북마크한 카드는 내일 마감(아침 9시)·다시 열림을 알린다 (푸시·북마크 알림을 켠 사람). 푸시 데이터 `volunteerProgramId`(+ DU-IT 행사면 `eventId`), 묶음 푸시 `tab=volunteer`
+- 서퍼 AI 정리: `GET /api/v1/admin/volunteers/enrichments/pending?promptVersion&limit` → 같은 본문(`contentKey`)은 한 번만. `PUT /api/v1/admin/volunteers/enrichments` 로 결과를 넣으면 그 본문을 쓰는 카드의 요약·자격 칩이 바뀐다. 지금 공고에 없는 contentKey 는 저장하지 않고 돌려준다
+- 서퍼 중복 확인: `GET /api/v1/admin/volunteers/matches?url|title&hostName` — 1365·VMS 공고 링크나 제목으로 피드의 카드를 찾는다. 있어도 행사는 올려도 된다 (다음 수집이 같은 카드에 묶는다)
+- 운영: `GET .../sync-status`(작업별 마지막 실행·오류, 오늘 API 사용량, 출처별 공고 수), `POST .../sync/{task}`(뒤에서 실행, 202), `PATCH .../programs/{id}/hidden`, `PATCH .../programs/{id}/category`(null 이면 고정 해제), `POST .../programs/{id}/merge`, `POST .../postings/{id}/detach`
