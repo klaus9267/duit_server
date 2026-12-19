@@ -1,0 +1,41 @@
+#!/bin/bash
+# DuIt MySQL 백업: mysqldump | gzip | age(공개키) 로 바로 암호화해 저장한다. 평문은 디스크에 남지 않는다.
+# 복호화 키는 이 서버에 두지 않는다. 복원: age -d -i <키 파일> <백업>.sql.gz.age | gunzip | mysql ...
+set -euo pipefail
+umask 077
+
+ENV_FILE=${ENV_FILE:-/home/vagom/duit-server/.env}
+RECIPIENTS=${RECIPIENTS:-/etc/duit-backup/recipients.txt}
+BACKUP_DIR=${BACKUP_DIR:-/var/backups/duit-mysql}
+CONTAINER=${CONTAINER:-duit-mysql-prod}
+KEEP=${KEEP:-7}
+
+env_value() { grep -m1 "^$1=" "$ENV_FILE" | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"; }
+
+notify_failure() {
+  local url
+  url=$(env_value DISCORD_ERROR_WEBHOOK_URL || true)
+  [ -n "$url" ] && curl -fsS -m 10 -H 'Content-Type: application/json' \
+    -d "{\"content\":\"DB 백업 실패: $(hostname) $(date '+%F %T %Z')\"}" "$url" >/dev/null || true
+}
+trap 'rm -f "${TMP:-}"; notify_failure' ERR
+
+DB_NAME=$(env_value DB_NAME)
+DB_USERNAME=$(env_value DB_USERNAME)
+MYSQL_PWD=$(env_value DB_PASSWORD)
+export MYSQL_PWD
+
+mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
+OUT="$BACKUP_DIR/$(date +%Y%m%d%H%M).$DB_NAME.sql.gz.age"
+TMP="$OUT.partial"
+
+# 비밀번호는 명령줄이 아니라 환경변수로 넘긴다 (docker exec -e 이름만 주면 현재 환경의 값을 쓴다)
+docker exec -e MYSQL_PWD "$CONTAINER" mysqldump -u"$DB_USERNAME" \
+    --single-transaction --quick --no-tablespaces --routines --triggers --events --set-gtid-purged=OFF "$DB_NAME" \
+  | gzip -6 \
+  | age -R "$RECIPIENTS" -o "$TMP"
+mv "$TMP" "$OUT"
+
+ls -1t "$BACKUP_DIR"/*.sql.gz.age | tail -n +$((KEEP + 1)) | xargs -r rm -f --
+echo "backup ok: $OUT ($(stat -c %s "$OUT") bytes)"

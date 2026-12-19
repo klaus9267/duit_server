@@ -1,0 +1,10 @@
+[Unit]
+Description=DuIt MySQL 암호화 백업 (mysqldump | gzip | age)
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/duit-mysql-backup
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
