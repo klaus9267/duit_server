@@ -1,6 +1,7 @@
 package duit.server.infrastructure.external.discord
 
 import duit.server.domain.event.entity.Event
+import duit.server.infrastructure.external.discord.dto.AdminLoginCodeNotice
 import duit.server.infrastructure.external.discord.dto.AdminLoginNotice
 import duit.server.infrastructure.external.discord.dto.DiscordEmbed
 import duit.server.infrastructure.external.discord.dto.DiscordField
@@ -31,6 +32,9 @@ class DiscordService(
 
     @Value("\${discord.webhook.admin-login.url:}")
     private val discordAdminLoginWebhookUrl: String? = null
+
+    @Value("\${discord.webhook.admin-login-code.url:}")
+    private val discordAdminLoginCodeWebhookUrl: String? = null
 
     fun sendNewEventNotification(event: Event) {
         if (discordAlarmWebhookUrl.isNullOrBlank()) {
@@ -178,9 +182,58 @@ class DiscordService(
         }
     }
 
+    fun isAdminLoginCodeConfigured(): Boolean = !discordAdminLoginCodeWebhookUrl.isNullOrBlank()
+
+    /** 관리자 로그인 인증 코드. 관리자만 볼 수 있는 채널의 웹훅이어야 한다. 로그인 응답을 기다리게 하지 않도록 비동기로 보낸다 */
+    fun sendAdminLoginCode(notice: AdminLoginCodeNotice) {
+        val webhookUrl = discordAdminLoginCodeWebhookUrl?.takeIf { it.isNotBlank() }
+            ?: return logger.error("Discord admin-login-code webhook URL is not configured. Login code was not sent.")
+
+        CompletableFuture.runAsync {
+            try {
+                restClient.post()
+                    .uri(webhookUrl)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(createAdminLoginCodeMessage(notice))
+                    .retrieve()
+                    .toBodilessEntity()
+            } catch (e: Exception) {
+                logger.error("Failed to send admin login code to Discord", e)
+            }
+        }
+    }
+
+    // 코드는 알림 미리보기에서도 보이도록 content 에 둔다
+    private fun createAdminLoginCodeMessage(notice: AdminLoginCodeNotice): DiscordWebhookMessage =
+        DiscordWebhookMessage(
+            content = "🔑 관리자 로그인 인증 코드 `${notice.code}`",
+            username = "DU-IT Admin Login",
+            embeds = listOf(
+                DiscordEmbed(
+                    title = "🔑 관리자 로그인 인증 코드",
+                    description = """
+                        ## ${notice.code}
+                        ${notice.expiresAt.format(DateTimeFormatter.ofPattern("HH:mm:ss"))}까지 로그인 화면에 입력하세요.
+                        본인이 요청하지 않았다면 비밀번호가 유출된 것입니다. 코드를 입력하지 말고 비밀번호를 바꾸세요.
+                    """.trimIndent(),
+                    color = 0x3B82F6,
+                    fields = listOf(
+                        DiscordField(name = "관리자 ID", value = "`${notice.adminId}`", inline = true),
+                        DiscordField(name = "IP", value = "`${notice.ip}`", inline = true),
+                        DiscordField(name = "요청 시각", value = notice.requestedAt.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")), inline = true),
+                        DiscordField(name = "User-Agent", value = "```\n${sanitizeUserAgent(notice.userAgent)}\n```", inline = false),
+                    ),
+                    timestamp = notice.requestedAt.atZone(ZoneId.of("Asia/Seoul")).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+                )
+            )
+        )
+
+    // User-Agent 는 요청자가 정하는 값이라 길이를 자르고 코드 블록 안에 넣는다
+    private fun sanitizeUserAgent(userAgent: String?): String =
+        userAgent?.replace("`", "'")?.take(200)?.takeIf { it.isNotBlank() } ?: "(없음)"
+
     private fun createAdminLoginMessage(notice: AdminLoginNotice): DiscordWebhookMessage {
-        // User-Agent 는 요청자가 정하는 값이라 길이를 자르고 코드 블록 안에 넣는다
-        val userAgent = notice.userAgent?.replace("`", "'")?.take(200)?.takeIf { it.isNotBlank() } ?: "(없음)"
+        val userAgent = sanitizeUserAgent(notice.userAgent)
         return DiscordWebhookMessage(
             username = "DU-IT Admin Login",
             embeds = listOf(

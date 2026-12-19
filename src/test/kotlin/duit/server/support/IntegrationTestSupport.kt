@@ -40,6 +40,11 @@ abstract class IntegrationTestSupport {
         cacheManager.cacheNames.forEach { cacheManager.getCache(it)?.clear() }
     }
 
+    /** 사용자 토큰 (소셜 로그인). 관리자인 사용자여도 관리자 API 는 403 */
     protected fun authHeader(userId: Long): String =
         "Bearer ${jwtTokenProvider.createAccessToken(userId)}"
+
+    /** 관리자 토큰 (관리자 로그인). 관리자 API 를 부를 때 쓴다 */
+    protected fun adminAuthHeader(userId: Long): String =
+        "Bearer ${jwtTokenProvider.createAdminAccessToken(userId)}"
 }

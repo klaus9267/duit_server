@@ -2,14 +2,28 @@ package duit.server.domain.admin.service
 
 import duit.server.application.security.JwtTokenProvider
 import duit.server.domain.admin.dto.AdminLoginResponse
+import duit.server.domain.admin.dto.AdminLoginVerifyResponse
+import duit.server.domain.admin.entity.Admin
+import duit.server.domain.admin.entity.AdminLoginChallenge
+import duit.server.domain.admin.entity.AdminTrustedDevice
+import duit.server.domain.admin.repository.AdminLoginChallengeRepository
 import duit.server.domain.admin.repository.AdminRepository
+import duit.server.domain.admin.repository.AdminTrustedDeviceRepository
 import duit.server.domain.admin.repository.BannedIpRepository
 import duit.server.domain.auth.dto.LoginClient
+import duit.server.infrastructure.external.discord.dto.AdminLoginCodeNotice
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Duration
+import java.time.LocalDateTime
 
+/**
+ * 관리자 로그인. 비밀번호가 맞아도 신뢰 기기가 아니면 Discord(관리자만 보는 채널)로 보낸 6자리 인증 코드까지 확인해야 관리자 토큰을 준다.
+ * 인증 코드를 확인한 브라우저에는 기기 토큰을 주고, 그 기기 토큰을 함께 보내면 DEVICE_TRUST_PERIOD 동안 인증 코드 없이 로그인한다.
+ */
 @Service
 @Transactional(readOnly = true)
 class AdminAuthService(
@@ -19,30 +33,124 @@ class AdminAuthService(
     private val passwordEncoder: PasswordEncoder,
     private val jwtTokenProvider: JwtTokenProvider,
     private val adminLoginAlert: AdminLoginAlert,
+    private val challengeRepository: AdminLoginChallengeRepository,
+    private val trustedDeviceRepository: AdminTrustedDeviceRepository,
+    private val loginCodeSender: AdminLoginCodeSender,
+    @Value("\${admin.login-code.enabled:true}")
+    private val loginCodeEnabled: Boolean,
 ) {
 
     private val logger = LoggerFactory.getLogger(AdminAuthService::class.java)
 
+    init {
+        require(!loginCodeEnabled || loginCodeSender.isConfigured()) {
+            "관리자 로그인 인증 코드를 보낼 Discord 웹훅(DISCORD_ADMIN_LOGIN_CODE_WEBHOOK_URL)이 없습니다. 인증 코드를 끄려면 ADMIN_LOGIN_CODE_ENABLED=false"
+        }
+    }
+
     @Transactional
-    fun login(adminId: String, password: String, client: LoginClient): AdminLoginResponse {
-        // 1. IP 차단 확인
-        bannedIpRepository.findByIpAddress(client.ip)
+    fun login(adminId: String, password: String, deviceToken: String?, client: LoginClient): AdminLoginResponse {
+        checkNotBanned(client.ip)
+        val admin = authenticate(adminId, password, client.ip)
+        val now = LocalDateTime.now()
+        return when {
+            !loginCodeEnabled -> AdminLoginResponse.authenticated(issueAccessToken(admin, client, AdminLoginMethod.PASSWORD))
+            isTrustedDevice(admin, deviceToken, now) ->
+                AdminLoginResponse.authenticated(issueAccessToken(admin, client, AdminLoginMethod.TRUSTED_DEVICE))
+            else -> requestLoginCode(admin, client, now)
+        }
+    }
+
+    // 틀린 코드의 시도 횟수는 400 응답이어도 커밋해 남긴다
+    @Transactional(noRollbackFor = [IllegalArgumentException::class])
+    fun verifyLoginCode(challengeToken: String, code: String, client: LoginClient): AdminLoginVerifyResponse {
+        checkNotBanned(client.ip)
+        val now = LocalDateTime.now()
+        val challenge = challengeRepository.findForUpdateByTokenHash(AdminLoginSecrets.hash(challengeToken))
+            ?.takeIf { it.isUsable(now) }
+            ?: throw IllegalArgumentException("인증 시간이 지났거나 이미 쓴 요청입니다. 처음부터 다시 로그인해 주세요")
+
+        if (!challenge.matches(AdminLoginSecrets.codeHash(challengeToken, code))) {
+            challenge.recordFailure()
+            bannedIpService.handleLoginFailure(client.ip)
+            throw IllegalArgumentException(
+                challenge.remainingAttempts.takeIf { it > 0 }
+                    ?.let { "인증 코드가 일치하지 않습니다 (남은 시도 ${it}회)" }
+                    ?: "인증 코드가 일치하지 않습니다. 처음부터 다시 로그인해 주세요"
+            )
+        }
+
+        challenge.markVerified(now)
+        val deviceToken = AdminLoginSecrets.newToken()
+        trustedDeviceRepository.save(
+            AdminTrustedDevice(
+                admin = challenge.admin,
+                tokenHash = AdminLoginSecrets.hash(deviceToken),
+                ipAddress = client.ip,
+                userAgent = client.userAgent?.take(USER_AGENT_MAX_LENGTH),
+                expiresAt = now.plus(DEVICE_TRUST_PERIOD),
+            )
+        )
+        return AdminLoginVerifyResponse(
+            accessToken = issueAccessToken(challenge.admin, client, AdminLoginMethod.LOGIN_CODE),
+            deviceToken = deviceToken,
+        )
+    }
+
+    private fun checkNotBanned(ip: String) {
+        bannedIpRepository.findByIpAddress(ip)
             ?.takeIf { it.isBanned }
             ?.let { throw IllegalStateException("IP가 차단되었습니다. 관리자에게 문의하세요.") }
+    }
 
-        // 2. 관리자 조회 및 비밀번호 검증 (아이디/비밀번호 오류 구분 불가)
-        val admin = findUniqueAdmin(adminId)
+    // 아이디/비밀번호 오류는 구분하지 않는다
+    private fun authenticate(adminId: String, password: String, ip: String): Admin =
+        findUniqueAdmin(adminId)
             ?.takeIf { passwordEncoder.matches(password, it.password) }
             ?: run {
-                bannedIpService.handleLoginFailure(client.ip)
+                bannedIpService.handleLoginFailure(ip)
                 throw IllegalArgumentException("아이디 또는 비밀번호가 일치하지 않습니다")
             }
 
-        // 3. 로그인 성공 - JWT 발급, 알림
-        val token = jwtTokenProvider.createAccessToken(admin.user.id!!)
-        adminLoginAlert.onAdminLogin(admin, client)
-        return AdminLoginResponse(token)
+    private fun isTrustedDevice(admin: Admin, deviceToken: String?, now: LocalDateTime): Boolean =
+        deviceToken?.takeIf { it.isNotBlank() }
+            ?.let { trustedDeviceRepository.findByTokenHash(AdminLoginSecrets.hash(it)) }
+            ?.trusts(admin, now)
+            ?: false
+
+    // 비밀번호를 아는 쪽이 코드를 계속 받아 채널을 채우거나 코드를 맞혀 보지 못하도록 관리자마다 요청 수를 제한한다
+    private fun requestLoginCode(admin: Admin, client: LoginClient, now: LocalDateTime): AdminLoginResponse {
+        check(challengeRepository.countByAdminAndCreatedAtAfter(admin, now.minus(CODE_REQUEST_WINDOW)) < MAX_CODE_REQUESTS_PER_WINDOW) {
+            "인증 코드를 너무 자주 요청했습니다. 잠시 후 다시 시도해 주세요"
+        }
+        val challengeToken = AdminLoginSecrets.newToken()
+        val code = AdminLoginSecrets.newCode()
+        val challenge = challengeRepository.save(
+            AdminLoginChallenge(
+                admin = admin,
+                tokenHash = AdminLoginSecrets.hash(challengeToken),
+                codeHash = AdminLoginSecrets.codeHash(challengeToken, code),
+                ipAddress = client.ip,
+                userAgent = client.userAgent?.take(USER_AGENT_MAX_LENGTH),
+                expiresAt = now.plus(CODE_VALIDITY),
+            )
+        )
+        loginCodeSender.sendAfterCommit(
+            AdminLoginCodeNotice(
+                adminId = admin.adminId,
+                code = code,
+                ip = client.ip,
+                userAgent = client.userAgent,
+                requestedAt = now,
+                expiresAt = challenge.expiresAt,
+            )
+        )
+        return AdminLoginResponse.verificationRequired(challengeToken, CODE_VALIDITY.seconds)
     }
+
+    private fun issueAccessToken(admin: Admin, client: LoginClient, method: AdminLoginMethod): String =
+        jwtTokenProvider.createAdminAccessToken(admin.user.id!!)
+            .also { adminLoginAlert.onAdminLogin(admin, client, method) }
 
     // admin_id 에 unique 제약이 없는 DB 에서 같은 ID 의 행이 둘 이상이면 어느 계정인지 알 수 없으므로 로그인을 거부한다
     private fun findUniqueAdmin(adminId: String) =
@@ -50,4 +158,12 @@ class AdminAuthService(
             if (candidates.size > 1) logger.warn("중복된 관리자 ID 로 로그인 시도: 일치하는 행 {}개", candidates.size)
             candidates.singleOrNull()
         }
+
+    companion object {
+        val CODE_VALIDITY: Duration = Duration.ofMinutes(5)
+        val DEVICE_TRUST_PERIOD: Duration = Duration.ofDays(30)
+        val CODE_REQUEST_WINDOW: Duration = Duration.ofMinutes(10)
+        const val MAX_CODE_REQUESTS_PER_WINDOW = 5
+        private const val USER_AGENT_MAX_LENGTH = 500
+    }
 }

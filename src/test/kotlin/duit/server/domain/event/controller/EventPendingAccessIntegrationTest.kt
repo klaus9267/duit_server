@@ -87,7 +87,7 @@ class EventPendingAccessIntegrationTest : IntegrationTestSupport() {
         fun `관리자는 승인 대기 행사를 본다`() {
             mockMvc.perform(
                 get("/api/v2/events").param("statusGroup", "PENDING")
-                    .header(HttpHeaders.AUTHORIZATION, authHeader(adminUser.id!!))
+                    .header(HttpHeaders.AUTHORIZATION, adminAuthHeader(adminUser.id!!))
             )
                 .andExpect(status().isOk)
                 .andExpect(jsonPath("$.content.length()").value(1))
@@ -144,7 +144,7 @@ class EventPendingAccessIntegrationTest : IntegrationTestSupport() {
         fun `승인 대기 행사는 관리자에게 보인다`() {
             mockMvc.perform(
                 get("/api/v2/events/{id}", pendingEvent.id)
-                    .header(HttpHeaders.AUTHORIZATION, authHeader(adminUser.id!!))
+                    .header(HttpHeaders.AUTHORIZATION, adminAuthHeader(adminUser.id!!))
             )
                 .andExpect(status().isOk)
                 .andExpect(jsonPath("$.eventStatus").value("PENDING"))

@@ -99,7 +99,7 @@ class EventWithoutPeriodIntegrationTest : IntegrationTestSupport() {
             val body = mockMvc.perform(
                 multipart("/api/v1/events/admin")
                     .file(eventData("recruitmentStartAt" to "2031-11-01T09:00:00", "recruitmentEndAt" to "2031-11-30T23:59:00"))
-                    .header("Authorization", authHeader(admin.id!!))
+                    .header("Authorization", adminAuthHeader(admin.id!!))
             )
                 .andExpect(status().isCreated)
                 .andExpect(jsonPath("$.startAt").value(null as Any?))
@@ -130,7 +130,7 @@ class EventWithoutPeriodIntegrationTest : IntegrationTestSupport() {
             mockMvc.perform(
                 multipart("/api/v1/events/admin")
                     .file(eventData("recruitmentStartAt" to "2031-11-01T09:00:00"))
-                    .header("Authorization", authHeader(admin.id!!))
+                    .header("Authorization", adminAuthHeader(admin.id!!))
             )
                 .andExpect(status().isBadRequest)
                 .andExpect(jsonPath("$.fieldErrors[*].message", hasItem("행사 기간이 없으면 모집 마감일은 필수입니다")))
@@ -141,7 +141,7 @@ class EventWithoutPeriodIntegrationTest : IntegrationTestSupport() {
             mockMvc.perform(
                 multipart("/api/v1/events/admin")
                     .file(eventData("endAt" to "2031-12-01T18:00:00", "recruitmentEndAt" to "2031-11-30T23:59:00"))
-                    .header("Authorization", authHeader(admin.id!!))
+                    .header("Authorization", adminAuthHeader(admin.id!!))
             )
                 .andExpect(status().isBadRequest)
                 .andExpect(
@@ -155,7 +155,7 @@ class EventWithoutPeriodIntegrationTest : IntegrationTestSupport() {
                 multipart("/api/v1/events/{eventId}", conference.id!!)
                     .file(eventData("title" to "행사기간 지운 학술대회", "recruitmentEndAt" to "2031-11-30T23:59:00"))
                     .with { it.method = "PUT"; it }
-                    .header("Authorization", authHeader(admin.id!!))
+                    .header("Authorization", adminAuthHeader(admin.id!!))
             )
                 .andExpect(status().isOk)
                 .andExpect(jsonPath("$.startAt").value(null as Any?))

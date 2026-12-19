@@ -45,6 +45,11 @@ spring:
       password: ${REDIS_PASSWORD}
       timeout: 3000
 
+# 관리자 로그인 인증 코드: 로컬은 기본으로 끈다. 켜려면 ADMIN_LOGIN_CODE_ENABLED=true 와 DISCORD_ADMIN_LOGIN_CODE_WEBHOOK_URL
+admin:
+  login-code:
+    enabled: ${ADMIN_LOGIN_CODE_ENABLED:false}
+
 # 파일 스토리지 설정 (로컬)
 file:
   upload-dir: C:/temp/duit-uploads

@@ -17,7 +17,7 @@ class AdminEndpointAccessTest : IntegrationTestSupport() {
     @Qualifier("requestMappingHandlerMapping")
     private lateinit var handlerMapping: RequestMappingHandlerMapping
 
-    private val openAdminEndpoints = setOf("POST /api/v1/admin/auth/login")
+    private val openAdminEndpoints = setOf("POST /api/v1/admin/auth/login", "POST /api/v1/admin/auth/login/verify")
 
     private val adminEndpoints: Map<String, Boolean> by lazy {
         handlerMapping.handlerMethods

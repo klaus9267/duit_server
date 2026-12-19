@@ -54,23 +54,28 @@ class AdminAuthorizationInterceptorTest {
     private fun handlerMethod(method: Method): HandlerMethod =
         HandlerMethod(AnnotatedHandlers(), method)
 
-    private fun authenticate(userId: Any?) {
+    /** 기본은 사용자 토큰(소셜 로그인)과 같은 권한 */
+    private fun authenticate(principal: Any?, vararg roles: String = arrayOf("ROLE_USER")) {
         SecurityContextHolder.getContext().authentication =
             UsernamePasswordAuthenticationToken(
-                userId,
+                principal,
                 null,
-                listOf(SimpleGrantedAuthority("ROLE_USER")),
+                roles.map(::SimpleGrantedAuthority),
             )
     }
+
+    /** 관리자 로그인으로 받은 토큰과 같은 권한 */
+    private fun authenticateWithAdminToken(userId: Long) =
+        authenticate(userId, "ROLE_USER", JwtTokenProvider.ROLE_ADMIN)
 
     @Nested
     @DisplayName("@RequireAdmin 이 붙은 핸들러")
     inner class WithAnnotation {
 
         @Test
-        @DisplayName("관리자면 통과한다 (true 반환)")
+        @DisplayName("관리자 토큰을 가진 관리자면 통과한다 (true 반환)")
         fun passesWhenAdmin() {
-            authenticate(42L)
+            authenticateWithAdminToken(42L)
             every { adminRepository.existsByUserId(42L) } returns true
 
             val result = interceptor.preHandle(request, response, handlerMethod(adminAnnotatedMethod))
@@ -80,15 +85,28 @@ class AdminAuthorizationInterceptorTest {
         }
 
         @Test
-        @DisplayName("관리자가 아니면 AccessDeniedException 을 던진다")
+        @DisplayName("관리자 토큰이어도 관리자가 아니면 AccessDeniedException 을 던진다")
         fun deniesWhenNotAdmin() {
-            authenticate(42L)
+            authenticateWithAdminToken(42L)
             every { adminRepository.existsByUserId(42L) } returns false
 
             val ex = assertThrows<AccessDeniedException> {
                 interceptor.preHandle(request, response, handlerMethod(adminAnnotatedMethod))
             }
             assertEquals("관리자 권한이 필요합니다.", ex.message)
+        }
+
+        @Test
+        @DisplayName("관리자인 사용자여도 사용자 토큰이면 관리자 조회 없이 AccessDeniedException 을 던진다")
+        fun deniesUserTokenOfAdmin() {
+            authenticate(42L)
+            every { adminRepository.existsByUserId(42L) } returns true
+
+            val ex = assertThrows<AccessDeniedException> {
+                interceptor.preHandle(request, response, handlerMethod(adminAnnotatedMethod))
+            }
+            assertEquals("관리자 로그인이 필요합니다.", ex.message)
+            verify(exactly = 0) { adminRepository.existsByUserId(any()) }
         }
 
         @Test

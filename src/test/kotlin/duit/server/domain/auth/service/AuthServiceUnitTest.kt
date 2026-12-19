@@ -1,9 +1,7 @@
 package duit.server.domain.auth.service
 
 import duit.server.application.security.JwtTokenProvider
-import duit.server.domain.admin.service.AdminLoginAlert
 import duit.server.domain.auth.dto.FirebaseTokenClaims
-import duit.server.domain.auth.dto.LoginClient
 import duit.server.domain.user.dto.UserResponse
 import duit.server.domain.user.entity.ProviderType
 import duit.server.domain.user.entity.User
@@ -16,9 +14,6 @@ import org.junit.jupiter.api.Assertions.*
 
 @DisplayName("AuthService 단위 테스트")
 class AuthServiceUnitTest {
-
-    private val adminLoginAlert: AdminLoginAlert = mockk(relaxed = true)
-    private val client = LoginClient("203.0.113.1", "test-agent")
 
     @Nested
     @DisplayName("socialLogin")
@@ -40,14 +35,14 @@ class AuthServiceUnitTest {
                 jwtTokenProvider = mockk()
                 userRepository = mockk()
                 userService = mockk()
-                authService = AuthService(firebaseTokenVerifier, jwtTokenProvider, userRepository, userService, adminLoginAlert)
+                authService = AuthService(firebaseTokenVerifier, jwtTokenProvider, userRepository, userService)
             }
 
             @Test
             @DisplayName("빈 문자열 - IllegalArgumentException 발생")
             fun emptyTokenThrowsException() {
                 val exception = assertThrows<IllegalArgumentException> {
-                    authService.socialLogin("", client)
+                    authService.socialLogin("")
                 }
                 assertTrue(exception.message!!.contains("ID 토큰이 비어있습니다"))
             }
@@ -56,7 +51,7 @@ class AuthServiceUnitTest {
             @DisplayName("null 문자열 - IllegalArgumentException 발생")
             fun nullStringThrowsException() {
                 val exception = assertThrows<IllegalArgumentException> {
-                    authService.socialLogin("null", client)
+                    authService.socialLogin("null")
                 }
                 assertTrue(exception.message!!.contains("ID 토큰이 비어있습니다"))
             }
@@ -65,7 +60,7 @@ class AuthServiceUnitTest {
             @DisplayName("공백만 있는 문자열 - IllegalArgumentException 발생")
             fun blankTokenThrowsException() {
                 val exception = assertThrows<IllegalArgumentException> {
-                    authService.socialLogin("   ", client)
+                    authService.socialLogin("   ")
                 }
                 assertTrue(exception.message!!.contains("ID 토큰이 비어있습니다"))
             }
@@ -77,7 +72,7 @@ class AuthServiceUnitTest {
                 every { firebaseTokenVerifier.verifyIdToken(invalidToken) } throws IllegalArgumentException("Invalid token format")
 
                 val exception = assertThrows<IllegalArgumentException> {
-                    authService.socialLogin(invalidToken, client)
+                    authService.socialLogin(invalidToken)
                 }
                 assertTrue(exception.message!!.contains("Invalid token format"))
             }
@@ -99,7 +94,7 @@ class AuthServiceUnitTest {
                 jwtTokenProvider = mockk()
                 userRepository = mockk()
                 userService = mockk()
-                authService = AuthService(firebaseTokenVerifier, jwtTokenProvider, userRepository, userService, adminLoginAlert)
+                authService = AuthService(firebaseTokenVerifier, jwtTokenProvider, userRepository, userService)
             }
 
             @Test
@@ -125,7 +120,7 @@ class AuthServiceUnitTest {
                 every { userRepository.findByProviderId(providerId) } returns existingUser
                 every { jwtTokenProvider.createAccessToken(existingUser.id!!) } returns "jwt-access-token"
 
-                val result = authService.socialLogin(idToken, client)
+                val result = authService.socialLogin(idToken)
 
                 assertFalse(result.isNewUser, "기존 유저이므로 isNewUser는 false여야 합니다")
                 assertEquals("jwt-access-token", result.accessToken)
@@ -152,7 +147,7 @@ class AuthServiceUnitTest {
                 jwtTokenProvider = mockk()
                 userRepository = mockk()
                 userService = mockk()
-                authService = AuthService(firebaseTokenVerifier, jwtTokenProvider, userRepository, userService, adminLoginAlert)
+                authService = AuthService(firebaseTokenVerifier, jwtTokenProvider, userRepository, userService)
             }
 
             @Test
@@ -179,7 +174,7 @@ class AuthServiceUnitTest {
                 every { userService.createUser(ProviderType.GOOGLE, providerId, "new@example.com", "신규유저") } returns newUser
                 every { jwtTokenProvider.createAccessToken(newUser.id!!) } returns "jwt-new-user-token"
 
-                val result = authService.socialLogin(idToken, client)
+                val result = authService.socialLogin(idToken)
 
                 assertTrue(result.isNewUser, "신규 유저이므로 isNewUser는 true여야 합니다")
                 assertEquals("jwt-new-user-token", result.accessToken)
@@ -206,7 +201,7 @@ class AuthServiceUnitTest {
                 jwtTokenProvider = mockk()
                 userRepository = mockk()
                 userService = mockk()
-                authService = AuthService(firebaseTokenVerifier, jwtTokenProvider, userRepository, userService, adminLoginAlert)
+                authService = AuthService(firebaseTokenVerifier, jwtTokenProvider, userRepository, userService)
             }
 
             @Test
@@ -233,7 +228,7 @@ class AuthServiceUnitTest {
                 every { userService.createUser(ProviderType.GOOGLE, providerId, "google@example.com", "구글유저") } returns newUser
                 every { jwtTokenProvider.createAccessToken(newUser.id!!) } returns "jwt-token"
 
-                authService.socialLogin(idToken, client)
+                authService.socialLogin(idToken)
 
                 verify(exactly = 1) { userService.createUser(ProviderType.GOOGLE, providerId, "google@example.com", "구글유저") }
             }
@@ -262,7 +257,7 @@ class AuthServiceUnitTest {
                 every { userService.createUser(ProviderType.APPLE, providerId, "apple@example.com", "애플유저") } returns newUser
                 every { jwtTokenProvider.createAccessToken(newUser.id!!) } returns "jwt-token"
 
-                authService.socialLogin(idToken, client)
+                authService.socialLogin(idToken)
 
                 verify(exactly = 1) { userService.createUser(ProviderType.APPLE, providerId, "apple@example.com", "애플유저") }
             }
@@ -291,7 +286,7 @@ class AuthServiceUnitTest {
                 every { userService.createUser(ProviderType.KAKAO, providerId, "kakao@example.com", "카카오유저") } returns newUser
                 every { jwtTokenProvider.createAccessToken(newUser.id!!) } returns "jwt-token"
 
-                authService.socialLogin(idToken, client)
+                authService.socialLogin(idToken)
 
                 verify(exactly = 1) { userService.createUser(ProviderType.KAKAO, providerId, "kakao@example.com", "카카오유저") }
             }
@@ -320,7 +315,7 @@ class AuthServiceUnitTest {
                 every { userService.createUser(ProviderType.KAKAO, providerId, "kakao-rest@example.com", "카카오REST유저") } returns newUser
                 every { jwtTokenProvider.createAccessToken(newUser.id!!) } returns "jwt-token"
 
-                authService.socialLogin(idToken, client)
+                authService.socialLogin(idToken)
 
                 verify(exactly = 1) { userService.createUser(ProviderType.KAKAO, providerId, "kakao-rest@example.com", "카카오REST유저") }
             }
@@ -342,7 +337,7 @@ class AuthServiceUnitTest {
                 every { userRepository.findByProviderId(providerId) } returns null
 
                 val exception = assertThrows<RuntimeException> {
-                    authService.socialLogin(idToken, client)
+                    authService.socialLogin(idToken)
                 }
                 assertTrue(exception.message!!.contains("잘못된 소셜로그인 사용 정보 입니다"))
             }
@@ -364,7 +359,7 @@ class AuthServiceUnitTest {
                 every { userRepository.findByProviderId(providerId) } returns null
 
                 val exception = assertThrows<RuntimeException> {
-                    authService.socialLogin(idToken, client)
+                    authService.socialLogin(idToken)
                 }
                 assertTrue(exception.message!!.contains("잘못된 소셜로그인 사용 정보 입니다"))
             }
@@ -386,7 +381,7 @@ class AuthServiceUnitTest {
                 every { userRepository.findByProviderId(providerId) } returns null
 
                 val exception = assertThrows<RuntimeException> {
-                    authService.socialLogin(idToken, client)
+                    authService.socialLogin(idToken)
                 }
                 assertTrue(exception.message!!.contains("잘못된 소셜로그인 사용 정보 입니다"))
             }
