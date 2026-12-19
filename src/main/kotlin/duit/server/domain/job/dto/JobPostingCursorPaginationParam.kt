@@ -5,8 +5,10 @@ import duit.server.domain.job.entity.EducationLevel
 import duit.server.domain.job.entity.EmploymentType
 import duit.server.domain.job.entity.SalaryType
 import duit.server.domain.job.entity.WorkRegion
+import duit.server.domain.job.service.UtmkProjection
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Schema
+import kotlin.math.ceil
 
 @Schema(description = "채용공고 커서 기반 페이지네이션 파라미터")
 data class JobPostingCursorPaginationParam(
@@ -24,7 +26,8 @@ data class JobPostingCursorPaginationParam(
         description = """정렬 필드
 - CREATED_AT: 최신 등록순 (기본값)
 - EXPIRES_AT: 마감 임박순 (마감일 없는 공고는 마지막)
-- SALARY: 환산 연간 급여 높은순 (미공개 공고는 마지막)""",
+- SALARY: 환산 연간 급여 높은순 (미공개 공고는 마지막)
+- DISTANCE: 기준 위치에서 가까운 순 (latitude·longitude 필요, 100m 단위로 묶고 같은 구간 안은 최신 공고순)""",
         example = "CREATED_AT"
     )
     @get:Schema(defaultValue = "CREATED_AT")
@@ -94,10 +97,54 @@ data class JobPostingCursorPaginationParam(
     )
     @get:Schema(defaultValue = "false")
     val bookmarked: Boolean = false,
+
+    @get:Parameter(
+        description = "기준 위치 위도 (WGS84, 대한민국 범위). longitude 와 함께 보내면 거리순 정렬·반경 필터·응답의 distanceKm 에 쓴다. 위치 조건을 쓰면 근무지 좌표를 찾은 공고만 조회된다",
+        example = "37.5665"
+    )
+    val latitude: Double? = null,
+
+    @get:Parameter(description = "기준 위치 경도 (WGS84, 대한민국 범위)", example = "126.9780")
+    val longitude: Double? = null,
+
+    @get:Parameter(description = "반경(km, 0.1~100). latitude·longitude 가 필요하다. 0.1km 단위로 올린다", example = "5")
+    val radiusKm: Double? = null,
 ) {
     init {
         require(size in 1..100) {
             "size는 1 이상 100 이하여야 합니다 (현재: $size)"
         }
+
+        require((latitude == null) == (longitude == null)) { "latitude 와 longitude 는 함께 보내야 합니다" }
+        if (latitude != null && longitude != null) requireInKorea(latitude, longitude, "latitude·longitude")
+
+        radiusKm?.let {
+            require(latitude != null) { "radiusKm 은 latitude·longitude 와 함께 써야 합니다" }
+            require(it in 0.1..100.0) { "radiusKm 은 0.1 이상 100 이하여야 합니다 (현재: $it)" }
+        }
+
+        require(field != JobPostingSortField.DISTANCE || latitude != null) {
+            "거리순 정렬(DISTANCE)에는 latitude·longitude 가 필요합니다"
+        }
+    }
+
+    fun locationQuery(): JobPostingLocationQuery? {
+        if (latitude == null || longitude == null) return null
+        return JobPostingLocationQuery(
+            origin = LocationPrecision.snap(UtmkProjection.fromWgs84(latitude, longitude)),
+            radiusMeters = radiusKm?.let { ceil(it * 1000 / LocationPrecision.METERS).toLong() * LocationPrecision.METERS },
+        )
+    }
+
+    private fun requireInKorea(latitude: Double, longitude: Double, name: String) {
+        require(latitude in KOREA_LATITUDE && longitude in KOREA_LONGITUDE) {
+            "$name 은 대한민국 범위의 WGS84 좌표여야 합니다"
+        }
+    }
+
+    companion object {
+        // UTM-K 가 맞는 범위 (제주·독도 포함)
+        private val KOREA_LATITUDE = 32.0..39.5
+        private val KOREA_LONGITUDE = 123.5..132.5
     }
 }

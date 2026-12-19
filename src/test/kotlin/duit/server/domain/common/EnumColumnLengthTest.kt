@@ -3,8 +3,12 @@ package duit.server.domain.common
 import duit.server.domain.alarm.entity.Alarm
 import duit.server.domain.alarm.entity.AlarmType
 import duit.server.domain.event.entity.EventType
+import duit.server.domain.job.entity.AddressLocation
+import duit.server.domain.job.entity.AddressLocationStatus
 import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.job.entity.SourceType
+import duit.server.domain.location.entity.LocationUsageLog
+import duit.server.domain.location.entity.LocationUsagePurpose
 import duit.server.domain.subscription.entity.Subscription
 import duit.server.domain.subscription.entity.SubscriptionType
 import jakarta.persistence.Column
@@ -40,6 +44,14 @@ class EnumColumnLengthTest {
     @Test
     fun `SourceType 이름이 모두 job_postings_source_type 선언 길이 안에 들어간다`() =
         assertFitsInColumn(JobPosting::class.java, "sourceType", SourceType.entries.map { it.name })
+
+    @Test
+    fun `AddressLocationStatus 이름이 모두 address_locations_status 선언 길이 안에 들어간다`() =
+        assertFitsInColumn(AddressLocation::class.java, "status", AddressLocationStatus.entries.map { it.name })
+
+    @Test
+    fun `LocationUsagePurpose 이름이 모두 location_usage_logs_purpose 선언 길이 안에 들어간다`() =
+        assertFitsInColumn(LocationUsageLog::class.java, "purpose", LocationUsagePurpose.entries.map { it.name })
 
     private fun assertFitsInColumn(entity: Class<*>, fieldName: String, names: List<String>) {
         val declaredLength = entity.getDeclaredField(fieldName)

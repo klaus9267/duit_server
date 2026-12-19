@@ -131,6 +131,7 @@ class Event(...) {
 | BannedIp | banned_ips | O (created만) | ban(), unban(), recordFailure() | 없음 |
 | AdminLoginChallenge | admin_login_challenges | O (created만) | isUsable(), matches(), recordFailure(), markVerified() | ManyToOne(Admin, `ON DELETE CASCADE`). 인증 코드 확인을 기다리는 관리자 로그인. `token_hash`(UNIQUE, 확인 토큰 SHA-256)·`code_hash`(확인 토큰을 키로 한 HMAC)만 두고 원문은 두지 않는다. `failed_attempts` 5번이면 못 쓴다. `idx_admin_login_challenges_admin_created` = 관리자별 요청 수 제한 |
 | AdminTrustedDevice | admin_trusted_devices | O (created만) | trusts() | ManyToOne(Admin, `ON DELETE CASCADE`). 인증 코드를 확인한 브라우저. `token_hash`(UNIQUE, 기기 토큰 SHA-256)만 둔다. `expires_at` 은 확인 시점 + 30일로 고정 |
+| LocationUsageLog | location_usage_logs | X (`used_at` 직접 지정) | 없음 | ManyToOne(User), `@OnDelete(CASCADE)` — 회원 삭제 시 DB 가 함께 지운다 |
 
 ### JobPosting (채용공고)
 
@@ -139,6 +140,8 @@ class Event(...) {
 | JobPosting | job_postings | O (created, updated) | updateWork24Detail(), changeCompany() | OneToMany(JobBookmark), ManyToOne(JobCompany). `source_type` = 수집 출처, `duplicate_of_id` = 겹치는 우선 출처 공고 ID (FK 없음), `duplicate_hint_ids` = 수집 출처가 같은 공고라고 알려 준 우선 출처 공고 ID (쉼표 구분, `LongSetConverter`) |
 | JobCompany | job_companies | O (created, updated) | 없음 | OneToMany(JobPosting) |
 | JobBookmark | job_bookmarks | O (created만) | 없음 | ManyToOne(User, JobPosting) |
+| AddressLocation | address_locations | O (created, updated) | resolve(), markNotFound(), markFailed() | 없음. 정규화한 근무지 주소 하나당 한 행, UNIQUE(address) |
+| JobPostingLocation | job_posting_locations | X (`updated_at` 은 매핑 시각) | remap() | `job_posting_id` 가 PK (JobPosting 과 연관관계 없이 ID 로만 참조, FK ON DELETE CASCADE), ManyToOne(AddressLocation) |
 
 ### Job Enum 목록
 
@@ -150,6 +153,7 @@ class Event(...) {
 | SalaryType | ANNUAL, MONTHLY, HOURLY, DAILY | JobPosting.salaryType |
 | WorkRegion | SEOUL, BUSAN, ... (17개 광역자치단체) + ETC | JobPosting.workRegion |
 | EducationLevel | NONE, HIGH_SCHOOL, ASSOCIATE, BACHELOR, MASTER, DOCTOR | JobPosting.educationLevel |
+| AddressLocationStatus | PENDING, RESOLVED, NOT_FOUND, FAILED | AddressLocation.status |
 
 ### JobPosting 상세 저장 규칙
 
@@ -181,6 +185,16 @@ class Event(...) {
 - `wantedAuthNo` 고유성은 `@Column(unique = true)`로 선언하고, 테이블 재생성 시 스키마에 바로 반영되게 유지한다.
 - 회사 정보 전달용 `JobCompanySnapshot` 같은 중간 객체는 두지 않고, `JobCompany` 엔티티를 직접 조회/연결한다.
 
+### 채용공고 근무지 좌표 저장 규칙
+
+- 근무지 좌표는 행정안전부 주소기반산업지원서비스(도로명주소 검색 API → 좌표제공 API)로 얻는다. 보안각서에 따라 **국외 반출과 인터넷·모바일 표시가 금지**된 자료다. 서버 안에서 거리 계산에만 쓰고 API 응답·로그·외부 서비스(Discord 등)·테스트 픽스처에 좌표를 넣지 않는다. 좌표를 담는 타입(`UtmkPoint`, `GeocodeResult.Found`, `JusoCoordinate`)은 `toString()` 에서 값을 가린다
+- 좌표는 UTM-K(EPSG:5179, 미터)를 정수로 반올림해 `address_locations.utmk_x/utmk_y` 에 둔다. 거리 제곱이 정수라 MySQL·H2·Kotlin 의 `floor(sqrt(d²) / 100)` 결과가 같고, 그래서 DB 정렬과 애플리케이션이 만드는 커서가 어긋나지 않는다 (`JobPostingLocationMySqlTest` 가 경계 값까지 확인)
+- `JobPosting` 엔티티에는 위치 필드를 두지 않는다. `job_posting_locations` 가 공고 → 주소를 잇고, 공고의 `updated_at` 이 매핑 시각보다 늦으면 다시 매핑한다. 같은 주소의 공고가 여러 개여도 API 는 주소당 한 번만 부른다
+- 주소 원문은 `WorkAddressNormalizer` 로 "도로명 + 건물번호" 까지만 남겨 검색한다. 검색 결과는 건물번호(본번·부번)가 같은 것만 받는다
+- 상태: `PENDING` → `RESOLVED`(좌표 있음) / `NOT_FOUND`(주소 없음, 7일 뒤 재시도) / `FAILED`(일시 오류, 5분×2^(n-1), 최대 1일 뒤 재시도). 키 오류(E0001·E0014)는 상태를 바꾸지 않고 그 회차를 멈춘다
+- 사용자 위치(요청의 위경도)는 저장하지 않는다. 로그인한 사용자가 위치 조건을 쓰면 위치정보법 제16조 제2항의 이용사실 확인자료만 `location_usage_logs` 에 남긴다 (사용자·일시·목적, 위치 값 제외). 검색 전에 별도 쓰기 트랜잭션으로 남기고, 6개월이 지나면 `LocationUsageRetentionScheduler` 가 매일 04:30 에 지운다
+- 좌표 변환은 `JobPostingLocationScheduler`(prod 프로필, 5분 간격)가 한다. API 호출은 DB 트랜잭션 밖에서 하고 결과만 짧은 트랜잭션으로 반영한다. 두 키(`JUSO_SEARCH_KEY`, `JUSO_COORD_KEY`) 중 하나라도 없으면 아무것도 하지 않는다
+
 ## Embeddable
 
 | 값 객체 | 사용처 | 비고 |
@@ -210,6 +224,7 @@ class Event(...) {
 | SubscriptionType | EVENT_KEYWORD, EVENT_HOST, EVENT_TYPE, JOB_KEYWORD, JOB_COMPANY | Subscription.type — `SubscriptionType.toAlarmType()` 로 AlarmType 1:1 매핑 |
 | ProviderType | KAKAO, GOOGLE, APPLE | User.providerType |
 | EventDate | START_AT, RECRUITMENT_START_AT, RECRUITMENT_END_AT | 스케줄러 내부 사용 |
+| LocationUsagePurpose | JOB_POSTING_SEARCH | LocationUsageLog.purpose |
 
 ---
 
