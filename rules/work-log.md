@@ -9,7 +9,7 @@
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
  **마지막 작업일**: 2026-12-20
- **진행 중인 작업**: 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS) 운영 배포(#204) 뒤 외부 클라이언트 주입 문제 수정. 배포 뒤 첫 수집(목록 전체·상세)과 일일 사용량을 확인한다. 앱은 배포 뒤 사용자가 만든다. AI 정리는 서퍼 워커가 `api/v1/admin/volunteers/enrichments` 로 넣는다 (서퍼 작업 예정) — 채용공고 위치 검색(V13·V14)은 #196 으로 운영에 나갔다
+ **진행 중인 작업**: 주소 API `RestClient` 빈이 다른 외부 연동에 주입돼 병원·잡알리오·봉사(1365·VMS) 수집 요청이 주소 API 서버로 나가던 문제를 고친다 (fix/juso-rest-client-scope, 2026-12-20). 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS) 서버 구현. 배포 뒤 첫 수집(목록 전체·상세)과 일일 사용량을 확인한다. 앱은 배포 뒤 사용자가 만든다. AI 정리는 서퍼 워커가 `api/v1/admin/volunteers/enrichments` 로 넣는다 (서퍼 작업 예정) — 채용공고 위치 검색(V13·V14)은 #196 으로 운영에 나갔다
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
@@ -18,18 +18,24 @@
  **신규 env**: `V1365_SERVICE_KEY`, `VMS_SERVICE_KEY` (공공데이터포털 일반 인증키 Decoding. 비어 있으면 그 출처 수집을 건너뛴다. 지금은 개발 계정 키 하나를 둘 다에 쓴다). 이전: `JUSO_SEARCH_KEY`·`JUSO_COORD_KEY` (#196)
  **신규 마이그레이션**: V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
 
-## 2026-12-20 (외부 연동 클라이언트가 주소 API 클라이언트를 받던 문제)
+## 2026-12-20 (주소 API RestClient 를 이름 지정 주입 전용으로)
 
-**분류**: bugfix | test
+**분류**: fix | config | test
 
 ### 작업 내용
-- #196 이 `RestClient` 빈(`jusoRestClient`)을 처음 등록하자, 생성자 기본값으로 자기 `RestClient` 를 만들던 클라이언트들(ALIO·병원 채용·1365·VMS·VMS 모집글·Discord)에 그 빈이 주입됐다. 스프링은 빈이 있으면 코틀린 기본값을 쓰지 않는다
-- 운영 증상 (#196 배포 2026-12-20 02:38 KST 부터): ALIO 목록이 HTML 을 받아 실패, 병원 채용 API 403, 봉사 수집(1365·VMS) 전부 실패. 스냅샷이 불완전하면 비활성화를 건너뛰는 보호 덕에 기존 공고는 그대로다
-- `@Bean(REST_CLIENT, defaultCandidate = false)` 로 한정자를 붙인 주입(`JusoGeocoder`)에만 들어가게 했다
-- `ExternalRestClientInjectionTest`: 실제 컨텍스트에서 `infrastructure.external` 빈의 `RestClient` 필드를 읽어, 주소 클라이언트는 `JusoGeocoder` 에만 있고 나머지는 자기 클라이언트임을 확인한다. 고치기 전 코드에서 실패하는 것을 확인했다
+- `JusoClientConfig.jusoRestClient` 를 `@Bean(defaultCandidate = false)` 로 바꿨다. `@Qualifier(JusoClientConfig.REST_CLIENT)` 로 지정한 `JusoGeocoder` 에만 들어간다
+- `RestClientInjectionTest`: `duit.server` 빈 중 `RestClient` 필드를 가진 것을 모두 훑어, `JusoGeocoder` 말고는 주소 API 클라이언트를 받지 않는지 본다
+
+### 원인
+- `HospitalJobFetcher`·`AlioJobFetcher`·`V1365Client`·`VmsClient`·`VmsRecruitPageClient`·`DiscordService` 는 생성자에 `restClient: RestClient = defaultRestClient(...)` 를 두고, 주입할 빈이 없을 때 기본값으로 자기 클라이언트를 만든다. #196(→ #202, 2026-12-20 02:33 KST 배포)이 앱의 첫 `RestClient` 빈을 등록하자 Spring 이 그 빈을 이 파라미터들에 넣었다
+- 그 결과 병원 공고 요청은 `https://business.juso.go.kr/api/v1/hospital-job-postings` 로 나가 403(`병원 채용 공고 API 인증 실패: 403`), 잡알리오 목록 요청은 `business.juso.go.kr/list` 로 나가 HTML 응답(JSON 파싱 실패, snapshot 불완전)으로 실패했다 (02:39·03:01·03:18). 둘 다 반영을 건너뛰어 기존 공고는 남아 있다. #204(03:12 배포)의 1365·VMS 클라이언트도 같은 경로를 탔다. Discord 는 절대 URL 로 보내 목적지는 그대로였다
+- 클래스마다 고치지 않고 빈 쪽에서 막았다
 
 ### 기술적 결정
-- 공용 `RestClient` 빈을 새로 만들 때는 `defaultCandidate = false` + `@Qualifier` 로 둔다. 생성자 기본값 `RestClient` 를 쓰는 클라이언트가 많아 한정자 없는 빈 하나가 전부에 끼어든다
+- 외부 연동용 `RestClient` 빈을 새로 만들 때는 `defaultCandidate = false` + `@Qualifier` 로 둔다. 타입만으로 주입되는 `RestClient` 빈이 생기면 기본값 파라미터를 쓰는 클래스가 모두 그 빈을 받는다
+
+### 테스트
+- 수정 전 `RestClientInjectionTest` 가 "HospitalJobFetcher 가 주소 API 클라이언트를 받음" 으로 실패하고, 수정 후 통과하는 것을 확인했다
 
 ## 2026-12-20 (봉사 피드: DU-IT 봉사 행사 + 1365 + VMS)
 
