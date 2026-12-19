@@ -414,22 +414,28 @@ fun createEvent(
 - 행사 시작 알림(EVENT_START)은 보내지 않는다. 모집 시작·마감 알림은 그대로
 
 ### 행사 유형 (2026-12-20~)
-- 유형은 `event_types` 테이블이다 (V18, 그 전에는 enum). `GET /api/v1/event-types` (공개) 가 보여 줄 순서대로 `{ code, name, description, displayOrder }` 배열을 준다. 앱·웹·서퍼가 받아 저장해 두고 이름을 보여 준다
+- 유형은 `event_types` 테이블이다 (V18 표와 기본 유형, V19 행사 외래키, V20 구독 외래키·`legacy_match`. 그 전에는 enum). `GET /api/v1/event-types` (공개) 가 보여 줄 순서대로 `{ code, name, description, displayOrder }` 배열을 준다. 앱·웹·서퍼가 받아 저장해 두고 이름을 보여 준다
   - `ETag`(목록 내용의 SHA-256 앞 32자) + `Cache-Control: max-age=300, public, stale-while-revalidate=86400`. `If-None-Match` 가 맞으면 본문 없이 304 (Spring `HttpEntityMethodProcessor`)
 - 관리: `api/v1/admin/event-types` (`@RequireAdmin(allowApiKey = true)`). GET(행사 수·구독 수·`deletable`), POST(201, 기타 바로 앞에 추가), PATCH `{code}`(이름·설명·legacyCode), PUT `order`(모든 코드를 순서대로, 목록이 바뀌었으면 409), DELETE `{code}`(204)
-  - 코드: `^[A-Z][A-Z0-9_]{1,29}$`, 만든 뒤 바꾸지 않는다. 이름은 공백·대소문자를 무시하고 겹치면 409, 코드가 겹쳐도 409
-  - 삭제: 그 유형의 행사가 하나라도 있으면(승인 대기 포함) 409, 기타는 409. 그 유형 구독은 함께 지운다. DB 외래키(`fk_events_event_type`·`fk_subscriptions_event_type`)도 막는다
+  - 코드: `^[A-Z][A-Z0-9_]{1,29}$`, 만든 뒤 바꾸지 않는다. 코드가 겹치면 409
+  - 이름·설명(`EventTypeTexts`): 보이지 않는 문자(폭 없는 공백 등)를 빼고 공백을 한 칸으로 줄여 저장한다. 이름은 NFKC 로 펴서(전각 → 반각) 30자 안이어야 한다. 이름은 공백·대소문자·악센트를 무시하고 겹치면 409 ("세미나 실습" = "세미나실습"). DB 유니크 키(`uk_event_types_name`)에 걸려도 같은 409 메시지
+  - 순서 변경: 같은 코드가 두 번 있으면 400, 지금 목록과 코드가 다르면 409
+  - 삭제: 그 유형의 행사가 하나라도 있으면(승인 대기 포함) 409, 기타는 409, 다른 유형이 이 유형을 대체 유형(legacyCode)으로 쓰면 409. 그 유형 구독은 함께 지운다. DB 외래키(`fk_events_event_type`·`fk_subscriptions_event_type`)도 막는다. 기본 유형도 행사가 없으면 지울 수 있다: 그 뒤 옛 앱이 그 유형으로 제보하면 기타가 되고, 옛 앱의 그 유형 구독은 400 이다 (관리 화면이 지우기 전에 알린다)
   - 바꾸는 요청은 유형 행 전체를 `FOR UPDATE` 로 잠그고 한 줄로 처리한다. 순서는 10, 20, 30 … 으로 다시 매긴다
-- `legacyCode`: 유형 11개가 박혀 있는 옛 앱에 이 유형 대신 보낼 기본 유형 (`LegacyEventType`). 기본 유형은 자기 자신으로 고정(바꾸면 400), 새 유형은 정하지 않으면 ETC
+- `legacyCode`: 유형 11개가 박혀 있는 옛 앱에 이 유형 대신 보낼 기본 유형 (`LegacyEventType`). 기본 유형은 자기 자신으로 고정(바꾸면 400), 새 유형은 정하지 않으면 ETC. 기본 유형이 아닌 값은 400, 지워진 기본 유형은 409 (legacy_code 는 늘 있는 유형을 가리킨다)
 - 응답(행사 v1·v2, 알람의 행사, 봉사 상세의 행사): `eventType` = 옛 앱용 기본 유형(늘 11개 중 하나, Deprecated), `eventTypeCode` = 실제 코드, `eventTypeName` = 이름. 옛 앱(1.1.3~)은 모르는 유형을 기타로 보이므로 `eventType` 에 새 코드를 넣지 않는다
 - 요청: 행사 생성·수정은 `eventTypeCode` 가 있으면 그것, 없으면 옛 `eventType`. 없는 코드는 400 (`없는 행사 유형입니다: X`). 둘 다 없으면 400
   - 옛 앱이 지워진 기본 유형을 보내면 기타로 받는다 (제보가 막히지 않게)
-  - 수정에서 옛 앱이 받은 `eventType`(대체 유형)을 그대로 돌려보내면 지금 유형을 지킨다: 인턴십 행사가 옛 앱 수정 한 번으로 연수가 되지 않게
+  - 수정: 지금 유형이 관리자가 추가한 유형이면 옛 `eventType` 의 기본 유형 값으로는 바꾸지 않는다. 옛 클라이언트는 새 유형을 나타낼 수 없어 받은 대체 유형(또는 대체 유형이 바뀌기 전 값)을 돌려보낼 뿐이다 (인턴십 행사가 옛 앱 수정 한 번으로 연수가 되지 않게). 이런 행사의 유형은 `eventTypeCode` 로 바꾼다. 지금 유형이 기본 유형이면 옛 값대로 바꾼다
 - 필터: `typeCodes`(v2 목록)·`typeCode`(달력)는 정확히 그 유형. 옛 `types`·`type` 은 코드나 `legacyCode` 가 그 값인 유형까지 고른다 (옛 앱의 연수 필터에 연수로 보이는 인턴십이 나온다). 둘을 함께 보내면 합친다. 모르는 값은 건너뛰고, 고른 것이 하나도 없으면 빈 목록(400 아님)
-  - v2 목록 캐시 키는 해석한 코드 목록이다 (`types=TRAINING` 과 `typeCodes=INTERNSHIP,TRAINING` 이 같은 키)
-- 구독(EVENT_TYPE): `eventTypeCode`(없으면 옛 `eventType`)가 있는 유형이어야 한다. 알림은 정확히 그 유형의 새 행사에만. 응답은 `eventType`(옛 앱용)·`eventTypeCode`·`eventTypeName`
-- 서버 안에서는 `EventTypeCatalog` 가 목록을 메모리에 둔다: TTL 30초가 지나면 직전 목록을 주며 뒤에서 다시 읽고, 이 서버에서 바꾸면 커밋 뒤 버린다(바꾼 사람이 바로 본다). 목록에 없는 코드를 만나면 1초에 한 번까지 바로 다시 읽는다 (blue-green 상대 서버가 방금 만든 유형). 이름·legacyCode 를 바꾸면 행사 캐시(`EventCacheEvictService.evictAll`)도 비운다
-- blue-green: 새 유형은 이전 서버(enum 매핑)가 내려간 뒤에 만든다. 이전 서버가 새 코드의 행을 읽으면 enum 변환에 실패한다
+  - v2 목록 캐시 키는 해석한 코드 목록이다 (`types=TRAINING` 과 `typeCodes=INTERNSHIP,TRAINING` 이 같은 키). 거르지 않으면 `*` 라 어떤 코드(`ALL` 포함)와도 겹치지 않는다
+- 구독(EVENT_TYPE): `eventTypeCode`(없으면 옛 `eventType`)가 있는 유형이어야 한다. 응답은 `eventType`(옛 앱용)·`eventTypeCode`·`eventTypeName`
+  - 알림: 새 클라이언트가 `eventTypeCode` 로 만든 구독(`legacy_match=0`)은 정확히 그 유형의 새 행사에만 울린다. 옛 앱이 `eventType` 으로 만든 구독과 V20 전의 구독(`legacy_match=1`)은 대체 유형이 그 유형인 새 유형의 행사에도 울린다: 옛 앱에는 그 행사가 그 유형으로 보이기 때문이다 (연수 구독 → 인턴십 행사 알림, 알림 사유 이름은 "연수")
+- 서버 안에서는 `EventTypeCatalog` 가 목록을 메모리에 둔다: TTL 30초가 지나면 직전 목록을 주며 뒤에서 다시 읽고, 이 서버에서 바꾸면 커밋 뒤 버린다. 다른 요청이 새 목록을 읽는 중이면 2초까지 기다려 그 목록을 받는다 (관리 API 응답은 DB 를 바로 읽어 바꾼 값이 곧바로 보이고, 공개 목록은 클라이언트 캐시 5분 안에 따라온다). 목록에 없는 코드를 만나면 1초에 한 번까지 바로 다시 읽는다 (blue-green 상대 서버가 방금 만든 유형). 처음 읽기는 5초까지만 기다리고 실패한다 (요청이 커넥션을 쥔 채 끝없이 줄 서지 않게)
+  - 이름·legacyCode 를 바꾸면 행사 캐시(`EventCacheEvictService.evictAll`)를 커밋 뒤 비우고, 35초(목록 TTL + 5초) 뒤 한 번 더 비운다: 바꾸기 전 목록으로 만든 응답이 비운 직후 캐시에 다시 들어가는 경합과 상대 서버의 낡은 목록을 지운다
+- blue-green: 새 유형 추가와 기본 유형 삭제는 이전 서버(enum 매핑)가 내려간 뒤에 한다. `deploy.sh` 는 트래픽을 넘긴 직후 이전 환경을 내리므로 배포가 끝나면 된다
+- 이전 이미지(V18 전)로 되돌릴 때: 새 유형을 가리키는 행이 있으면 이전 이미지의 enum 변환이 실패한다. `scripts/sql/rollback_dynamic_event_types.sql` 이 지워진 기본 유형을 다시 넣고, 새 유형 행사를 대체 유형으로 바꾸고, 새 유형 구독을 빼 둔다(원래 값은 `event_type_rollback_*` 표에 남기고 남긴 행만 바꾼다. 끝의 두 확인 값이 0 이어야 전환한다). 여러 번 돌려도 되므로 전환 전에 한 번, 전환 직후에 한 번 더 돌린다 (배포 스크립트는 이전 이미지가 뜰 때까지 새 이미지로 요청을 받는다). 새 이미지로 다시 올린 뒤 `restore_dynamic_event_types.sql` 로 되돌리고(다시 넣은 기본 유형은 행사·구독이 없고 다른 유형의 대체 유형도 아닐 때만 지운다. 끝의 확인 쿼리가 되돌리지 못한 행을 보여 준다), 확인한 뒤 `cleanup_dynamic_event_types_rollback.sql` 로 남긴 표를 지운다. 세 스크립트는 `EventTypesMigrationTest` 가 MySQL 의 마지막 마이그레이션 스키마에서 돌려 본다 (구독 컬럼이 바뀌면 스크립트의 컬럼 목록도 고친다)
+- 마이그레이션 실패: V19·V20 은 `lock_wait_timeout=10` 으로 표 잠금을 10초까지만 기다린다 (이전 서버의 긴 트랜잭션 뒤에 행사 조회가 줄 서지 않게). 실패하면 새 컨테이너가 뜨지 않고 이전 서버가 그대로 서비스한다. ALTER 한 문장은 실패해도 바뀐 것이 없으니 `flyway_schema_history` 의 실패 기록을 지우고(flyway repair) 다시 배포한다
 
 ### 달력 (행사·채용공고)
 - `GET /api/v1/events/calendar?year&month[&type][&bookmarked]`, `GET /api/v1/job-postings/calendar?year&month[&bookmarked]`. 한 달 치를 페이지네이션 없이 배열로 준다

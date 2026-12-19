@@ -119,7 +119,7 @@ class Event(...) {
 | 엔티티 | 테이블 | 감사 필드 | 도메인 로직 | 관계 |
 |--------|-------|----------|------------|------|
 | Event | events | O (created, updated) | updateStatus(), update(), replaceHosts() | OneToMany(EventHost), OneToOne(View), OneToMany(Bookmark, Alarm) |
-| EventType | event_types | O (created, updated) | changeLegacyCode(). 코드를 직접 정하므로 `Persistable`(isNew) | 없음. `events.event_type`·`subscriptions.event_type`(VARCHAR 30)이 `code` 를 외래키로 가리킨다. `uk_event_types_name`, `ck_event_types_legacy_code`(legacy_code 는 기본 유형 11개 중 하나). 관리·응답 규칙은 api-conventions "행사 유형" |
+| EventType | event_types | O (created, updated) | changeLegacyCode(). 코드를 직접 정하므로 `Persistable`(isNew) | 없음. `events.event_type`(V19)·`subscriptions.event_type`(V20, VARCHAR 30)이 `code` 를 외래키로 가리킨다. `uk_event_types_name`, `ck_event_types_legacy_code`(legacy_code 는 기본 유형 11개 중 하나). 이름·설명은 `EventTypeTexts` 로 다듬어 저장한다. 관리·응답 규칙은 api-conventions "행사 유형" |
 | EventHost | event_hosts | X | 없음 (Event.replaceHosts 가 관리) | ManyToOne(Event, Host). `sort_order` = 주최 순서, UNIQUE(event_id, host_id) |
 | User | users | O (created, updated) | updateNickname(), updateSettings(), registerDeviceToken(), takeOverDeviceToken(), unregisterDeviceToken() | OneToMany(Bookmark, Alarm, UserDeviceToken), OneToOne(Admin) |
 | UserDeviceToken | user_device_tokens | O (created, updated) | markRegistered(), transferTo() | ManyToOne(User) |
@@ -127,7 +127,7 @@ class Event(...) {
 | View | views | **X (미구현)** | 없음 | OneToOne(Event) |
 | Bookmark | bookmarks | O (created, updated) | 없음 | ManyToOne(User, Event) |
 | Alarm | alarms | O (created만) | 대상 셋 중 정확히 하나 in init (event ⊕ jobPosting ⊕ volunteerProgram). `raiseAgain(now)` = 같은 대상의 일이 다시 일어났을 때(마감한 봉사가 다시 열림) 알림함 맨 위·안 읽음으로. 구독 알람은 `subscription_label`(VARCHAR 100, 키워드·주최명·회사명·행사 유형명·봉사 기관명·지역)에 알림을 울린 구독 대상을 남긴다. `push_pending`(BIT NOT NULL, 기본 0) = 조용한 시간이라 아침으로 미룬 푸시, 보내면 지운다. `idx_alarms_push_pending` = 아침 푸시 조회. `uk_alarms_user_volunteer_type`(user_id, volunteer_program_id, type) = 봉사 알람 중복 방지, `volunteer_program_id` 는 `ON DELETE CASCADE` | ManyToOne(User), ManyToOne(Event?), ManyToOne(JobPosting?), ManyToOne(VolunteerProgram?) |
-| Subscription | subscriptions | O (created만) | type 별 invariant in init. 봉사 구독(`VOLUNTEER_*`)만 `eligibility`(ALL·NURSING_STUDENT·NURSE) 필수, 다른 구독은 null. `sigungu` 는 `VOLUNTEER_REGION` 만 | ManyToOne(User), ManyToOne(Host?), ManyToOne(Company?), ManyToOne(VolunteerOrganization?, `ON DELETE CASCADE`). `region`(WorkRegion)·`sigungu` = 봉사 지역 구독 |
+| Subscription | subscriptions | O (created만) | type 별 invariant in init. 봉사 구독(`VOLUNTEER_*`)만 `eligibility`(ALL·NURSING_STUDENT·NURSE) 필수, 다른 구독은 null. `sigungu` 는 `VOLUNTEER_REGION` 만. `legacyMatch`(V20, 기본 true): 옛 앱 방식의 유형 구독이라 대체 유형이 이 유형인 새 유형의 행사에도 울린다. `eventTypeCode` 로 만든 구독은 false | ManyToOne(User), ManyToOne(Host?), ManyToOne(Company?), ManyToOne(VolunteerOrganization?, `ON DELETE CASCADE`). `region`(WorkRegion)·`sigungu` = 봉사 지역 구독 |
 | Admin | admins | O (created, updated) | 없음 | OneToOne(User) |
 | BannedIp | banned_ips | O (created만) | ban(), unban(), recordFailure() | 없음 |
 | AdminLoginChallenge | admin_login_challenges | O (created만) | isUsable(), matches(), recordFailure(), markVerified() | ManyToOne(Admin, `ON DELETE CASCADE`). 인증 코드 확인을 기다리는 관리자 로그인. `token_hash`(UNIQUE, 확인 토큰 SHA-256)·`code_hash`(확인 토큰을 키로 한 HMAC)만 두고 원문은 두지 않는다. `failed_attempts` 5번이면 못 쓴다. `idx_admin_login_challenges_admin_created` = 관리자별 요청 수 제한 |
