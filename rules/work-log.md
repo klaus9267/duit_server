@@ -9,7 +9,7 @@
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
  **마지막 작업일**: 2026-12-20
- **진행 중인 작업**: 주소 API `RestClient` 빈이 다른 외부 연동에 주입돼 병원·잡알리오·봉사(1365·VMS) 수집 요청이 주소 API 서버로 나가던 문제를 고친다 (fix/juso-rest-client-scope, 2026-12-20). 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS) 서버 구현. 배포 뒤 첫 수집(목록 전체·상세)과 일일 사용량을 확인한다. 앱은 배포 뒤 사용자가 만든다. AI 정리는 서퍼 워커가 `api/v1/admin/volunteers/enrichments` 로 넣는다 (서퍼 작업 예정) — 채용공고 위치 검색(V13·V14)은 #196 으로 운영에 나갔다
+ **진행 중인 작업**: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 빈이 다른 외부 연동에 주입돼 병원·잡알리오·봉사(1365·VMS) 수집 요청이 주소 API 서버로 나가던 문제를 고친다 (fix/juso-rest-client-scope, 2026-12-20). 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS) 서버 구현. 배포 뒤 첫 수집(목록 전체·상세)과 일일 사용량을 확인한다. 앱은 배포 뒤 사용자가 만든다. AI 정리는 서퍼 워커가 `api/v1/admin/volunteers/enrichments` 로 넣는다 (서퍼 작업 예정) — 채용공고 위치 검색(V13·V14)은 #196 으로 운영에 나갔다
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
@@ -104,6 +104,12 @@
 - main: `JobPostingCursorPaginationParam`, `JobPostingCursor`, `JobPostingSortField`, `JobPostingResponse`, `JobPostingRepositoryImpl`, `JobPostingService`, 신규 `AddressLocation`·`JobPostingLocation`(+Status, Repository), `JobPostingLocationService`, `WorkAddressNormalizer`, `UtmkProjection`, `JobPostingLocationQuery`, `infrastructure/external/juso/*`, `JobPostingLocationScheduler`, `V13__create_job_posting_locations.sql`, 신규 `domain/location/*`(`LocationUsageLog`, `LocationUsagePurpose`, `LocationUsageService`), `LocationUsageRetentionScheduler`, `V14__create_location_usage_logs.sql`, `JobPostingController`, `application.yml`, `docker/docker-compose.yml`
 - 테스트: 신규 정규화·투영·100m 처리·파라미터·Geocoder(MockRestServiceServer)·스케줄러·매핑 서비스·API 통합(H2)·MySQL(구간 일치, API)·V13·V14 마이그레이션·이용사실 기록(`LocationUsageLogIntegrationTest`). `EnumColumnLengthTest` 에 `AddressLocationStatus`·`LocationUsagePurpose`
 - 문서: `rules/entities.md`, `rules/api-conventions.md`, `rules/work-log.md`
+
+### 운영 배포 (2026-12-20)
+- #196 → 릴리스 #202. 첫 CD 는 이미지 빌드 중 Maven Central 429(Too Many Requests)로 실패해 같은 실행을 다시 돌려 02:39 KST 에 배포했다. V13·V14 적용 확인
+- 좌표 변환은 배포 직후부터 5분마다 50개씩 돌아 약 1시간 만에 끝났다. 주소 631개 중 618개(97.9%) 찾음, 13개 주소 없음. 도중의 E0007(호출 과다)은 재시도로 모두 풀렸다
+- 활성 공고 기준: 고용24 558건 중 554건, 병원 290건 중 283건, 잡알리오 12건 중 0건(지역명만 있음). 합계 860건 중 837건
+- 운영 API 확인: 서울시청 기준 반경 3km 8건(최대 0.9km), 반경 10km 42건(최대 9.9km), 가까운 순 정렬·다음 페이지 커서 정상, 잘못된 좌표 400, 응답에 좌표 필드 없음, nginx 로그는 `?[location-omitted]`
 
 ### 테스트
 - CI 와 같은 조건(`CI=true`, Docker 있음): 1,073 tests, 0 failures, 건너뜀은 V1 목록 비활성 2개뿐 (2026-12-20, 최신 dev 기준)
