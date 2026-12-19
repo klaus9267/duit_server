@@ -5,8 +5,10 @@ import duit.server.domain.admin.dto.AdminLoginResponse
 import duit.server.domain.admin.dto.AdminLoginVerifyResponse
 import duit.server.domain.admin.entity.Admin
 import duit.server.domain.admin.entity.AdminLoginChallenge
+import duit.server.domain.admin.entity.AdminLoginFailure
 import duit.server.domain.admin.entity.AdminTrustedDevice
 import duit.server.domain.admin.repository.AdminLoginChallengeRepository
+import duit.server.domain.admin.repository.AdminLoginFailureRepository
 import duit.server.domain.admin.repository.AdminRepository
 import duit.server.domain.admin.repository.AdminTrustedDeviceRepository
 import duit.server.domain.admin.repository.BannedIpRepository
@@ -23,6 +25,9 @@ import java.time.LocalDateTime
 /**
  * 관리자 로그인. 비밀번호가 맞아도 신뢰 기기가 아니면 Discord(관리자만 보는 채널)로 보낸 6자리 인증 코드까지 확인해야 관리자 토큰을 준다.
  * 인증 코드를 확인한 브라우저에는 기기 토큰을 주고, 그 기기 토큰을 함께 보내면 DEVICE_TRUST_PERIOD 동안 인증 코드 없이 로그인한다.
+ * 비밀번호 실패는 접속 주소별(banned_ips)과 관리자 계정별(admin_login_failures)로 센다.
+ * 계정 실패가 PASSWORD_FAILURE_WINDOW 안에 MAX_PASSWORD_FAILURES 번이면 신뢰 기기에서 온 로그인만 비밀번호를 확인하고,
+ * 나머지는 비밀번호를 확인하지 않고 틀린 비밀번호와 같은 응답을 준다.
  */
 @Service
 @Transactional(readOnly = true)
@@ -36,6 +41,7 @@ class AdminAuthService(
     private val challengeRepository: AdminLoginChallengeRepository,
     private val trustedDeviceRepository: AdminTrustedDeviceRepository,
     private val loginCodeSender: AdminLoginCodeSender,
+    private val loginFailureRepository: AdminLoginFailureRepository,
     @Value("\${admin.login-code.enabled:true}")
     private val loginCodeEnabled: Boolean,
 ) {
@@ -48,15 +54,17 @@ class AdminAuthService(
         }
     }
 
-    @Transactional
+    // 틀린 비밀번호 기록은 400 응답이어도 커밋해 남긴다
+    @Transactional(noRollbackFor = [IllegalArgumentException::class])
     fun login(adminId: String, password: String, deviceToken: String?, client: LoginClient): AdminLoginResponse {
         checkNotBanned(client.ip)
-        val admin = authenticate(adminId, password, client.ip)
         val now = LocalDateTime.now()
+        val candidate = findUniqueAdmin(adminId)
+        val trustedDevice = candidate?.let { isTrustedDevice(it, deviceToken, now) } ?: false
+        val admin = authenticate(candidate, password, trustedDevice, client.ip, now)
         return when {
             !loginCodeEnabled -> AdminLoginResponse.authenticated(issueAccessToken(admin, client, AdminLoginMethod.PASSWORD))
-            isTrustedDevice(admin, deviceToken, now) ->
-                AdminLoginResponse.authenticated(issueAccessToken(admin, client, AdminLoginMethod.TRUSTED_DEVICE))
+            trustedDevice -> AdminLoginResponse.authenticated(issueAccessToken(admin, client, AdminLoginMethod.TRUSTED_DEVICE))
             else -> requestLoginCode(admin, client, now)
         }
     }
@@ -103,14 +111,27 @@ class AdminAuthService(
             ?.let { throw IllegalStateException("IP가 차단되었습니다. 관리자에게 문의하세요.") }
     }
 
-    // 아이디/비밀번호 오류는 구분하지 않는다
-    private fun authenticate(adminId: String, password: String, ip: String): Admin =
-        findUniqueAdmin(adminId)
-            ?.takeIf { passwordEncoder.matches(password, it.password) }
+    // 아이디/비밀번호 오류는 구분하지 않는다.
+    // 여러 주소에서 비밀번호를 계속 틀린 계정은 한동안 신뢰 기기가 아니면 비밀번호를 확인하지 않고 같은 응답을 준다
+    private fun authenticate(candidate: Admin?, password: String, trustedDevice: Boolean, ip: String, now: LocalDateTime): Admin {
+        val checkable = candidate?.takeIf { trustedDevice || countRecentPasswordFailures(it, now) < MAX_PASSWORD_FAILURES }
+        return checkable?.takeIf { passwordEncoder.matches(password, it.password) }
             ?: run {
                 bannedIpService.handleLoginFailure(ip)
+                checkable?.let { recordPasswordFailure(it, ip, now) }
                 throw IllegalArgumentException("아이디 또는 비밀번호가 일치하지 않습니다")
             }
+    }
+
+    private fun recordPasswordFailure(admin: Admin, ip: String, now: LocalDateTime) {
+        loginFailureRepository.save(AdminLoginFailure(admin = admin, ipAddress = ip, createdAt = now))
+        countRecentPasswordFailures(admin, now)
+            .takeIf { it == MAX_PASSWORD_FAILURES.toLong() }
+            ?.let { adminLoginAlert.onPasswordFailureLimit(admin, ip, it, PASSWORD_FAILURE_WINDOW, now) }
+    }
+
+    private fun countRecentPasswordFailures(admin: Admin, now: LocalDateTime): Long =
+        loginFailureRepository.countByAdminAndCreatedAtAfter(admin, now.minus(PASSWORD_FAILURE_WINDOW))
 
     private fun isTrustedDevice(admin: Admin, deviceToken: String?, now: LocalDateTime): Boolean =
         deviceToken?.takeIf { it.isNotBlank() }
@@ -164,6 +185,8 @@ class AdminAuthService(
         val DEVICE_TRUST_PERIOD: Duration = Duration.ofDays(30)
         val CODE_REQUEST_WINDOW: Duration = Duration.ofMinutes(10)
         const val MAX_CODE_REQUESTS_PER_WINDOW = 5
+        val PASSWORD_FAILURE_WINDOW: Duration = Duration.ofHours(1)
+        const val MAX_PASSWORD_FAILURES = 10
         private const val USER_AGENT_MAX_LENGTH = 500
     }
 }

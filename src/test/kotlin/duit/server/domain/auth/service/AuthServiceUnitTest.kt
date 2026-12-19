@@ -129,6 +129,79 @@ class AuthServiceUnitTest {
                 verify(exactly = 1) { userRepository.findByProviderId(providerId) }
                 verify(exactly = 0) { userService.createUser(any(), any(), any(), any()) }
             }
+
+            @Test
+            @DisplayName("기존 유저라도 sign_in_provider가 custom이면 토큰을 발급하지 않음")
+            fun existingUserWithCustomTokenIsRejected() {
+                val idToken = "custom-token"
+                val providerId = "existing-uid"
+                every { firebaseTokenVerifier.verifyIdToken(idToken) } returns FirebaseTokenClaims(
+                    uid = providerId,
+                    email = null,
+                    name = null,
+                    claims = mapOf("firebase" to mapOf("sign_in_provider" to "custom"))
+                )
+                every { userRepository.findByProviderId(providerId) } returns User(
+                    id = 1L,
+                    nickname = "기존유저",
+                    providerId = providerId,
+                    providerType = ProviderType.APPLE
+                )
+
+                assertThrows<IllegalArgumentException> {
+                    authService.socialLogin(idToken)
+                }
+                verify(exactly = 0) { jwtTokenProvider.createAccessToken(any()) }
+            }
+
+            @Test
+            @DisplayName("기존 유저가 가입할 때와 다른 방식으로 로그인하면 토큰을 발급하지 않음")
+            fun existingUserWithDifferentProviderIsRejected() {
+                val idToken = "google-token"
+                val providerId = "apple-user-uid"
+                every { firebaseTokenVerifier.verifyIdToken(idToken) } returns FirebaseTokenClaims(
+                    uid = providerId,
+                    email = "user@example.com",
+                    name = "애플유저",
+                    claims = mapOf("firebase" to mapOf("sign_in_provider" to "google.com"))
+                )
+                every { userRepository.findByProviderId(providerId) } returns User(
+                    id = 1L,
+                    nickname = "애플유저",
+                    providerId = providerId,
+                    providerType = ProviderType.APPLE
+                )
+
+                val exception = assertThrows<IllegalArgumentException> {
+                    authService.socialLogin(idToken)
+                }
+                assertTrue(exception.message!!.contains("가입할 때와 다른 방식"))
+                verify(exactly = 0) { jwtTokenProvider.createAccessToken(any()) }
+            }
+
+            @Test
+            @DisplayName("기존 카카오 유저는 토큰을 발급하지 않음")
+            fun existingKakaoUserIsRejected() {
+                val idToken = "kakao-token"
+                val providerId = "kakao:4411799747"
+                every { firebaseTokenVerifier.verifyIdToken(idToken) } returns FirebaseTokenClaims(
+                    uid = providerId,
+                    email = null,
+                    name = null,
+                    claims = mapOf("firebase" to mapOf("sign_in_provider" to "oidc.kakao_rest"))
+                )
+                every { userRepository.findByProviderId(providerId) } returns User(
+                    id = 20L,
+                    nickname = "카카오유저",
+                    providerId = providerId,
+                    providerType = ProviderType.KAKAO
+                )
+
+                assertThrows<IllegalArgumentException> {
+                    authService.socialLogin(idToken)
+                }
+                verify(exactly = 0) { jwtTokenProvider.createAccessToken(any()) }
+            }
         }
 
         @Nested
@@ -263,127 +336,66 @@ class AuthServiceUnitTest {
             }
 
             @Test
-            @DisplayName("sign_in_provider가 oidc.kakao - KAKAO 반환")
-            fun kakaoProviderReturnsKakao() {
-                val idToken = "valid-token"
-                val providerId = "kakao-uid"
-                val newUser = User(
-                    id = 5L,
-                    nickname = "카카오유저",
-                    providerId = providerId,
-                    providerType = ProviderType.KAKAO
-                )
-
-                val tokenClaims = FirebaseTokenClaims(
-                    uid = providerId,
-                    email = "kakao@example.com",
-                    name = "카카오유저",
-                    claims = mapOf("firebase" to mapOf("sign_in_provider" to "oidc.kakao"))
-                )
-
-                every { firebaseTokenVerifier.verifyIdToken(idToken) } returns tokenClaims
-                every { userRepository.findByProviderId(providerId) } returns null
-                every { userService.createUser(ProviderType.KAKAO, providerId, "kakao@example.com", "카카오유저") } returns newUser
-                every { jwtTokenProvider.createAccessToken(newUser.id!!) } returns "jwt-token"
-
-                authService.socialLogin(idToken)
-
-                verify(exactly = 1) { userService.createUser(ProviderType.KAKAO, providerId, "kakao@example.com", "카카오유저") }
+            @DisplayName("sign_in_provider가 oidc.kakao - 거부하고 사용자를 만들지 않음")
+            fun kakaoProviderIsRejected() {
+                assertRejected("kakao-uid", "oidc.kakao")
             }
 
             @Test
-            @DisplayName("sign_in_provider가 oidc.kakao_rest - KAKAO 반환")
-            fun kakaoRestProviderReturnsKakao() {
-                val idToken = "valid-token"
-                val providerId = "kakao-rest-uid"
-                val newUser = User(
-                    id = 6L,
-                    nickname = "카카오REST유저",
-                    providerId = providerId,
-                    providerType = ProviderType.KAKAO
-                )
-
-                val tokenClaims = FirebaseTokenClaims(
-                    uid = providerId,
-                    email = "kakao-rest@example.com",
-                    name = "카카오REST유저",
-                    claims = mapOf("firebase" to mapOf("sign_in_provider" to "oidc.kakao_rest"))
-                )
-
-                every { firebaseTokenVerifier.verifyIdToken(idToken) } returns tokenClaims
-                every { userRepository.findByProviderId(providerId) } returns null
-                every { userService.createUser(ProviderType.KAKAO, providerId, "kakao-rest@example.com", "카카오REST유저") } returns newUser
-                every { jwtTokenProvider.createAccessToken(newUser.id!!) } returns "jwt-token"
-
-                authService.socialLogin(idToken)
-
-                verify(exactly = 1) { userService.createUser(ProviderType.KAKAO, providerId, "kakao-rest@example.com", "카카오REST유저") }
+            @DisplayName("sign_in_provider가 oidc.kakao_rest - 거부하고 사용자를 만들지 않음")
+            fun kakaoRestProviderIsRejected() {
+                assertRejected("kakao:4411799747", "oidc.kakao_rest")
             }
 
             @Test
-            @DisplayName("알 수 없는 sign_in_provider - RuntimeException 발생")
-            fun unknownProviderThrowsRuntimeException() {
-                val idToken = "valid-token"
-                val providerId = "unknown-uid"
+            @DisplayName("sign_in_provider가 custom - 거부하고 사용자를 만들지 않음")
+            fun customProviderIsRejected() {
+                assertRejected("custom-uid", "custom")
+            }
 
-                val tokenClaims = FirebaseTokenClaims(
-                    uid = providerId,
+            @Test
+            @DisplayName("sign_in_provider가 password - 거부하고 사용자를 만들지 않음")
+            fun passwordProviderIsRejected() {
+                assertRejected("password-uid", "password")
+            }
+
+            @Test
+            @DisplayName("알 수 없는 sign_in_provider - IllegalArgumentException 발생")
+            fun unknownProviderThrowsIllegalArgumentException() {
+                assertRejected("unknown-uid", "unknown.provider")
+            }
+
+            @Test
+            @DisplayName("firebase claims가 없는 경우 - IllegalArgumentException 발생")
+            fun missingFirebaseClaimsThrowsIllegalArgumentException() {
+                assertRejected("no-claims-uid", claims = mapOf())
+            }
+
+            @Test
+            @DisplayName("firebase claims의 sign_in_provider가 null인 경우 - IllegalArgumentException 발생")
+            fun nullSignInProviderThrowsIllegalArgumentException() {
+                assertRejected("null-provider-uid", claims = mapOf("firebase" to mapOf<String, Any?>()))
+            }
+
+            private fun assertRejected(
+                uid: String,
+                signInProvider: String? = null,
+                claims: Map<String, Any> = mapOf("firebase" to mapOf("sign_in_provider" to signInProvider)),
+            ) {
+                val idToken = "valid-token"
+                every { firebaseTokenVerifier.verifyIdToken(idToken) } returns FirebaseTokenClaims(
+                    uid = uid,
                     email = null,
                     name = null,
-                    claims = mapOf("firebase" to mapOf("sign_in_provider" to "unknown.provider"))
+                    claims = claims
                 )
 
-                every { firebaseTokenVerifier.verifyIdToken(idToken) } returns tokenClaims
-                every { userRepository.findByProviderId(providerId) } returns null
-
-                val exception = assertThrows<RuntimeException> {
+                val exception = assertThrows<IllegalArgumentException> {
                     authService.socialLogin(idToken)
                 }
-                assertTrue(exception.message!!.contains("잘못된 소셜로그인 사용 정보 입니다"))
-            }
-
-            @Test
-            @DisplayName("firebase claims가 없는 경우 - RuntimeException 발생")
-            fun missingFirebaseClaimsThrowsRuntimeException() {
-                val idToken = "valid-token"
-                val providerId = "no-claims-uid"
-
-                val tokenClaims = FirebaseTokenClaims(
-                    uid = providerId,
-                    email = null,
-                    name = null,
-                    claims = mapOf<String, Any>()
-                )
-
-                every { firebaseTokenVerifier.verifyIdToken(idToken) } returns tokenClaims
-                every { userRepository.findByProviderId(providerId) } returns null
-
-                val exception = assertThrows<RuntimeException> {
-                    authService.socialLogin(idToken)
-                }
-                assertTrue(exception.message!!.contains("잘못된 소셜로그인 사용 정보 입니다"))
-            }
-
-            @Test
-            @DisplayName("firebase claims의 sign_in_provider가 null인 경우 - RuntimeException 발생")
-            fun nullSignInProviderThrowsRuntimeException() {
-                val idToken = "valid-token"
-                val providerId = "null-provider-uid"
-
-                val tokenClaims = FirebaseTokenClaims(
-                    uid = providerId,
-                    email = null,
-                    name = null,
-                    claims = mapOf("firebase" to mapOf<String, Any?>())
-                )
-
-                every { firebaseTokenVerifier.verifyIdToken(idToken) } returns tokenClaims
-                every { userRepository.findByProviderId(providerId) } returns null
-
-                val exception = assertThrows<RuntimeException> {
-                    authService.socialLogin(idToken)
-                }
-                assertTrue(exception.message!!.contains("잘못된 소셜로그인 사용 정보 입니다"))
+                assertTrue(exception.message!!.contains("지원하지 않는 로그인 방식입니다"))
+                verify(exactly = 0) { userRepository.findByProviderId(any()) }
+                verify(exactly = 0) { userService.createUser(any(), any(), any(), any()) }
             }
         }
     }
