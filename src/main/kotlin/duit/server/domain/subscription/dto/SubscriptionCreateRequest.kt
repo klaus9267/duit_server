@@ -1,6 +1,5 @@
 package duit.server.domain.subscription.dto
 
-import duit.server.domain.event.entity.EventType
 import duit.server.domain.job.entity.WorkRegion
 import duit.server.domain.subscription.entity.SubscriptionType
 import duit.server.domain.volunteer.entity.VolunteerEligibility
@@ -11,7 +10,7 @@ import jakarta.validation.constraints.Size
 @Schema(
     description = """
         구독 생성 요청 — type 별 필수 필드:
-        EVENT_KEYWORD/JOB_KEYWORD → keyword,  EVENT_HOST → hostId,  EVENT_TYPE → eventType,  JOB_COMPANY → companyId
+        EVENT_KEYWORD/JOB_KEYWORD → keyword,  EVENT_HOST → hostId,  EVENT_TYPE → eventTypeCode,  JOB_COMPANY → companyId
         VOLUNTEER_KEYWORD → keyword,  VOLUNTEER_ORGANIZATION → volunteerOrganizationId,  VOLUNTEER_REGION → region (+ sigungu)
         봉사 구독은 eligibility 로 지원 자격을 고른다 (없으면 ALL)
     """
@@ -27,8 +26,11 @@ data class SubscriptionCreateRequest(
     @field:Schema(description = "주최 ID (EVENT_HOST 전용)", example = "1")
     val hostId: Long? = null,
 
-    @field:Schema(description = "행사 유형 (EVENT_TYPE 전용)", example = "CONFERENCE")
-    val eventType: EventType? = null,
+    @field:Schema(description = "행사 유형 코드 (EVENT_TYPE 전용, GET /api/v1/event-types 의 code)", example = "CONFERENCE")
+    val eventTypeCode: String? = null,
+
+    @field:Schema(description = "[Deprecated: eventTypeCode 사용] 옛 앱의 행사 유형 (EVENT_TYPE 전용). eventTypeCode 가 없을 때만 읽는다", example = "CONFERENCE", deprecated = true)
+    val eventType: String? = null,
 
     @field:Schema(description = "회사 ID (JOB_COMPANY 전용)", example = "42")
     val companyId: Long? = null,

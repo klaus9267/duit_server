@@ -3,6 +3,7 @@ package duit.server.domain.alarm.dto
 import com.fasterxml.jackson.annotation.JsonInclude
 import duit.server.domain.alarm.entity.Alarm
 import duit.server.domain.event.dto.EventResponse
+import duit.server.domain.eventtype.service.EventTypeSnapshot
 import duit.server.domain.job.dto.JobPostingResponse
 import duit.server.domain.volunteer.dto.VolunteerSummaryResponse
 import io.swagger.v3.oas.annotations.media.Schema
@@ -58,8 +59,8 @@ data class VolunteerProgramAlarmTargetResponse(
  * 새 대상 추가 시 분기 1줄만 추가하면 끝 (기존 코드 수정 X).
  */
 object AlarmTargetResponseFactory {
-    fun from(alarm: Alarm): AlarmTargetResponse = when {
-        alarm.event != null -> EventAlarmTargetResponse(EventResponse.from(alarm.event!!))
+    fun from(alarm: Alarm, types: EventTypeSnapshot): AlarmTargetResponse = when {
+        alarm.event != null -> EventAlarmTargetResponse(EventResponse.from(alarm.event!!, types))
         alarm.jobPosting != null -> JobPostingAlarmTargetResponse(JobPostingResponse.from(alarm.jobPosting!!))
         alarm.volunteerProgram != null -> VolunteerProgramAlarmTargetResponse(VolunteerSummaryResponse.from(alarm.volunteerProgram!!))
         else -> error("Alarm id=${alarm.id} 에 target 이 없습니다")

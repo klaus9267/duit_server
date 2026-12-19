@@ -3,7 +3,6 @@ package duit.server.domain.event.controller
 import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
-import duit.server.domain.event.entity.EventType
 import duit.server.domain.host.entity.Host
 import duit.server.domain.subscription.entity.Subscription
 import duit.server.domain.subscription.entity.SubscriptionType
@@ -54,7 +53,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
             host = host,
             status = EventStatus.ACTIVE,
             statusGroup = EventStatusGroup.ACTIVE,
-            eventType = EventType.CONFERENCE
+            eventType = "CONFERENCE"
         )
         approvedEvent.view.count = 10
         entityManager.persist(approvedEvent)
@@ -64,7 +63,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
             host = host,
             status = EventStatus.PENDING,
             statusGroup = EventStatusGroup.PENDING,
-            eventType = EventType.SEMINAR
+            eventType = "SEMINAR"
         )
         entityManager.persist(pendingEvent)
 
@@ -73,7 +72,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
             host = host,
             status = EventStatus.FINISHED,
             statusGroup = EventStatusGroup.FINISHED,
-            eventType = EventType.WORKSHOP,
+            eventType = "WORKSHOP",
             startAt = LocalDateTime.now().minusDays(10),
             endAt = LocalDateTime.now().minusDays(9)
         )
@@ -374,7 +373,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
             recruitmentStartAt: LocalDateTime? = null,
             recruitmentEndAt: LocalDateTime? = null,
             status: EventStatus = EventStatus.RECRUITING,
-            eventType: EventType = EventType.CONFERENCE,
+            eventType: String = "CONFERENCE",
             hosts: List<Host> = listOf(host),
         ): Event = TestFixtures.event(
             title = title,
@@ -423,7 +422,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
                 recruitmentStartAt = LocalDateTime.of(2031, 2, 20, 0, 0),
                 recruitmentEndAt = LocalDateTime.of(2031, 4, 5, 23, 59),
             )
-            calendarEvent("달력테스트 3월 세미나", startAt = LocalDateTime.of(2031, 3, 15, 14, 0), eventType = EventType.SEMINAR)
+            calendarEvent("달력테스트 3월 세미나", startAt = LocalDateTime.of(2031, 3, 15, 14, 0), eventType = "SEMINAR")
             calendarEvent("달력테스트 모집일 없는 6월 행사", startAt = LocalDateTime.of(2031, 6, 1, 10, 0))
             calendarEvent("달력테스트 승인 대기 3월 행사", startAt = LocalDateTime.of(2031, 3, 10, 10, 0), status = EventStatus.PENDING)
             calendarEvent("달력테스트 1월 행사", startAt = LocalDateTime.of(2031, 1, 10, 10, 0))

@@ -3,7 +3,6 @@ package duit.server.domain.event.dto
 import duit.server.domain.common.dto.pagination.PaginationField
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
-import duit.server.domain.event.entity.EventType
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Schema
 import org.springframework.format.annotation.DateTimeFormat
@@ -15,7 +14,8 @@ import java.time.LocalDate
  * @property cursor Base64로 인코딩된 커서 (첫 페이지는 null)
  * @property size 페이지 크기 (1~100, 기본값: 10)
  * @property field 정렬 필드 (기본값: CREATED_AT)
- * @property types 이벤트 타입 필터 (다중 선택 가능)
+ * @property types 옛 앱의 행사 유형 필터. 대체 유형(legacyCode)이 이 값인 유형도 나온다
+ * @property typeCodes 행사 유형 코드 필터 (GET /api/v1/event-types). 고른 유형만 나온다
  * @property status 이벤트 상태 필터 (statusGroup과 둘 중 하나만 사용)
  * @property statusGroup 이벤트 상태 그룹 필터 (status와 둘 중 하나만 사용, 기본값: ACTIVE)
  * @property bookmarked 북마크한 이벤트만 조회 (기본값: false)
@@ -46,8 +46,14 @@ data class EventCursorPaginationParam(
     @get:Schema(defaultValue = "CREATED_AT")
     val field: PaginationField = PaginationField.CREATED_AT,
 
-    @get:Parameter(description = "이벤트 타입 필터 (다중 선택 가능)")
-    val types: List<EventType>? = null,
+    @get:Parameter(
+        description = "[Deprecated: typeCodes 사용] 유형 11개가 박혀 있는 옛 앱의 유형 필터. 옛 앱에서 이 유형으로 보이는 행사(대체 유형이 이 값인 유형)도 함께 나온다. 모르는 값은 건너뛴다",
+        deprecated = true
+    )
+    val types: List<String>? = null,
+
+    @get:Parameter(description = "행사 유형 코드 필터 (GET /api/v1/event-types 의 code, 다중 선택). 고른 유형의 행사만 나온다. 모르는 코드는 건너뛴다")
+    val typeCodes: List<String>? = null,
 
     @get:Parameter(description = "이벤트 상태 (statusGroup과 둘 중 하나만 사용). PENDING 은 관리자 로그인이나 API 키 필요")
     val status: EventStatus? = null,
@@ -119,6 +125,13 @@ data class EventCursorPaginationParam(
         }
     }
 
+    /**
+     * 유형 필터를 실제 유형 코드로 바꾼 조회 조건 (EventTypeResolver.filter 결과). 이렇게 바꾼 뒤에만 조회·캐시 키에 쓴다:
+     * 옛 앱의 types 와 새 앱의 typeCodes 가 같은 행사를 고르면 캐시도 같이 쓴다
+     */
+    fun withResolvedTypes(resolvedTypeCodes: Set<String>?): EventCursorPaginationParam =
+        copy(types = null, typeCodes = resolvedTypeCodes?.sorted())
+
     fun requestsPending(): Boolean = status == EventStatus.PENDING || statusGroup == EventStatusGroup.PENDING
 
     fun eventDateRange(): DateRangeFilter = DateRangeFilter(eventDateFrom, eventDateTo)
@@ -129,15 +142,17 @@ data class EventCursorPaginationParam(
      * Spring @Cacheable 캐시 키 생성
      * 패턴: {field}:{statusFilter}:{types}:{size}:{cursor}, 주최 필터가 있으면 {field}:h{hostId}:… (D-026)
      * 날짜 범위 필터는 있을 때만 붙인다 (e{행사일}:r{모집일}:). 필터 없는 요청의 키는 이전 버전과 같다
+     * 유형은 [withResolvedTypes] 로 바꾼 코드(정렬됨)다
      */
     fun cacheKey(): String {
+        check(types == null) { "유형 필터(types)는 withResolvedTypes 로 코드로 바꾼 뒤 캐시 키를 만든다" }
         val fieldStr = field.name.lowercase()
         val statusFilter = when {
             status != null -> "s:${status.name.lowercase()}"
             statusGroup != null -> "sg:${statusGroup!!.name.lowercase()}"
             else -> "sg:active"
         }
-        val typesStr = types?.sortedBy { it.name }?.joinToString(",") { it.name.lowercase() } ?: "all"
+        val typesStr = typeCodes?.joinToString(",") { it.lowercase() } ?: "all"
         val cursorStr = cursor ?: "first"
         val hostStr = hostId?.let { "h$it:" } ?: ""
         val dateStr = listOf("e" to eventDateRange(), "r" to recruitmentDateRange())

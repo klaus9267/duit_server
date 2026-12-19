@@ -5,7 +5,8 @@ import duit.server.domain.common.dto.pagination.CursorPageInfo
 import duit.server.domain.common.dto.pagination.CursorPageResponse
 import duit.server.domain.event.dto.EventResponse
 import duit.server.domain.event.entity.EventStatus
-import duit.server.domain.event.entity.EventType
+import duit.server.domain.eventtype.entity.EventType
+import duit.server.domain.eventtype.service.EventTypeCatalog
 import duit.server.domain.subscription.entity.SubscriptionType
 import duit.server.domain.subscription.repository.SubscriptionRepository
 import duit.server.domain.volunteer.dto.VolunteerAiResponse
@@ -55,6 +56,7 @@ class VolunteerQueryService(
     private val bookmarkRepository: VolunteerBookmarkRepository,
     private val subscriptionRepository: SubscriptionRepository,
     private val securityUtil: SecurityUtil,
+    private val eventTypeCatalog: EventTypeCatalog,
 ) {
     fun getFeed(param: VolunteerFeedParam): CursorPageResponse<VolunteerSummaryResponse> {
         val cursor = param.cursor?.let { VolunteerCursor.decode(it, param.sort) }
@@ -125,7 +127,7 @@ class VolunteerQueryService(
             gender = representative?.gender,
             ai = enrichment?.let(VolunteerAiResponse::from),
             sessions = postings.map(VolunteerSessionResponse::from),
-            event = event?.let { EventResponse.from(it) },
+            event = event?.let { EventResponse.from(it, eventTypeCatalog.snapshotContaining(listOf(it.eventType))) },
         )
     }
 

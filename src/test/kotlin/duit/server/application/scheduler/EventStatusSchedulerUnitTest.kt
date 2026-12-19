@@ -3,7 +3,6 @@ package duit.server.application.scheduler
 import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatusGroup
 import duit.server.domain.event.entity.EventStatus
-import duit.server.domain.event.entity.EventType
 import duit.server.domain.event.repository.EventRepository
 import duit.server.domain.event.service.EventService
 import duit.server.domain.event.service.EventCacheEvictService
@@ -54,7 +53,7 @@ class EventStatusSchedulerUnitTest {
         recruitmentEndAt = recruitmentEndAt,
         uri = "https://example.com",
         thumbnail = null,
-        eventType = EventType.CONFERENCE,
+        eventType = "CONFERENCE",
         status = status,
         statusGroup = if (status == EventStatus.FINISHED) EventStatusGroup.FINISHED else EventStatusGroup.ACTIVE,
         hosts = listOf(host)

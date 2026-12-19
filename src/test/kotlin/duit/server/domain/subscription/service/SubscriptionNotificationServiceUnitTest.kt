@@ -1,11 +1,11 @@
 package duit.server.domain.subscription.service
 
+import duit.server.support.fixture.EventTypeFixtures
 import duit.server.domain.alarm.entity.Alarm
 import duit.server.domain.alarm.entity.AlarmType
 import duit.server.domain.alarm.repository.AlarmRepository
 import duit.server.domain.alarm.repository.UserJobPostingKey
 import duit.server.domain.event.entity.Event
-import duit.server.domain.event.entity.EventType
 import duit.server.domain.host.entity.Host
 import duit.server.domain.job.entity.Company
 import duit.server.domain.job.entity.JobPosting
@@ -68,6 +68,7 @@ class SubscriptionNotificationServiceUnitTest {
         alarmRepository,
         pushSender,
         PushQuietHours(enabled = true, clock = Clock.fixed(now.atZone(ZONE).toInstant(), ZONE)),
+        SubscriptionLabels(EventTypeFixtures.catalog()),
     )
 
     @Nested
@@ -85,7 +86,7 @@ class SubscriptionNotificationServiceUnitTest {
             recruitmentEndAt = null,
             uri = "https://example.com",
             thumbnail = null,
-            eventType = EventType.CONFERENCE,
+            eventType = "CONFERENCE",
             hosts = listOf(firstHost, secondHost),
         )
 
@@ -113,8 +114,8 @@ class SubscriptionNotificationServiceUnitTest {
                 listOf(Subscription(id = 1L, user = user, type = SubscriptionType.EVENT_KEYWORD, keyword = "ai"))
             every { subscriptionRepository.findAllByTypeAndHostIdIn(SubscriptionType.EVENT_HOST, any()) } returns
                 listOf(Subscription(id = 2L, user = user, type = SubscriptionType.EVENT_HOST, host = firstHost))
-            every { subscriptionRepository.findAllByTypeAndEventType(SubscriptionType.EVENT_TYPE, EventType.CONFERENCE) } returns
-                listOf(Subscription(id = 3L, user = user, type = SubscriptionType.EVENT_TYPE, eventType = EventType.CONFERENCE))
+            every { subscriptionRepository.findAllByTypeAndEventType(SubscriptionType.EVENT_TYPE, "CONFERENCE") } returns
+                listOf(Subscription(id = 3L, user = user, type = SubscriptionType.EVENT_TYPE, eventType = "CONFERENCE"))
 
             service().notifyOnEventApproved(event)
 

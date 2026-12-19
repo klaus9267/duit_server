@@ -3,7 +3,7 @@ package duit.server.domain.event.dto
 import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
-import duit.server.domain.event.entity.EventType
+import duit.server.domain.eventtype.service.EventTypeSnapshot
 import duit.server.domain.host.dto.HostResponse
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.LocalDateTime
@@ -18,7 +18,16 @@ data class EventResponseV2(
     val recruitmentEndAt: LocalDateTime?,
     val uri: String,
     val thumbnail: String?,
-    val eventType: EventType,
+    @field:Schema(
+        description = "[Deprecated: eventTypeCode·eventTypeName 사용] 유형 11개가 박혀 있는 옛 앱용 유형. 관리자가 추가한 유형은 대신 보일 기본 유형(legacyCode)이다",
+        deprecated = true,
+        allowableValues = ["CONFERENCE", "SEMINAR", "WEBINAR", "WORKSHOP", "CONTEST", "CONTINUING_EDUCATION", "EDUCATION", "VOLUNTEER", "TRAINING", "SUPPORTERS", "ETC"]
+    )
+    val eventType: String,
+    @field:Schema(description = "행사 유형 코드 (GET /api/v1/event-types 의 code)", example = "CONFERENCE")
+    val eventTypeCode: String,
+    @field:Schema(description = "행사 유형 이름. 유형 목록을 아직 못 받았거나 목록에 없는 코드일 때 그대로 보여 준다", example = "컨퍼런스/학술대회")
+    val eventTypeName: String,
     val eventStatus: EventStatus,
     val eventStatusGroup: EventStatusGroup,
     // TODO(P-15): 구 클라이언트 호환용 (= hosts 의 첫 번째). 모든 클라이언트가 hosts 로 전환되면 제거
@@ -30,7 +39,8 @@ data class EventResponseV2(
     val isBookmarked: Boolean = false
 ) {
     companion object {
-        fun from(event: Event, isBookmarked: Boolean = false): EventResponseV2 {
+        /** [types]: 응답에 쓸 유형 목록. 여러 행사를 만들 때는 EventTypeCatalog.snapshotContaining 으로 한 번 받아 나눠 쓴다 */
+        fun from(event: Event, types: EventTypeSnapshot, isBookmarked: Boolean = false): EventResponseV2 {
             val hosts = event.hosts.map(HostResponse::from)
             return EventResponseV2(
                 id = event.id!!,
@@ -41,7 +51,9 @@ data class EventResponseV2(
                 recruitmentEndAt = event.recruitmentEndAt,
                 uri = event.uri,
                 thumbnail = event.thumbnail,
-                eventType = event.eventType,
+                eventType = types.legacyCodeOf(event.eventType),
+                eventTypeCode = event.eventType,
+                eventTypeName = types.nameOf(event.eventType),
                 eventStatus = event.status,
                 eventStatusGroup = event.statusGroup,
                 host = hosts.first(),

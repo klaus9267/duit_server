@@ -1,6 +1,5 @@
 package duit.server.domain.subscription.entity
 
-import duit.server.domain.event.entity.EventType
 import duit.server.domain.host.entity.Host
 import duit.server.domain.job.entity.Company
 import duit.server.domain.job.entity.WorkRegion
@@ -65,9 +64,9 @@ class Subscription(
     @JoinColumn(name = "host_id")
     val host: Host? = null,
 
-    @Enumerated(EnumType.STRING)
+    // 행사 유형 코드 (event_types.code 외래키). 유형을 지우면 그 유형의 구독도 함께 지운다 (EventTypeService.delete)
     @Column(name = "event_type", length = 30)
-    val eventType: EventType? = null,
+    val eventType: String? = null,
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "company_id")

@@ -55,8 +55,9 @@ class Event(
     @Enumerated(EnumType.STRING)
     var statusGroup: EventStatusGroup = EventStatusGroup.PENDING,
 
-    @Enumerated(EnumType.STRING)
-    var eventType: EventType,
+    // 행사 유형 코드 (event_types.code 외래키). 이름과 옛 앱에 보낼 유형은 EventTypeCatalog 에서 찾는다
+    @Column(name = "event_type", nullable = false, length = 30)
+    var eventType: String,
 
     // var 필수: val 이면 Spring Data auditing 이 primary constructor 로 재인스턴스화를 시도하는데,
     // 생성자 파라미터 hosts 는 영속 프로퍼티가 아니어서 "Required property hosts not found" 로 실패한다
@@ -104,14 +105,14 @@ class Event(
 
     private fun Host.identity(): Any = id ?: this
 
-    fun update(updateRequest: EventUpdateRequest, thumbnailUrl: String?, hosts: List<Host>) {
+    fun update(updateRequest: EventUpdateRequest, eventType: String, thumbnailUrl: String?, hosts: List<Host>) {
         title = updateRequest.title
         startAt = updateRequest.startAt
         endAt = updateRequest.endAt
         recruitmentStartAt = updateRequest.recruitmentStartAt
         recruitmentEndAt = updateRequest.recruitmentEndAt
         uri = updateRequest.uri
-        eventType = updateRequest.eventType
+        this.eventType = eventType
         replaceHosts(hosts)
         thumbnail = thumbnailUrl
     }

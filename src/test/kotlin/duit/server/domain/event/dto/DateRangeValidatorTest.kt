@@ -1,6 +1,5 @@
 package duit.server.domain.event.dto
 
-import duit.server.domain.event.entity.EventType
 import jakarta.validation.Validation
 import jakarta.validation.Validator
 import org.assertj.core.api.Assertions.assertThat
@@ -27,7 +26,7 @@ class DateRangeValidatorTest {
         recruitmentStartAt = recruitmentStartAt,
         recruitmentEndAt = recruitmentEndAt,
         uri = "https://example.com/contest",
-        eventType = EventType.CONTEST,
+        eventType = "CONTEST",
         hostName = "대한간호협회",
     )
 
@@ -43,7 +42,7 @@ class DateRangeValidatorTest {
         recruitmentStartAt = recruitmentStartAt,
         recruitmentEndAt = recruitmentEndAt,
         uri = "https://example.com/contest",
-        eventType = EventType.CONTEST,
+        eventType = "CONTEST",
         hostName = "대한간호협회",
     )
 

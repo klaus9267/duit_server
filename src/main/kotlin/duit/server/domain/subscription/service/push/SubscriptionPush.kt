@@ -31,7 +31,7 @@ object SubscriptionPushComposer {
             AlarmType.EVENT_SUBSCRIPTION_HOST -> "구독한 주최의 새 행사 🔔" to
                 "${label ?: "구독 주최"}에서 새 행사를 등록했어요: ${eventTitle(alarm)}"
             AlarmType.EVENT_SUBSCRIPTION_TYPE -> "구독한 유형의 새 행사 🔔" to
-                "새 ${alarm.event!!.eventType.displayName} 행사가 등록됐어요: ${eventTitle(alarm)}"
+                "새 ${label ?: "구독 유형"} 행사가 등록됐어요: ${eventTitle(alarm)}"
             AlarmType.JOB_SUBSCRIPTION_KEYWORD -> "구독한 키워드의 새 채용공고 🔔" to
                 "${keywordPhrase(label)} 새 채용공고: ${jobTitle(alarm)}"
             AlarmType.JOB_SUBSCRIPTION_COMPANY -> "구독한 회사의 새 채용공고 🔔" to

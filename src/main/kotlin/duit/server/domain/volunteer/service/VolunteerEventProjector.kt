@@ -1,7 +1,7 @@
 package duit.server.domain.volunteer.service
 
 import duit.server.domain.event.entity.EventStatus
-import duit.server.domain.event.entity.EventType
+import duit.server.domain.eventtype.entity.EventType
 import duit.server.domain.event.repository.EventRepository
 import duit.server.domain.volunteer.entity.VolunteerCategory
 import duit.server.domain.volunteer.entity.VolunteerProgram

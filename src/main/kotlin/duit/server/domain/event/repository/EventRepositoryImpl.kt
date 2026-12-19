@@ -28,7 +28,7 @@ class EventRepositoryImpl(
     private val view = QView.view
     private val bookmark = QBookmark.bookmark
 
-    private fun inEventTypes(eventTypes: List<EventType>?): BooleanExpression? {
+    private fun inEventTypes(eventTypes: List<String>?): BooleanExpression? {
         return if (!eventTypes.isNullOrEmpty()) {
             event.eventType.`in`(eventTypes)
         } else null
@@ -72,6 +72,10 @@ class EventRepositoryImpl(
         param: EventCursorPaginationParam,
         currentUserId: Long?
     ): List<Event> {
+        // 유형 필터는 EventService 가 코드로 바꿔 넘긴다 (withResolvedTypes). 고른 유형이 하나도 없으면 맞는 행사가 없다
+        check(param.types == null) { "유형 필터(types)는 withResolvedTypes 로 코드로 바꾼 뒤 조회한다" }
+        if (param.typeCodes?.isEmpty() == true) return emptyList()
+
         // 커서 디코딩
         val cursor = param.cursor?.let { EventCursor.decode(it, param.field) }
 
@@ -135,7 +139,7 @@ class EventRepositoryImpl(
         }
 
         // eventType 필터
-        conditions.add(inEventTypes(param.types))
+        conditions.add(inEventTypes(param.typeCodes))
 
         // 검색 키워드 필터 (행사 제목 또는 주최자명 — 여러 주최 중 하나라도 일치)
         param.searchKeyword?.let { keyword ->
@@ -320,7 +324,7 @@ class EventRepositoryImpl(
             else -> throw IllegalStateException("status 또는 statusGroup 중 하나는 반드시 설정되어야 합니다")
         }
 
-        val typesCondition = if (param.types.isNullOrEmpty()) {
+        val typesCondition = if (param.typeCodes.isNullOrEmpty()) {
             ""
         } else {
             "AND e.event_type IN (:types)"
@@ -397,8 +401,8 @@ class EventRepositoryImpl(
             query.setParameter("statusGroup", param.statusGroup!!.name)
         }
 
-        if (!param.types.isNullOrEmpty()) {
-            query.setParameter("types", param.types.map { it.name })
+        if (!param.typeCodes.isNullOrEmpty()) {
+            query.setParameter("types", param.typeCodes)
         }
 
         if (viewCountCursor != null) {

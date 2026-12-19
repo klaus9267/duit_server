@@ -1,7 +1,6 @@
 package duit.server.domain.view.service
 
 import duit.server.domain.event.entity.Event
-import duit.server.domain.event.entity.EventType
 import duit.server.domain.host.entity.Host
 import duit.server.domain.view.repository.ViewRepository
 import duit.server.support.TestFirebaseConfig
@@ -81,7 +80,7 @@ class ViewServiceConcurrencyTest {
                     recruitmentEndAt = null,
                     uri = "https://example.com/event",
                     thumbnail = null,
-                    eventType = EventType.CONFERENCE,
+                    eventType = "CONFERENCE",
                     hosts = listOf(host)
                 )
                 entityManager.persist(e)

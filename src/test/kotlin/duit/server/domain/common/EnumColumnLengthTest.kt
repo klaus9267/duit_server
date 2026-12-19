@@ -4,7 +4,8 @@ import duit.server.domain.alarm.entity.Alarm
 import duit.server.domain.alarm.entity.AlarmType
 import duit.server.domain.common.quota.ExternalApi
 import duit.server.domain.common.quota.ExternalApiDailyUsage
-import duit.server.domain.event.entity.EventType
+import duit.server.domain.event.entity.Event
+import duit.server.domain.eventtype.entity.EventType
 import duit.server.domain.job.entity.AddressLocation
 import duit.server.domain.job.entity.AddressLocationStatus
 import duit.server.domain.job.entity.JobPosting
@@ -49,8 +50,11 @@ class EnumColumnLengthTest {
         assertFitsInColumn(Subscription::class.java, "type", SubscriptionType.entries.map { it.name })
 
     @Test
-    fun `EventType 이름이 모두 subscriptions_event_type 선언 길이 안에 들어간다`() =
-        assertFitsInColumn(Subscription::class.java, "eventType", EventType.entries.map { it.name })
+    fun `행사 유형 코드 컬럼이 events·subscriptions 모두 유형 코드 최대 길이를 받는다`() {
+        val longestCode = listOf("A".repeat(EventType.CODE_LENGTH))
+        assertFitsInColumn(Event::class.java, "eventType", longestCode)
+        assertFitsInColumn(Subscription::class.java, "eventType", longestCode)
+    }
 
     @Test
     fun `SourceType 이름이 모두 job_postings_source_type 선언 길이 안에 들어간다`() =

@@ -36,14 +36,15 @@ class DiscordService(
     @Value("\${discord.webhook.admin-login-code.url:}")
     private val discordAdminLoginCodeWebhookUrl: String? = null
 
-    fun sendNewEventNotification(event: Event) {
+    /** [eventTypeName]: 행사 유형 이름 (EventTypeCatalog). 비동기 전송 스레드가 목록을 찾지 않게 호출자가 넘긴다 */
+    fun sendNewEventNotification(event: Event, eventTypeName: String) {
         if (discordAlarmWebhookUrl.isNullOrBlank()) {
             throw IllegalStateException("Discord webhook URL이 설정되지 않았습니다")
         }
 
         CompletableFuture.runAsync {
             try {
-                val message = createEventNotificationMessage(event)
+                val message = createEventNotificationMessage(event, eventTypeName)
 
                 restClient.post()
                     .uri(discordAlarmWebhookUrl)
@@ -57,7 +58,7 @@ class DiscordService(
         }
     }
 
-    private fun createEventNotificationMessage(event: Event): DiscordWebhookMessage {
+    private fun createEventNotificationMessage(event: Event, eventTypeName: String): DiscordWebhookMessage {
         val description = buildString {
             append("**${event.title}**\n\n")
             event.startAt
@@ -69,7 +70,7 @@ class DiscordService(
             }
 
             append("• **주최기관:** ${event.hosts.joinToString { it.name }}\n")
-            append("• **행사 유형:** ${event.eventType.displayName}\n")
+            append("• **행사 유형:** $eventTypeName\n")
 
             // 모집 마감만 있는 행사(행사 기간 없는 공모전 등)도 마감일이 보이도록 한쪽만 있어도 적는다
             listOf(event.recruitmentStartAt, event.recruitmentEndAt)
