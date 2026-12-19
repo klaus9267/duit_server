@@ -16,7 +16,26 @@
  **브랜치**: feat/volunteer-feed (dev 에서)
  **신규 의존성**: jsoup 1.24.1 (VMS 모집글 페이지 읽기)
  **신규 env**: `V1365_SERVICE_KEY`, `VMS_SERVICE_KEY` (공공데이터포털 일반 인증키 Decoding. 비어 있으면 그 출처 수집을 건너뛴다. 지금은 개발 계정 키 하나를 둘 다에 쓴다). 이전: `JUSO_SEARCH_KEY`·`JUSO_COORD_KEY` (#196)
- **신규 마이그레이션**: V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+ **신규 마이그레이션**: V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+
+## 2026-12-20 (봉사 수집: 다 읽지 못한 실행을 실패로, 첫 수집 기록 되돌리기)
+
+**분류**: bugfix | db | test
+
+### 작업 내용
+- 운영 첫 봉사 수집(03:18)에서 1365·VMS 를 하나도 읽지 못했는데(위 RestClient 문제) 작업 기록은 성공이었다. 클라이언트가 호출 실패를 `complete=false` 로 넘기고, 수집은 그것을 성공으로 남겼기 때문이다
+  - 그 결과: 다음 수집이 주기만큼 밀림(센터 7일, 모집완료 1일, 목록 6시간), VMS 모집완료가 1년치 대신 30일만 읽힘(`closedSince` 가 마지막 성공을 본다), 알림 기준선이 DU-IT 행사 188건만으로 잡힘
+- 목록·센터를 다 읽지 못하면 읽은 만큼 반영하고 `VolunteerSyncIncompleteException` 으로 실패를 남긴다 (마감 처리 없음)
+- 실패한 작업은 30분 뒤 다시 (`VolunteerSyncState.isDue`). 한도 초과 실패는 클라이언트가 외부를 부르지 않으므로 한도를 쓰지 않는다
+- Discord 는 같은 작업이 잇달아 실패하면 처음 한 번만 알린다 (이후는 warn 로그)
+- 상세 읽기: 오류가 3번 잇달아 나면 출처 장애로 보고 멈추고, 그 오류들은 공고의 실패 횟수(3번이면 상세 포기)로 세지 않는다. 띄엄띄엄 난 오류만 센다
+- V16: 03:36(#206 배포) 전에 성공으로 남은 외부 수집 기록과, 목록 기록이 그 시간대면 알림 기록을 지운다. 배포 뒤 첫 실행이 처음 수집처럼 돈다 (1년치 모집완료, 목록을 다 읽은 뒤 알림 기준선)
+- 구독·북마크·봉사 알림은 아직 0건이라(앱 전) 알림 영향은 없었다
+
+### 테스트
+- `VolunteerSyncServiceIntegrationTest` (H2, 테스트 트랜잭션 없이, 외부 클라이언트만 MockK, Discord 는 SpykBean): 다 읽지 못한 목록은 실패, Discord 는 연속 실패에 한 번, 알림 기준선은 두 목록을 다 읽은 뒤, 모집완료 1년치 유지, 상세 장애 멈춤. 고치기 전 코드에서 6개 중 5개 실패 확인
+- `VolunteerSyncStateTest`: 성공·실패 뒤 다음 실행 때
+- `VolunteerSyncStateResetMigrationTest` (MySQL): 운영 모양(03:18 기록 + 04:18 정상 기록) 위에서 V16 이 지울 것만 지운다
 
 ## 2026-12-20 (주소 API RestClient 를 이름 지정 주입 전용으로)
 
