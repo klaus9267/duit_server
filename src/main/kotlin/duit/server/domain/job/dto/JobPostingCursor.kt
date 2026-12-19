@@ -12,6 +12,9 @@ sealed interface JobPostingCursor {
     data class ExpiresAtCursor(val expiresAt: LocalDateTime?, val id: Long) : JobPostingCursor
     data class SalaryCursor(val salaryMin: Long?, val id: Long) : JobPostingCursor
 
+    /** 거리순. 정확한 거리 대신 100m 구간만 담는다 (근무지 좌표를 커서로 역산하지 못하게) */
+    data class DistanceCursor(val bucket: Long, val id: Long) : JobPostingCursor
+
     companion object {
         internal val objectMapper = ObjectMapper()
             .registerKotlinModule()
@@ -29,19 +32,26 @@ sealed interface JobPostingCursor {
                     JobPostingSortField.SALARY -> SalaryCursor::class.java.also {
                         require(cursorNode.has("salaryMin")) { "SALARY 커서에 salaryMin이 필요합니다" }
                     }
+                    JobPostingSortField.DISTANCE -> DistanceCursor::class.java.also {
+                        require(cursorNode.has("bucket")) { "DISTANCE 커서에 bucket이 필요합니다" }
+                    }
                 }
                 objectMapper.treeToValue(cursorNode, cursorType)
             } catch (e: Exception) {
                 throw IllegalArgumentException("유효하지 않은 커서입니다: ${e.message}", e)
             }
 
-        fun fromJobPosting(jobPosting: JobPosting, field: JobPostingSortField): JobPostingCursor {
+        fun fromJobPosting(jobPosting: JobPosting, field: JobPostingSortField, distanceBucket: Long? = null): JobPostingCursor {
             val id = jobPosting.id ?: throw IllegalArgumentException("JobPosting ID must not be null")
 
             return when (field) {
                 JobPostingSortField.CREATED_AT -> CreatedAtCursor(jobPosting.postedAt, id)
                 JobPostingSortField.EXPIRES_AT -> ExpiresAtCursor(jobPosting.expiresAt, id)
                 JobPostingSortField.SALARY -> SalaryCursor(jobPosting.salaryMin, id)
+                JobPostingSortField.DISTANCE -> DistanceCursor(
+                    requireNotNull(distanceBucket) { "DISTANCE 커서에는 거리 구간이 필요합니다" },
+                    id,
+                )
             }
         }
     }

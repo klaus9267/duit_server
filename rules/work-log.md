@@ -9,14 +9,57 @@
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
  **마지막 작업일**: 2026-12-20
- **진행 중인 작업**: 운영 DB 백업을 호스트 systemd 타이머(`mysqldump | gzip | age`)로 옮겼다. 2026-12-20 서버에 설치했고 `db-backup` 컨테이너는 내렸다 (`scripts/backup/README.md`). 관리자 로그인 2단계 인증(Discord 인증 코드 + 신뢰 기기)과 관리자 토큰 분리를 2026-12-19 23:45 KST 운영 배포했다 (#195 → #197, V12 적용). 서퍼의 DU-IT 관리자 화면은 인증 코드를 입력받게 고쳐 서버보다 먼저(23:41) 배포했다 (서퍼 `0d02b671`). duit-admin 새 로그인 화면은 klaus9267/duit-admin PR #2 (머지 전)라 그 전까지 duit-admin 으로는 로그인할 수 없다. duit-admin 은 잘 쓰지 않아 서버를 먼저 배포해도 된다는 운영자 결정. 행사가 남지 않은 주최 자동 삭제는 2026-12-19 운영 배포했다 (#189 → #190). 레거시 주최 입력의 이름 대체(서퍼 대응)도 같은 날 운영 배포했다 (#192 → #193). 운영 테스트 행사·주최는 2026-12-19 에 지웠다. 운영 도구 API 키·관리자 로그인 알림은 2026-12-18 운영 배포했다 (#186 → #187). 서퍼는 같은 날 키로 옮겼다. 병원 채용 페이지 공고 수집. 듀잇 서퍼가 병원 사이트에서 읽고 검토한 간호사 공고를 API 로 받아 세 번째 출처 `HOSPITAL` 로 저장한다. 1단계(토큰 없이 배포, V11 적용, 병원 수집 건너뜀)는 2026-12-15 운영 배포했다 (#181 → #182). 서퍼도 같은 날 수집을 시작했다. 2단계(`.env` 에 `HOSPITAL_JOBS_API_TOKEN` 추가)는 운영자 결정으로 2026-12-16 에 앞당겨 켰다. 약관 개정 공지(duty-it-web PR #55)는 같은 날 올라갔고 시행일은 12월 23일이다. 이전 작업(구독 알림 정비 + 회사 찾기·북마크 API)은 운영 배포했다 (#180). 운영 도구(duit-surfer) 입력 폼이 행사 시작일 없이도 받도록 하는 작업이 남았다. 잡알리오 웹 출처 로고 분기는 남았다. 행사 다중 주최 남은 단계는 P-15 (레거시 주최 필드, 클라이언트 전환 후). 다음은 `users.device_token` 컬럼 삭제. iOS 앱 FCM 토큰 미등록은 앱 쪽 Linear P-16
+ **진행 중인 작업**: 채용공고 위치 검색(가까운 순·반경, V13·V14)을 운영 배포한다 (feat/job-posting-nearby, #196). 운영 `.env` 에 `JUSO_SEARCH_KEY`·`JUSO_COORD_KEY` 를 2026-12-19 에 넣었다 (백업 `.env.bak-20261219-juso`). 운영 nginx 접근 로그는 2026-12-19 부터 위경도가 있는 요청의 쿼리를 가린다 (백업 `nginx.conf.bak-20261219-location`). 위치정보법: 로그인 사용자의 위치 이용사실을 기록한다(V14). 운영자 욱스데브는 1인 사업자라 소상공인등 특례로 앱 출시 후 1개월 안에 위치기반서비스사업 신고. 앱 작업(약관·동의 화면 포함)은 Linear P-19, 추후 과제는 P-17(지도 영역·마커)·P-18(이동 시간 도달권). 그 밖에: 운영 DB 백업을 호스트 systemd 타이머(`mysqldump | gzip | age`)로 옮겼다. 2026-12-20 서버에 설치했고 `db-backup` 컨테이너는 내렸다. repo 반영은 #199 → #200 으로 02:25 KST 운영 배포했다 (`scripts/backup/README.md`). 관리자 로그인 2단계 인증(Discord 인증 코드 + 신뢰 기기)과 관리자 토큰 분리를 2026-12-19 23:45 KST 운영 배포했다 (#195 → #197, V12 적용). 서퍼의 DU-IT 관리자 화면은 인증 코드를 입력받게 고쳐 서버보다 먼저(23:41) 배포했다 (서퍼 `0d02b671`). duit-admin 새 로그인 화면은 klaus9267/duit-admin PR #2 (머지 전)라 그 전까지 duit-admin 으로는 로그인할 수 없다. duit-admin 은 잘 쓰지 않아 서버를 먼저 배포해도 된다는 운영자 결정. 행사가 남지 않은 주최 자동 삭제는 2026-12-19 운영 배포했다 (#189 → #190). 레거시 주최 입력의 이름 대체(서퍼 대응)도 같은 날 운영 배포했다 (#192 → #193). 운영 테스트 행사·주최는 2026-12-19 에 지웠다. 운영 도구 API 키·관리자 로그인 알림은 2026-12-18 운영 배포했다 (#186 → #187). 서퍼는 같은 날 키로 옮겼다. 병원 채용 페이지 공고 수집. 듀잇 서퍼가 병원 사이트에서 읽고 검토한 간호사 공고를 API 로 받아 세 번째 출처 `HOSPITAL` 로 저장한다. 1단계(토큰 없이 배포, V11 적용, 병원 수집 건너뜀)는 2026-12-15 운영 배포했다 (#181 → #182). 서퍼도 같은 날 수집을 시작했다. 2단계(`.env` 에 `HOSPITAL_JOBS_API_TOKEN` 추가)는 운영자 결정으로 2026-12-16 에 앞당겨 켰다. 약관 개정 공지(duty-it-web PR #55)는 같은 날 올라갔고 시행일은 12월 23일이다. 이전 작업(구독 알림 정비 + 회사 찾기·북마크 API)은 운영 배포했다 (#180). 운영 도구(duit-surfer) 입력 폼이 행사 시작일 없이도 받도록 하는 작업이 남았다. 잡알리오 웹 출처 로고 분기는 남았다. 행사 다중 주최 남은 단계는 P-15 (레거시 주최 필드, 클라이언트 전환 후). 다음은 `users.device_token` 컬럼 삭제. iOS 앱 FCM 토큰 미등록은 앱 쪽 Linear P-16
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
- **브랜치**: dev (chore/db-backup-host-timer)
+ **브랜치**: feat/job-posting-nearby (dev 기준). dev 에는 chore/db-backup-host-timer 머지됨
  **신규 의존성**: 없음
- **신규 env**: `DISCORD_ADMIN_LOGIN_CODE_WEBHOOK_URL` (관리자 로그인 인증 코드를 보낼 관리자 전용 채널 웹훅. `ADMIN_LOGIN_CODE_ENABLED` 가 켜져 있으면 없을 때 앱이 뜨지 않음), `ADMIN_LOGIN_CODE_ENABLED` (기본 true, false 면 비밀번호만으로 관리자 로그인), `JWT_ADMIN_VALIDITY` (관리자 토큰 유효 시간 ms, 기본 43200000 = 12시간). 이전: `SERVICE_API_KEYS` (운영 도구 API 키 해시. 비어 있으면 API 키 인증 없음), `DISCORD_ADMIN_LOGIN_WEBHOOK_URL` (관리자 로그인 알림. 비어 있으면 보내지 않음). 이전: `HOSPITAL_JOBS_API_BASE_URL` (기본 `https://surfer.dutyit.net`), `HOSPITAL_JOBS_API_TOKEN` (서퍼의 `DUIT_HOSPITAL_JOBS_API_TOKEN` 과 같은 값. 비어 있으면 병원 공고 수집을 건너뛴다)
- **신규 마이그레이션**: V12 `admin_login_challenges`, `admin_trusted_devices` (2026-12-19 운영 적용)
+ **신규 env**: `JUSO_SEARCH_KEY`(도로명주소 검색 API), `JUSO_COORD_KEY`(좌표제공 API) — 하나라도 없으면 좌표 변환만 꺼진다. 이전: `DISCORD_ADMIN_LOGIN_CODE_WEBHOOK_URL` (관리자 로그인 인증 코드를 보낼 관리자 전용 채널 웹훅. `ADMIN_LOGIN_CODE_ENABLED` 가 켜져 있으면 없을 때 앱이 뜨지 않음), `ADMIN_LOGIN_CODE_ENABLED` (기본 true, false 면 비밀번호만으로 관리자 로그인), `JWT_ADMIN_VALIDITY` (관리자 토큰 유효 시간 ms, 기본 43200000 = 12시간). 이전: `SERVICE_API_KEYS` (운영 도구 API 키 해시. 비어 있으면 API 키 인증 없음), `DISCORD_ADMIN_LOGIN_WEBHOOK_URL` (관리자 로그인 알림. 비어 있으면 보내지 않음). 이전: `HOSPITAL_JOBS_API_BASE_URL` (기본 `https://surfer.dutyit.net`), `HOSPITAL_JOBS_API_TOKEN` (서퍼의 `DUIT_HOSPITAL_JOBS_API_TOKEN` 과 같은 값. 비어 있으면 병원 공고 수집을 건너뛴다)
+ **신규 마이그레이션**: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (이 브랜치). V12 `admin_login_challenges`, `admin_trusted_devices` (2026-12-19 운영 적용)
+
+## 2026-12-19 (채용공고 위치 검색: 가까운 순·반경, 작업 시작 2026-12-05)
+
+**분류**: feature | api | db | scheduler | test | docs
+
+### 작업 내용
+- `GET /api/v1/job-postings` 에 선택 파라미터 추가: `latitude`·`longitude`, `radiusKm`, `field=DISTANCE`. 응답에 `distanceKm`(0.1km 단위, 기준 위치가 없으면 null)
+- V13 마이그레이션: `address_locations`(정규화 주소 → UTM-K 정수 좌표, 상태·재시도 시각), `job_posting_locations`(공고 → 주소, 공고 삭제 시 CASCADE)
+- `JobPostingLocationScheduler`(prod, 5분 간격): 활성 공고의 근무지를 주소로 매핑하고, 좌표가 없는 주소를 최대 50개씩 도로명주소 검색 API → 좌표제공 API 로 변환한다. 호출 간격 0.3초, 3번 연속 실패하거나 키 오류면 그 회차를 멈춘다
+- `WorkAddressNormalizer`: 근무지 원문에서 우편번호·상세주소·참고항목을 떼고 "도로명 + 건물번호" 까지만 남긴다
+- `UtmkProjection`: 클라이언트 위경도(WGS84) → UTM-K. pyproj 기준 1m 안
+- V14 마이그레이션 + `LocationUsageLog`: 위치정보 이용사실 확인자료. 로그인한 사용자가 위치 조건으로 검색하면 사용자·일시·목적을 남기고(위치 값 제외) 6개월 뒤 지운다. 회원 삭제 시 외래키 CASCADE 로 함께 지워진다
+
+### 기술적 결정
+- 좌표 자료는 보안각서상 국외 반출과 인터넷·모바일 표시가 금지돼 있다. 그래서 응답에는 좌표를 넣지 않고 거리만 준다. 기준 위치는 100m 격자에 맞추고, 거리·정렬·커서·반경은 100m 구간으로 다룬다. 좌표는 로그에도 남기지 않는다 (좌표 타입의 `toString()` 이 값을 가림, 외부 호출 예외는 예외 종류만 남김)
+- 범위: 지도 영역 검색(sw/ne 위경도)은 한 번 구현했다가 뺐다. 마커를 찍을 수 없어 지도 화면의 쓸모가 적다. 지도 마커(앱이 카카오 SDK 로 주소를 실시간 변환)와 이동 시간 도달권(Valhalla, R5 + KTDB GTFS)은 추후 과제
+- 좌표를 미터 정수로 저장해 거리 제곱을 정수로 계산한다. `floor(sqrt(d²)/100)` 이 MySQL·H2·Kotlin 에서 같아 DB 정렬과 애플리케이션 커서가 일치한다
+- `JobPosting` 엔티티와 `job_postings` 테이블은 건드리지 않았다. 새 테이블만 추가해 blue/green 전환 중 구 버전과 같이 떠도 문제가 없다
+- 주소당 한 번만 API 를 부른다. 같은 주소의 공고는 `address_locations` 한 행을 같이 쓴다. 검색 결과는 건물번호가 같은 것만 받아 엉뚱한 건물로 매칭되는 것을 막는다. 건물번호가 없는 주소(잡알리오의 지역명 목록 등)는 API 를 부르지 않고 `NOT_FOUND` 로 둔다
+- 재시도: 주소 없음은 7일 뒤, 일시 오류(E0007 호출 과다, -999)·네트워크 오류는 5분×2^(n-1)(최대 1일) 뒤. API 호출은 DB 트랜잭션 밖에서 한다
+- 키가 없으면 스케줄러는 아무것도 하지 않고, 위치 조건 요청은 좌표가 있는 공고가 없어 빈 목록이 된다. 위치 조건이 없는 요청은 이전과 같다
+- blue/green 전환 중에는 두 인스턴스의 스케줄러가 함께 돌 수 있다. 같은 주소를 동시에 넣다 유니크 제약에 걸리면 그 실행만 롤백하고 경고를 남긴다. 다음 실행에서 다시 맞추므로 분산 락은 두지 않았다
+- 사용자 위치(요청의 위경도)는 저장하지 않는다. 앱 로그·Discord 오류 알림은 경로(`requestURI`)만 남겨 위경도가 들어가지 않는다. nginx 접근 로그는 쿼리 문자열까지 남겨서 위경도를 가리도록 운영 서버 설정을 바꿨다
+- 위치정보법 검토(2026-12-19, 현행 조문 2025-10-01 시행본 + 방송통신위원회 해설서 2022.6): 기기 측위 위치는 위치정보이고, 로그인 토큰과 함께 오면 특정 개인을 알 수 있어 개인위치정보다 → 위치기반서비스사업 신고 대상(영리·비영리 불문, 제9조). 운영자가 소상공인·1인 창조기업이면 사업 개시 후 1개월 안에 신고하면 된다(제9조의2). 출시 첫날부터 약관·동의(제19조), 이용사실 확인자료 자동 기록·보존(제16조 제2항, 보호조치 기준 권고 6개월 이상), 목적 달성 시 즉시 파기(제23조)를 지킨다. 이용자가 입력한 주소는 위치정보가 아니다(해설서). 공고 근무지 좌표는 측위 정보도 개인 위치도 아니라 이 법의 대상이 아니다
+- 확인자료 기록은 검색(읽기 트랜잭션) 전에 컨트롤러에서 별도 쓰기 트랜잭션으로 한다. 서비스 안에서 REQUIRES_NEW 로 하면 요청 하나가 커넥션 두 개를 잡는다
+
+### 운영 확인 (읽기 전용, 좌표 값은 서버 밖으로 가져오지 않음)
+- 2026-12-05 고용24: 활성 공고 주소 517개(중복 제거) 중 514개(99.4%)가 좌표로 바뀜. 나머지 3개는 주소 DB 에 없는 주소. Kotlin 정규화 결과가 측정에 쓴 정규화와 활성 공고 574건 모두 같다
+- 2026-12-19 병원(`HOSPITAL`): 주소 125개 중 123개(98.4%). 실패 2개는 `팔용로 158-158`, `창이대로 45-45` 처럼 본번이 부번 자리에 반복된 원본 데이터 문제. 잡알리오(`ALIO`) 8개는 지역명 목록이라 대상이 아니다
+- 호출을 몰아서 하면 E0007 이 나서 0.3초 간격을 두었다
+
+### 영향 범위
+- main: `JobPostingCursorPaginationParam`, `JobPostingCursor`, `JobPostingSortField`, `JobPostingResponse`, `JobPostingRepositoryImpl`, `JobPostingService`, 신규 `AddressLocation`·`JobPostingLocation`(+Status, Repository), `JobPostingLocationService`, `WorkAddressNormalizer`, `UtmkProjection`, `JobPostingLocationQuery`, `infrastructure/external/juso/*`, `JobPostingLocationScheduler`, `V13__create_job_posting_locations.sql`, 신규 `domain/location/*`(`LocationUsageLog`, `LocationUsagePurpose`, `LocationUsageService`), `LocationUsageRetentionScheduler`, `V14__create_location_usage_logs.sql`, `JobPostingController`, `application.yml`, `docker/docker-compose.yml`
+- 테스트: 신규 정규화·투영·100m 처리·파라미터·Geocoder(MockRestServiceServer)·스케줄러·매핑 서비스·API 통합(H2)·MySQL(구간 일치, API)·V13·V14 마이그레이션·이용사실 기록(`LocationUsageLogIntegrationTest`). `EnumColumnLengthTest` 에 `AddressLocationStatus`·`LocationUsagePurpose`
+- 문서: `rules/entities.md`, `rules/api-conventions.md`, `rules/work-log.md`
+
+### 테스트
+- CI 와 같은 조건(`CI=true`, Docker 있음): 1,073 tests, 0 failures, 건너뜀은 V1 목록 비활성 2개뿐 (2026-12-20, 최신 dev 기준)
+- MySQL 8 Testcontainers: 거리 구간 계산이 애플리케이션과 같은지(구간 경계 ±1 값 6,000개 + 무작위 3,000개, 운영 쿼리처럼 바인딩 파라미터), API 가까운 순·커서·반경, V13 마이그레이션(FK CASCADE, 주소 유니크)
+- 운영 스키마(V12 적용 상태 DDL·Flyway 이력, 데이터 없음)의 MySQL 8.0.43: Flyway 가 V13·V14 만 적용, `ddl-auto: validate` 로 기동, 채용공고·위치·회원 테스트 211개 통과
+- 롤백: 운영 버전(main `de051f1`)을 V13 적용 DB 로 기동 → 채용공고 API 테스트 74개 통과 (Flyway 가 V13 를 미래 버전으로 무시)
+
+---
 
 ## 2026-12-20 (DB 백업을 호스트 타이머로 옮기고 암호화해 저장)
 
@@ -36,6 +79,7 @@
 ### 배포 (2026-12-20)
 1. 서버에 `age` 를 설치하고 스크립트·유닛·공개키를 넣었다. 첫 실행 백업(`202612191659`, 파일 이름은 호스트 시간대 UTC)을 서버 밖에서 복호화해 gzip 무결성, `Dump completed`, 21개 테이블을 확인했다
 2. 기존 평문 덤프 7개는 암호화해 같은 디렉터리로 옮겼다 (원본 해시와 복호화 해시 일치 확인, 보관 개수를 넘은 12-13 덤프는 첫 실행 때 지워졌다). 평문은 지웠고 `db-backup` 컨테이너는 내렸다
+3. #199 → #200 머지, CD 02:25 KST (green). 서버의 compose 에서 `db-backup` 이 빠진 것과, 설치한 스크립트·유닛·공개키가 main 과 같은 것을 해시로 확인했다. 헬스체크 UP
 
 ---
 

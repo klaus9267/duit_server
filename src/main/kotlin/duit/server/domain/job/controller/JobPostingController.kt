@@ -1,9 +1,13 @@
 package duit.server.domain.job.controller
 
+import duit.server.domain.common.dto.pagination.CursorPageResponse
 import duit.server.domain.job.dto.JobPostingCalendarRequest
 import duit.server.domain.job.dto.JobPostingCalendarResponse
 import duit.server.domain.job.dto.JobPostingCursorPaginationParam
+import duit.server.domain.job.dto.JobPostingResponse
 import duit.server.domain.job.service.JobPostingService
+import duit.server.domain.location.entity.LocationUsagePurpose
+import duit.server.domain.location.service.LocationUsageService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
@@ -18,7 +22,10 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping("api/v1/job-postings")
 @Tag(name = "Job Posting", description = "채용공고 관련 API")
-class JobPostingController(private val jobPostingService: JobPostingService) {
+class JobPostingController(
+    private val jobPostingService: JobPostingService,
+    private val locationUsageService: LocationUsageService,
+) {
 
     @GetMapping
     @Operation(
@@ -31,13 +38,20 @@ class JobPostingController(private val jobPostingService: JobPostingService) {
             2. 다음 페이지: 응답의 pageInfo.nextCursor를 cursor 파라미터로 전달
             3. 마지막 페이지: pageInfo.hasNext = false
 
+            **위치 조건 (latitude·longitude, radiusKm, field=DISTANCE):**
+            - 근무지 좌표를 찾은 공고만 나오고, 응답에 거리(distanceKm)만 담습니다. 좌표는 담지 않습니다
+            - 로그인한 상태로 위치 조건을 쓰면 위치정보 이용사실(사용자·일시·목적, 위치 값 제외)을 기록해 6개월 보존합니다
+
             **주의사항:**
             - 페이지 번호 점프는 지원하지 않습니다 (순차 탐색만 가능)
         """
     )
     @ResponseStatus(HttpStatus.OK)
-    fun getJobPostings(@Valid @ParameterObject param: JobPostingCursorPaginationParam) =
-        jobPostingService.getJobPostings(param)
+    fun getJobPostings(@Valid @ParameterObject param: JobPostingCursorPaginationParam): CursorPageResponse<JobPostingResponse> {
+        // 위치정보법 제16조 제2항: 개인위치정보를 쓰기 전에 이용사실을 남긴다. 검색 트랜잭션과 따로 남겨 커넥션을 하나만 잡는다
+        if (param.latitude != null) locationUsageService.recordCurrentUser(LocationUsagePurpose.JOB_POSTING_SEARCH)
+        return jobPostingService.getJobPostings(param)
+    }
 
     @GetMapping("calendar")
     @Operation(
