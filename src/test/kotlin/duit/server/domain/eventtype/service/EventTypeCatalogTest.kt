@@ -15,6 +15,10 @@ import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
 
 @DisplayName("행사 유형 목록 캐시")
 class EventTypeCatalogTest {
@@ -27,7 +31,8 @@ class EventTypeCatalogTest {
 
     private var now = 1_000_000_000L
     private val queued = ArrayDeque<Runnable>()
-    private val catalog = EventTypeCatalog(repository, mockk<PlatformTransactionManager>(relaxed = true), queued::addLast) { now }
+    private val transactionManager = mockk<PlatformTransactionManager>(relaxed = true)
+    private val catalog = EventTypeCatalog(repository, transactionManager, queued::addLast, { now })
 
     init {
         every { repository.findAllOrdered() } answers {
@@ -36,9 +41,12 @@ class EventTypeCatalogTest {
         }
     }
 
+    private val threads = Executors.newFixedThreadPool(2)
+
     @AfterEach
     fun clearSynchronization() {
         if (TransactionSynchronizationManager.isSynchronizationActive()) TransactionSynchronizationManager.clearSynchronization()
+        threads.shutdownNow()
     }
 
     private fun type(code: String, order: Int, name: String = "$code 이름") =
@@ -225,6 +233,86 @@ class EventTypeCatalogTest {
 
             databaseDown = false
             assertThat(codes()).containsExactly("CONFERENCE", "ETC")
+        }
+    }
+
+    @Nested
+    @DisplayName("다른 요청이 목록을 읽는 중이면")
+    inner class Concurrent {
+
+        private val loading = CountDownLatch(1)
+        private val release = CountDownLatch(1)
+
+        /** 다음 DB 읽기를 [release] 까지 붙잡는다 */
+        private fun holdNextLoad() {
+            every { repository.findAllOrdered() } answers {
+                loading.countDown()
+                release.await(5, TimeUnit.SECONDS)
+                rows
+            }
+        }
+
+        private fun EventTypeCatalog.codes() = snapshot().types.map { it.code }
+
+        /** [target] 의 목록 읽기를 기다리는 요청이 생길 때까지 */
+        private fun awaitWaiter(target: EventTypeCatalog) {
+            val lock = EventTypeCatalog::class.java.getDeclaredField("reloadLock").apply { isAccessible = true }.get(target) as ReentrantLock
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (!lock.hasQueuedThreads()) {
+                check(System.nanoTime() < deadline) { "목록 읽기를 기다리는 요청이 없습니다" }
+                Thread.sleep(5)
+            }
+        }
+
+        @Test
+        fun `이 서버에서 바꾼 뒤에는 그 읽기를 기다려 새 목록을 받는다 (바꾼 뒤 응답에 버린 목록이 섞이지 않는다)`() {
+            catalog.codes()
+            rows = rows + type("INTERNSHIP", 95)
+            catalog.invalidate()
+            holdNextLoad()
+
+            val reader = threads.submit<List<String>> { catalog.codes() }
+            loading.await(5, TimeUnit.SECONDS)
+            val waiter = threads.submit<List<String>> { catalog.codes() }
+            awaitWaiter(catalog)
+            release.countDown()
+
+            assertThat(waiter.get(5, TimeUnit.SECONDS)).containsExactly("CONFERENCE", "INTERNSHIP", "ETC")
+            assertThat(reader.get(5, TimeUnit.SECONDS)).containsExactly("CONFERENCE", "INTERNSHIP", "ETC")
+            verify(exactly = 2) { repository.findAllOrdered() }
+        }
+
+        @Test
+        fun `바꾼 뒤 읽기가 기다림 한도를 넘기면 직전 목록을 준다`() {
+            val impatient = EventTypeCatalog(repository, transactionManager, queued::addLast, { now }, firstLoadWaitMillis = 50, reloadWaitMillis = 50)
+            impatient.codes()
+            rows = rows + type("INTERNSHIP", 95)
+            impatient.invalidate()
+            holdNextLoad()
+
+            val reader = threads.submit<List<String>> { impatient.codes() }
+            loading.await(5, TimeUnit.SECONDS)
+
+            assertThat(impatient.codes()).containsExactly("CONFERENCE", "ETC")
+
+            release.countDown()
+            assertThat(reader.get(5, TimeUnit.SECONDS)).containsExactly("CONFERENCE", "INTERNSHIP", "ETC")
+        }
+
+        @Test
+        fun `처음 읽기가 기다림 한도를 넘기면 그 요청은 실패한다 (커넥션을 쥔 채 끝없이 줄 서지 않는다)`() {
+            val impatient = EventTypeCatalog(repository, transactionManager, queued::addLast, { now }, firstLoadWaitMillis = 50, reloadWaitMillis = 50)
+            holdNextLoad()
+
+            val first = threads.submit<List<String>> { impatient.codes() }
+            loading.await(5, TimeUnit.SECONDS)
+
+            assertThatThrownBy { impatient.snapshot() }
+                .isInstanceOf(EventTypeCatalog.EventTypeCatalogUnavailableException::class.java)
+                .isNotInstanceOf(IllegalStateException::class.java)
+
+            release.countDown()
+            assertThat(first.get(5, TimeUnit.SECONDS)).containsExactly("CONFERENCE", "ETC")
         }
     }
 }

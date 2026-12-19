@@ -98,7 +98,8 @@ class EventType(
         /** 대체 유형을 정하지 않았을 때: 기본 유형이면 자기 자신, 새 유형이면 기타 */
         fun defaultLegacyCode(code: String): String = if (LegacyEventType.contains(code)) code else ETC
 
-        private fun requireLegacyCode(code: String, legacyCode: String): String {
+        /** 대체 유형이 될 수 있는 값인지 (기본 유형 중 하나, 기본 유형이면 자기 자신). 아니면 400 */
+        fun requireLegacyCode(code: String, legacyCode: String): String {
             require(LegacyEventType.contains(legacyCode)) { "옛 앱에서 보일 유형은 기본 유형 중 하나여야 합니다: $legacyCode" }
             require(!LegacyEventType.contains(code) || legacyCode == code) {
                 "기본 유형은 옛 앱에서도 그대로 보여서 다른 유형으로 바꿀 수 없습니다: $code"

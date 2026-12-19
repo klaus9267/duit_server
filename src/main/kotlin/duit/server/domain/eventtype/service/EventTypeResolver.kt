@@ -28,13 +28,18 @@ class EventTypeResolver(
     }
 
     /**
-     * 행사 수정 뒤의 유형. 옛 클라이언트는 받은 `eventType`(대체 유형)을 그대로 돌려보내므로,
-     * 그 값이 지금 유형이나 지금 유형의 대체 유형이면 지금 유형을 지킨다 (인턴십 행사가 옛 앱 수정으로 연수가 되지 않게)
+     * 행사 수정 뒤의 유형.
+     * - `eventTypeCode` 가 오면 그 유형으로 바꾼다
+     * - 옛 클라이언트의 `eventType` 만 오면, 지금 유형이 관리자가 추가한 유형일 때 기본 유형 값으로는 바꾸지 않는다.
+     *   옛 클라이언트는 새 유형을 나타낼 수 없어서 받은 대체 유형을 돌려보낼 뿐이고, 그 값은 대체 유형이 바뀌기 전의 것일 수도 있다
+     *   (인턴십 행사가 옛 앱의 수정으로 연수가 되지 않게). 새 유형 행사의 유형은 `eventTypeCode` 로 바꾼다
+     * - 지금 유형이 기본 유형이면 옛 값대로 바꾼다 (새 행사와 같은 규칙)
      */
     fun forUpdate(currentCode: String, eventTypeCode: String?, legacyEventType: String?): String {
         normalize(eventTypeCode)?.let { return requireExisting(it) }
         val legacy = normalize(legacyEventType) ?: throw IllegalArgumentException(REQUIRED_MESSAGE)
-        if (legacy == currentCode || legacy == catalog.snapshot().legacyCodeOf(currentCode)) return currentCode
+        if (legacy == currentCode) return currentCode
+        if (!LegacyEventType.contains(currentCode) && LegacyEventType.contains(legacy)) return currentCode
         return forNewEvent(null, legacy)
     }
 

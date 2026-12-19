@@ -25,11 +25,13 @@ import java.util.concurrent.locks.ReentrantLock
  * 행사 유형 목록을 메모리에 두고 나눠 주는 곳. 행사 응답·요청 검증·필터·알림 문구가 모두 여기서 유형을 읽는다.
  *
  * - 목록은 [TTL_NANOS] 동안 쓴다. 지나면 직전 목록을 그대로 주면서 뒤에서 다시 읽는다 (요청은 DB 를 기다리지 않는다)
- * - 이 서버에서 유형을 바꾸면 커밋 뒤 목록을 버리고([invalidateAfterCommit]) 다음 요청이 새 목록을 읽는다. 바꾼 사람이 바로 본다
+ * - 이 서버에서 유형을 바꾸면 커밋 뒤 목록을 버리고([invalidateAfterCommit]) 다음 요청이 새 목록을 읽는다.
+ *   다른 요청이 새 목록을 읽는 중이면 잠깐([RELOAD_WAIT_MILLIS]) 기다려 그 목록을 받는다: 바꾼 뒤의 응답에 버린 목록이 섞이지 않게
  * - 다른 서버(blue-green 의 상대)에서 바꾼 것은 TTL 안에 따라온다. 목록에 없는 코드를 만나면([snapshotContaining])
  *   1초에 한 번까지 바로 다시 읽는다: 방금 만든 유형의 행사가 기타 이름으로 나가지 않게
  * - 다시 읽기는 언제나 새 읽기 전용 트랜잭션이다. 바깥 트랜잭션의 커밋 전 변경이나 오래된 스냅숏이 목록에 섞이지 않는다
  * - DB 가 잠깐 안 되면 직전 목록으로 버티고 [RETRY_AFTER_FAILURE_NANOS] 뒤 다시 읽는다
+ * - 기다림에는 모두 끝이 있다. 처음 읽기도 [FIRST_LOAD_WAIT_MILLIS] 안에 못 끝나면 그 요청은 실패한다 (요청이 커넥션을 쥔 채 줄 서지 않게)
  */
 @Component
 class EventTypeCatalog internal constructor(
@@ -37,6 +39,8 @@ class EventTypeCatalog internal constructor(
     transactionManager: PlatformTransactionManager,
     private val refreshExecutor: Executor,
     private val nanoTime: () -> Long,
+    private val firstLoadWaitMillis: Long = FIRST_LOAD_WAIT_MILLIS,
+    private val reloadWaitMillis: Long = RELOAD_WAIT_MILLIS,
 ) {
     @Autowired
     constructor(eventTypeRepository: EventTypeRepository, transactionManager: PlatformTransactionManager) :
@@ -106,11 +110,15 @@ class EventTypeCatalog internal constructor(
     }
 
     /**
-     * 처음이거나 이 서버에서 목록을 바꾼 뒤: 새 목록을 읽어 준다. 다른 요청이 읽는 중이면 기다리지 않고 직전 목록을 쓴다.
-     * 보여 줄 목록이 아직 없을 때만 기다린다 (보통은 [warmUp] 이 끝내 두었다)
+     * 처음이거나 이 서버에서 목록을 바꾼 뒤: 새 목록을 읽어 준다. 다른 요청이 읽는 중이면 그 읽기를 기다린다.
+     * 바꾼 뒤라면 [reloadWaitMillis] 까지 기다리고 그래도 안 끝나면 직전 목록을 쓴다.
+     * 보여 줄 목록이 아직 없으면(보통은 [warmUp] 이 끝내 두었다) [firstLoadWaitMillis] 까지 기다리고 그래도 안 되면 실패한다
      */
     private fun reloadNow(current: State?): EventTypeSnapshot {
-        if (current == null) reloadLock.lock() else if (!reloadLock.tryLock()) return current.snapshot
+        val waitMillis = if (current == null) firstLoadWaitMillis else reloadWaitMillis
+        if (!reloadLock.tryLock(waitMillis, TimeUnit.MILLISECONDS)) {
+            return current?.snapshot ?: throw EventTypeCatalogUnavailableException()
+        }
         try {
             val latest = state
             if (latest != null && latest !== current && latest.generation == generation.get()) return latest.snapshot
@@ -156,7 +164,7 @@ class EventTypeCatalog internal constructor(
     }
 
     private fun reloadIfOlderThan(maxAgeNanos: Long): EventTypeSnapshot? {
-        if (!reloadLock.tryLock(MISS_RELOAD_WAIT_MILLIS, TimeUnit.MILLISECONDS)) return null
+        if (!reloadLock.tryLock(reloadWaitMillis, TimeUnit.MILLISECONDS)) return null
         try {
             val latest = state
             if (latest != null && latest.generation == generation.get() && nanoTime() - latest.loadedAtNanos < maxAgeNanos) {
@@ -192,11 +200,15 @@ class EventTypeCatalog internal constructor(
     /** 409 로 바뀌는 IllegalStateException 대신 500 으로 드러낸다: 요청이 아니라 서버 데이터의 문제다 */
     private class EmptyEventTypeCatalogException : RuntimeException("행사 유형이 하나도 없습니다 (event_types 마이그레이션 확인)")
 
+    /** 처음 읽기가 [firstLoadWaitMillis] 안에 끝나지 않았다 (DB 가 느리거나 안 된다). 500 으로 드러낸다 */
+    internal class EventTypeCatalogUnavailableException : RuntimeException("행사 유형 목록을 아직 읽지 못했습니다. 잠시 뒤 다시 시도해 주세요")
+
     companion object {
         internal val TTL_NANOS = TimeUnit.SECONDS.toNanos(30)
         internal val MISS_RELOAD_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(1)
         internal val RETRY_AFTER_FAILURE_NANOS = TimeUnit.SECONDS.toNanos(5)
-        private const val MISS_RELOAD_WAIT_MILLIS = 2_000L
+        private const val FIRST_LOAD_WAIT_MILLIS = 5_000L
+        private const val RELOAD_WAIT_MILLIS = 2_000L
 
         private fun newRefreshExecutor(): ExecutorService =
             Executors.newSingleThreadExecutor { Thread(it, "event-type-catalog-refresh").apply { isDaemon = true } }

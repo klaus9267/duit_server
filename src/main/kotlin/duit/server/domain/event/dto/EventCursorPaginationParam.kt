@@ -141,8 +141,9 @@ data class EventCursorPaginationParam(
     /**
      * Spring @Cacheable 캐시 키 생성
      * 패턴: {field}:{statusFilter}:{types}:{size}:{cursor}, 주최 필터가 있으면 {field}:h{hostId}:… (D-026)
-     * 날짜 범위 필터는 있을 때만 붙인다 (e{행사일}:r{모집일}:). 필터 없는 요청의 키는 이전 버전과 같다
-     * 유형은 [withResolvedTypes] 로 바꾼 코드(정렬됨)다
+     * 날짜 범위 필터는 있을 때만 붙인다 (e{행사일}:r{모집일}:)
+     * 유형은 [withResolvedTypes] 로 바꾼 코드(정렬됨)이고, 거르지 않으면 `*` 다. 유형 코드는 영문 대문자로 시작해서
+     * 어떤 코드(관리자가 `ALL` 을 만들어도)도 `*` 와 겹치지 않는다
      */
     fun cacheKey(): String {
         check(types == null) { "유형 필터(types)는 withResolvedTypes 로 코드로 바꾼 뒤 캐시 키를 만든다" }
@@ -152,7 +153,7 @@ data class EventCursorPaginationParam(
             statusGroup != null -> "sg:${statusGroup!!.name.lowercase()}"
             else -> "sg:active"
         }
-        val typesStr = typeCodes?.joinToString(",") { it.lowercase() } ?: "all"
+        val typesStr = typeCodes?.joinToString(",") ?: "*"
         val cursorStr = cursor ?: "first"
         val hostStr = hostId?.let { "h$it:" } ?: ""
         val dateStr = listOf("e" to eventDateRange(), "r" to recruitmentDateRange())

@@ -65,9 +65,25 @@ class EventTypeResolverTest {
         }
 
         @Test
-        fun `옛 앱이 다른 유형을 고르면 그 유형으로 바꾼다`() {
-            assertThat(resolver.forUpdate("INTERNSHIP", null, "EDUCATION")).isEqualTo("EDUCATION")
+        fun `대체 유형이 바뀌기 전 값이나 다른 기본 유형이 와도 새 유형 행사는 그대로다 (eventTypeCode 로만 바꾼다)`() {
+            assertThat(resolver.forUpdate("INTERNSHIP", null, "EDUCATION")).isEqualTo("INTERNSHIP")
+            assertThat(resolver.forUpdate("INTERNSHIP", null, "CONTEST")).isEqualTo("INTERNSHIP")
+        }
+
+        @Test
+        fun `목록이 낡아 지금 유형을 몰라도 새 유형 행사는 그대로다`() {
+            assertThat(resolver.forUpdate("JUST_CREATED", null, "TRAINING")).isEqualTo("JUST_CREATED")
+        }
+
+        @Test
+        fun `기본 유형 행사는 옛 앱이 고른 유형으로 바꾼다`() {
             assertThat(resolver.forUpdate("SEMINAR", null, "TRAINING")).isEqualTo("TRAINING")
+            assertThat(resolver.forUpdate("SEMINAR", null, "CONTEST")).isEqualTo("ETC")
+        }
+
+        @Test
+        fun `옛 필드로 새 유형 코드를 보내면 그 유형으로 바꾼다`() {
+            assertThat(resolver.forUpdate("TRAINING", null, "INTERNSHIP")).isEqualTo("INTERNSHIP")
         }
 
         @Test

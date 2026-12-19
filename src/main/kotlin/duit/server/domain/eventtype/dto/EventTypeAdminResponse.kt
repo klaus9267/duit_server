@@ -33,14 +33,14 @@ data class EventTypeAdminResponse(
     @field:Schema(description = "이 유형을 구독한 사용자 수", example = "3")
     val subscriptionCount: Long,
 
-    @field:Schema(description = "지울 수 있는지. 행사가 없고 기타가 아니어야 한다 (지우면 구독도 함께 지워진다)")
+    @field:Schema(description = "지울 수 있는지. 행사가 없고, 기타가 아니고, 다른 유형의 대체 유형(legacyCode)이 아니어야 한다 (지우면 구독도 함께 지워진다)")
     val deletable: Boolean,
 
     val createdAt: LocalDateTime,
     val updatedAt: LocalDateTime,
 ) {
     companion object {
-        fun from(type: EventType, eventCount: Long, subscriptionCount: Long) = EventTypeAdminResponse(
+        fun from(type: EventType, eventCount: Long, subscriptionCount: Long, usedAsLegacyCode: Boolean) = EventTypeAdminResponse(
             code = type.code,
             name = type.name,
             description = type.description,
@@ -49,7 +49,7 @@ data class EventTypeAdminResponse(
             builtIn = type.isBuiltIn,
             eventCount = eventCount,
             subscriptionCount = subscriptionCount,
-            deletable = type.code != EventType.ETC && eventCount == 0L,
+            deletable = type.code != EventType.ETC && eventCount == 0L && !usedAsLegacyCode,
             createdAt = type.createdAt,
             updatedAt = type.updatedAt,
         )

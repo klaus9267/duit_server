@@ -17,8 +17,11 @@ import duit.server.support.IntegrationTestSupport
 import duit.server.support.TestEventTypeSeeder
 import duit.server.support.fixture.TestFixtures
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.containsInAnyOrder
+import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.hasItem
+import org.hamcrest.Matchers.hasItems
 import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -224,13 +227,25 @@ class AdminEventTypeIntegrationTest : IntegrationTestSupport() {
         }
 
         @Test
-        fun `코드·이름이 이미 있으면 409 다 (이름은 앞뒤 공백·대소문자 무시)`() {
+        fun `코드·이름이 이미 있으면 409 다 (이름은 공백·대소문자·보이지 않는 문자 무시)`() {
             createType().andExpect(status().isCreated)
 
             createType(name = "다른 이름").andExpect(status().isConflict)
             createType(code = "SEMINAR", name = "세미나2").andExpect(status().isConflict)
             createType(code = "INTERN2", name = " 인턴십·수련 ").andExpect(status().isConflict)
+            createType(code = "INTERN3", name = "인턴십 · 수련").andExpect(status().isConflict)
+            createType(code = "INTERN4", name = "인턴십\u200B·수련").andExpect(status().isConflict)
             createType(code = "WEB_X", name = "웨비나").andExpect(status().isConflict)
+            createType(code = "SUPPORTERS_X", name = "서 포 터 즈").andExpect(status().isConflict)
+        }
+
+        @Test
+        fun `이름·설명은 보이지 않는 문자를 빼고 공백을 한 칸으로, 전각 문자는 반각으로 저장한다`() {
+            createType(code = "AI_CLASS", name = "  ＡＩ\u200B   교육  ")
+                .andExpect(status().isCreated)
+                .andExpect(jsonPath("$.name").value("AI 교육"))
+
+            mockMvc.perform(get("/api/v1/event-types")).andExpect(jsonPath("$[?(@.code == 'AI_CLASS')].name").value("AI 교육"))
         }
 
         @Test
@@ -239,6 +254,8 @@ class AdminEventTypeIntegrationTest : IntegrationTestSupport() {
             createType(code = "1ST").andExpect(status().isBadRequest)
             createType(code = "A".repeat(31)).andExpect(status().isBadRequest)
             createType(legacyCode = "INTERNSHIP").andExpect(status().isBadRequest)
+            // 기본 유형이 아닌 대체 유형은 지워진 기본 유형(409)이 아니라 잘못된 값이다
+            createType(legacyCode = "FOO").andExpect(status().isBadRequest)
             createType(name = " ").andExpect(status().isBadRequest)
             createType(name = "가".repeat(31)).andExpect(status().isBadRequest)
             assertThat(publicCodes()).hasSize(11)
@@ -278,6 +295,7 @@ class AdminEventTypeIntegrationTest : IntegrationTestSupport() {
         @Test
         fun `기본 유형의 대체 유형은 바꿀 수 없고, 설명은 바꿀 수 있다`() {
             patchType("SEMINAR", mapOf("legacyCode" to "WEBINAR")).andExpect(status().isBadRequest)
+            patchType("SEMINAR", mapOf("legacyCode" to "FOO")).andExpect(status().isBadRequest)
             patchType("SEMINAR", mapOf("description" to "  짧은 강연  "))
                 .andExpect(status().isOk)
                 .andExpect(jsonPath("$.description").value("짧은 강연"))
@@ -319,7 +337,14 @@ class AdminEventTypeIntegrationTest : IntegrationTestSupport() {
             createType().andExpect(status().isCreated)
 
             reorder(codes).andExpect(status().isConflict)
-            reorder(codes + "INTERNSHIP" + "INTERNSHIP").andExpect(status().isConflict)
+        }
+
+        @Test
+        fun `같은 코드가 두 번 들어 있으면 400 이다`() {
+            val codes = publicCodes()
+
+            reorder(codes + codes.first()).andExpect(status().isBadRequest)
+            assertThat(publicCodes()).isEqualTo(codes)
         }
     }
 
@@ -351,7 +376,7 @@ class AdminEventTypeIntegrationTest : IntegrationTestSupport() {
                 createdEventIds += eventRepository.save(pending).id!!
             }
 
-            deleteType("INTERNSHIP").andExpect(status().isConflict).andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("1개")))
+            deleteType("INTERNSHIP").andExpect(status().isConflict).andExpect(jsonPath("$.message").value(containsString("1개")))
 
             assertThat(publicCodes()).contains("INTERNSHIP")
         }
@@ -361,6 +386,27 @@ class AdminEventTypeIntegrationTest : IntegrationTestSupport() {
             deleteType("ETC").andExpect(status().isConflict)
             deleteType("NOPE").andExpect(status().isNotFound)
             assertThat(eventTypeRepository.count()).isEqualTo(11)
+        }
+
+        @Test
+        fun `다른 유형의 대체 유형인 기본 유형은 지우지 않고, 지운 기본 유형은 대체 유형으로 고를 수 없다`() {
+            createType(code = "ONLINE_LECTURE", name = "온라인 강의", legacyCode = "WEBINAR").andExpect(status().isCreated)
+            mockMvc.perform(get("/api/v1/admin/event-types").header(HttpHeaders.AUTHORIZATION, apiKey))
+                .andExpect(jsonPath("$[?(@.code == 'WEBINAR')].deletable").value(false))
+
+            deleteType("WEBINAR").andExpect(status().isConflict).andExpect(jsonPath("$.message").value(containsString("온라인 강의")))
+
+            deleteType("ONLINE_LECTURE").andExpect(status().isNoContent)
+            deleteType("WEBINAR").andExpect(status().isNoContent)
+            createType(code = "ONLINE_LECTURE", name = "온라인 강의", legacyCode = "WEBINAR").andExpect(status().isConflict)
+            createType().andExpect(status().isCreated)
+            patchType("INTERNSHIP", mapOf("legacyCode" to "WEBINAR")).andExpect(status().isConflict)
+
+            // 지운 기본 유형을 같은 코드로 다시 만들면 대체 유형은 자기 자신이다
+            createType(code = "WEBINAR", name = "웨비나", legacyCode = null)
+                .andExpect(status().isCreated)
+                .andExpect(jsonPath("$.legacyCode").value("WEBINAR"))
+                .andExpect(jsonPath("$.builtIn").value(true))
         }
     }
 
@@ -411,14 +457,19 @@ class AdminEventTypeIntegrationTest : IntegrationTestSupport() {
         }
 
         @Test
-        fun `옛 앱이 받은 유형 그대로 수정하면 새 유형을 지키고, 다른 유형을 고르면 바꾼다`() {
+        fun `옛 앱의 수정은 새 유형 행사의 유형을 바꾸지 않고, 새 유형은 eventTypeCode 로 바꾼다`() {
             val eventId = createEvent(mapOf("eventTypeCode" to "INTERNSHIP"))
 
             updateEvent(eventId, mapOf("eventType" to "TRAINING")).andExpect(status().isOk).andExpect(jsonPath("$.eventTypeCode").value("INTERNSHIP"))
+            updateEvent(eventId, mapOf("eventType" to "SEMINAR")).andExpect(status().isOk).andExpect(jsonPath("$.eventTypeCode").value("INTERNSHIP"))
             assertThat(storedType(eventId)).isEqualTo("INTERNSHIP")
 
-            updateEvent(eventId, mapOf("eventType" to "SEMINAR")).andExpect(status().isOk).andExpect(jsonPath("$.eventType").value("SEMINAR"))
+            updateEvent(eventId, mapOf("eventTypeCode" to "SEMINAR", "eventType" to "TRAINING")).andExpect(status().isOk)
             assertThat(storedType(eventId)).isEqualTo("SEMINAR")
+
+            // 기본 유형 행사는 옛 앱이 고른 유형으로 바뀐다
+            updateEvent(eventId, mapOf("eventType" to "TRAINING")).andExpect(status().isOk).andExpect(jsonPath("$.eventType").value("TRAINING"))
+            assertThat(storedType(eventId)).isEqualTo("TRAINING")
 
             updateEvent(eventId, mapOf("eventTypeCode" to "INTERNSHIP", "eventType" to "TRAINING")).andExpect(status().isOk)
             assertThat(storedType(eventId)).isEqualTo("INTERNSHIP")
@@ -438,6 +489,23 @@ class AdminEventTypeIntegrationTest : IntegrationTestSupport() {
                 .andExpect(jsonPath("$.content[*].id").value(containsInAnyOrder(internship.toInt(), seminar.toInt())))
             mockMvc.perform(get("/api/v2/events").param("types", "SEMINAR").param("typeCodes", "INTERNSHIP"))
                 .andExpect(jsonPath("$.content[*].id").value(containsInAnyOrder(internship.toInt(), seminar.toInt())))
+        }
+
+        // v1 목록(GET /api/v1/events)은 MySQL 전용 FIND_IN_SET 을 써 H2 에서 돌릴 수 없다. 같은 EventTypeResolver.filter 를 쓰고, 그 규칙은 단위 테스트가 본다
+        @Test
+        fun `달력도 옛 앱의 유형 필터에 새 유형 행사를 함께, 코드 필터에는 그 유형만 낸다`() {
+            val internship = createEvent(mapOf("eventTypeCode" to "INTERNSHIP"), title = "인턴십 행사").toInt()
+            val training = createEvent(mapOf("eventTypeCode" to "TRAINING"), title = "연수 행사").toInt()
+            val onlyInternship = allOf(hasItem(internship), not(hasItem(training)))
+
+            fun calendar(vararg filter: Pair<String, String>) = mockMvc.perform(
+                get("/api/v1/events/calendar").param("year", "2027").param("month", "3").param("bookmarked", "false")
+                    .apply { filter.forEach { (name, value) -> param(name, value) } },
+            ).andExpect(status().isOk)
+
+            calendar("type" to "TRAINING").andExpect(jsonPath("$[*].id").value(hasItems(internship, training)))
+            calendar("typeCode" to "INTERNSHIP").andExpect(jsonPath("$[*].id").value(onlyInternship))
+            calendar("typeCode" to "INTERNSHIP").andExpect(jsonPath("$[?(@.id == $internship)].eventType").value("TRAINING"))
         }
 
         @Test
@@ -471,6 +539,19 @@ class AdminEventTypeIntegrationTest : IntegrationTestSupport() {
                 .andExpect(jsonPath("$..eventType").value(containsInAnyOrder("TRAINING", "TRAINING")))
                 .andExpect(jsonPath("$..eventTypeName").value(containsInAnyOrder("연수", "인턴십·수련")))
                 .andExpect(jsonPath("$..eventType").value(not(hasItem("INTERNSHIP"))))
+
+            // 옛 앱의 연수 구독은 연수로 보이는 인턴십 행사에도 울리고, 새 클라이언트의 구독은 그 유형에만 울린다
+            assertThat(
+                transactionTemplate.execute {
+                    subscriptionRepository.findAll().filter { it.user.id == member.id }.associate { it.eventType to it.legacyMatch }
+                },
+            ).containsExactlyInAnyOrderEntriesOf(mapOf("TRAINING" to true, "INTERNSHIP" to false))
+            assertThat(
+                transactionTemplate.execute {
+                    subscriptionRepository.findAllByTypeAndEventTypeAndLegacyMatchTrue(SubscriptionType.EVENT_TYPE, "TRAINING")
+                        .filter { it.user.id == member.id }.map { it.eventType }
+                },
+            ).containsExactly("TRAINING")
         }
     }
 }
