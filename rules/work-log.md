@@ -9,11 +9,11 @@
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
  **마지막 작업일**: 2026-12-20
- **진행 중인 작업**: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 (fix/login-provider-check, 2026-12-20). 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 빈이 다른 외부 연동에 주입돼 병원·잡알리오·봉사(1365·VMS) 수집 요청이 주소 API 서버로 나가던 문제를 고친다 (fix/juso-rest-client-scope, 2026-12-20). 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS) 서버 구현. 배포 뒤 첫 수집(목록 전체·상세)과 일일 사용량을 확인한다. 앱은 배포 뒤 사용자가 만든다. AI 정리는 서퍼 워커가 `api/v1/admin/volunteers/enrichments` 로 넣는다 (서퍼 작업 예정) — 채용공고 위치 검색(V13·V14)은 #196 으로 운영에 나갔다
+ **진행 중인 작업**: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 — #213 으로 2026-12-20 04:29 KST main 에 바로 내보냄. 운영 모니터링 설정(포트·promtail)은 아래 2026-12-20 항목의 "운영 반영". 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
- **브랜치**: fix/login-provider-check (dev 에서)
+ **브랜치**: dev (봉사 피드·수정과 #213 모두 main 에 반영)
  **신규 의존성**: jsoup 1.24.1 (VMS 모집글 페이지 읽기)
  **신규 env**: `V1365_SERVICE_KEY`, `VMS_SERVICE_KEY` (공공데이터포털 일반 인증키 Decoding. 비어 있으면 그 출처 수집을 건너뛴다. 지금은 개발 계정 키 하나를 둘 다에 쓴다). 이전: `JUSO_SEARCH_KEY`·`JUSO_COORD_KEY` (#196)
  **신규 마이그레이션**: V17 `admin_login_failures` (관리자 비밀번호 실패). V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
@@ -37,6 +37,13 @@
 - promtail: Loki 에 넣기 전에 로그 줄의 `/users/device/{token}` 과 FCM 등록 토큰 형식(`…:APA91…`)을 `***` 로 바꾼다 (docker·syslog 둘 다). cloudflared 가 syslog 에 요청 경로(`dest=`)를 남겨 기기 토큰이 Loki 에 그대로 들어가고 있었다
 - docker-compose: Prometheus(9090)·Loki(3100)·node-exporter(9100)·cAdvisor(8081)는 `127.0.0.1` 에만 연다. 컨테이너끼리는 `duit-network-prod` 로 부르므로(Grafana 데이터소스·Prometheus scrape) 바뀌는 것이 없다. Grafana(3000)는 `GRAFANA_BIND_ADDRESS`(기본 127.0.0.1)로 정한다. `GF_SECURITY_ADMIN_PASSWORD=admin` 줄은 뺐다 (Grafana 가 처음 DB 를 만들 때만 쓰는 값)
   - 모니터링 컨테이너는 CD 가 다시 만들지 않는다 (`deploy.sh` 는 app-blue/green 만). `docker/monitoring/*` 도 CD 가 서버로 보내지 않으므로 서버의 `monitoring/promtail.yml` 은 따로 맞춘다
+
+### 운영 반영 (2026-12-20, 서버에서 직접)
+- 서버 `docker-compose.yml` 의 Prometheus·node-exporter·cAdvisor 포트를 `127.0.0.1` 로 바꾸고 그 셋만 다시 만들었다 (`docker compose --profile monitoring up -d --no-deps prometheus node-exporter cadvisor`, 백업 `docker-compose.yml.bak-20261220-ports`). Prometheus 데이터는 볼륨이라 남는다
+- Loki 는 다시 만들지 않았다. 서버 `monitoring/loki.yml` 이 `path_prefix: /tmp/loki` 라 로그(5개월치)가 볼륨(`/loki`)이 아니라 컨테이너 안에 있어서, 다시 만들면 로그가 없어진다. 바깥에서 3100 으로 오는 접속은 호스트 방화벽(`DOCKER-USER`)으로 막았다 (재부팅하면 풀린다). 로그를 볼륨으로 옮긴 뒤 `127.0.0.1` 로 다시 띄울 예정
+- 서버 `monitoring/promtail.yml` 에 기기 토큰 가림 stage 를 넣고 promtail 만 재시작했다 (`-check-syntax` 확인, 백업 `monitoring/promtail.yml.bak-20261220`). syslog 에 남긴 시험 줄이 `/users/device/***` 로 들어가는 것을 확인했다
+- Grafana(3000)는 그대로 열어 두었다. Cloudflare Tunnel(`api server`)에 `grafana.dutyit.net` 을 붙이고 Cloudflare Access 로 막은 뒤 `GRAFANA_BIND_ADDRESS` 기본값(127.0.0.1)으로 다시 만들 예정
+- 서버의 `monitoring/*` 는 CD 가 보내지 않아 저장소와 내용이 다르다. 저장소 파일을 그대로 덮어쓰지 말고 서버 파일에 필요한 부분만 넣는다
 
 ### 기술적 결정
 - 소셜 로그인 방식은 허용 목록으로 둔다. 새 방식을 열 때만 `AuthService.SIGN_IN_PROVIDERS` 에 넣는다
@@ -122,6 +129,14 @@
 - 테스트로 잡은 문제: 1365 한글 깨짐, 회차 제목 키("토요반"·"외래 안내"), 상세 대기 시간 기준, 요일 합치기
 - 릴리스 PR CI(UTC 러너)가 03시 KST 에 봉사 테스트 2개를 떨어뜨렸다. 테스트 인스턴스의 `LocalDateTime.now()` 는 `TimeZoneConfig` 가 기본 시간대를 KST 로 바꾸기 전(UTC)에, 픽스처의 `TODAY` 는 바꾼 뒤에 만들어져 0~9시 KST 에는 날짜가 하루 갈린다. 운영 JVM 처럼 테스트 JVM 도 `user.timezone=Asia/Seoul` 로 띄운다 (build.gradle). `TZ=UTC` 로 전체 테스트 통과 확인
 
+
+### 운영 배포 (2026-12-20)
+- #203 → 릴리스 #204 (03:17 KST). V15 적용, DU-IT 봉사 행사 188건이 카드가 됐다. 그런데 1365·VMS 요청이 모두 주소 API 서버로 나갔다 (#196 의 `RestClient` 빈). 다른 세션이 #206 으로 먼저 고쳐 03:36 배포했다. 같은 수정이었던 #207 은 #209 로 main 에 맞췄고, 릴리스 #208 은 닫았다
+- 첫 수집이 하나도 못 읽었는데 성공으로 남아 주기·이력 범위·알림 기준선이 어긋났다. #211 → 릴리스 #212 로 고치고 V16 으로 그 기록을 지웠다. 첫 CD 는 이미지 빌드 중 Maven Central 429 로 실패해 다시 돌렸고, 04:09 에 배포했다
+- 배포 뒤 첫 실행(04:10): 1365 목록 11회 호출로 8,897건(카드 5,975, 기관 4,136)을 만들고 742건은 버렸다(청소년만 등). 이어서 1365 상세, VMS 센터·목록·모집완료 1년치·모집글 페이지를 읽는다. 알림 기준선은 두 목록을 다 읽은 뒤에 잡는다
+- 서퍼 AI 정리(04:16~): 첫 주기 50건 생성·전달, 04:21 까지 127건 0.0099달러(건당 약 0.00008달러, Flex, 입력 캐시 적중 77%). 카드 288 에 요약·정리·근거가 붙고 자격 칩이 AI 값으로 바뀐 것을 운영 API 로 확인했다
+- 봉사 구독·북마크·알림은 아직 0건이다 (앱 전)
+- VMS 모집글 페이지 읽기가 운영에서 두 번에 한 번 20초 제한 시간으로 실패했다. 컨테이너 안에서 재현: JDK HttpClient 가 vms.or.kr 과의 keep-alive 연결을 다시 쓰면 응답이 오지 않는다 (HTTP/1.1·2, 간격 0초·1초 모두). 같은 곳에서 HttpURLConnection 은 연결을 다시 쓰며 6/6 성공. `VmsRecruitPageClient` 만 `SimpleClientHttpRequestFactory` 로 바꿨다. 공공데이터포털 클라이언트는 같은 문제가 없다 (1365 상세 600/600)
 ---
 
 ## 2026-12-19 (채용공고 위치 검색: 가까운 순·반경, 작업 시작 2026-12-05)
