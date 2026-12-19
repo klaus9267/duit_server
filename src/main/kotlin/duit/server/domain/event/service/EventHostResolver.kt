@@ -15,6 +15,7 @@ import org.springframework.web.multipart.MultipartFile
  * - 레거시: hostId 또는 hostName + hostThumbnail (단일 주최)
  *
  * 두 방식을 섞으면 400. 로고는 hostName 으로 주최가 새로 생성될 때만 업로드한다.
+ * 레거시 방식에서 hostId 의 주최가 없고 hostName 이 함께 오면 이름으로 찾거나 만든다.
  */
 @Component
 class EventHostResolver(
@@ -71,11 +72,15 @@ class EventHostResolver(
     ): Host {
         require(hostThumbnails.isEmpty()) { "hostThumbnails 는 hosts 와 함께 사용해야 합니다" }
 
-        return source.hostId?.let(hostService::getHost)
-            ?: source.hostName?.let { name ->
-                hostService.findOrCreateHost(name) { hostThumbnail?.let(::upload) ?: thumbnailFallback }
-            }
-            ?: throw IllegalArgumentException("hosts 또는 hostId/hostName 중 하나는 필수입니다")
+        val hostId = source.hostId
+        val hostName = source.hostName
+        return when {
+            hostId != null && hostName == null -> hostService.getHost(hostId)
+            // hostId 와 함께 온 이름은 그 주최가 행사가 없어 정리됐을 때(HostService.deleteHostsWithoutEvents) 쓴다
+            hostName != null -> hostId?.let(hostService::findHost)
+                ?: hostService.findOrCreateHost(hostName) { hostThumbnail?.let(::upload) ?: thumbnailFallback }
+            else -> throw IllegalArgumentException("hosts 또는 hostId/hostName 중 하나는 필수입니다")
+        }
     }
 
     private fun upload(file: MultipartFile): String = fileStorageService.uploadFile(file, "hosts")

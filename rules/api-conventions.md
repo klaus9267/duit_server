@@ -222,7 +222,7 @@ data class EventResponseV2(
 
 ### 행사 주최 입력/응답 (다중 주최)
 - 요청: `hosts: [{ hostId }, { hostName, thumbnailIndex? }]` (1~20개, 순서 유지). 신규 주최 로고는 multipart `hostThumbnails` 파트 목록에서 `thumbnailIndex` 로 매핑, 주최가 **새로 생성될 때만** 업로드
-- 레거시: `hostId` / `hostName` + `hostThumbnail` (단일 주최). `hosts` 와 섞으면 400. `deleteHostThumbnail` 은 레거시 전용
+- 레거시: `hostId` / `hostName` + `hostThumbnail` (단일 주최). `hosts` 와 섞으면 400. `deleteHostThumbnail` 은 레거시 전용. 둘 다 보내면 `hostId` 를 쓰고, 그 주최가 없을 때만 `hostName` 으로 찾거나 만든다 (서퍼가 기억해 둔 주최가 자동 정리된 경우). `hostId` 만 보냈는데 없으면 404
 - 주최 로고 수정/삭제는 `PUT /api/v1/hosts/{hostId}` 로만
 - 응답: `hosts` (순서대로) + `host` (= 첫 번째, Deprecated). 목록의 `hostId` 필터는 "주최 중 하나라도 일치"
 - 행사 일괄 삭제나 행사 수정으로 주최가 빠졌을 때 그 주최에 남은 행사가 없으면 주최도 지운다 (로고 파일 포함, `HostService.deleteHostsWithoutEvents`). 구독자가 있는 주최는 남긴다. 주최 API 로 따로 만든 주최는 아직 행사가 없어도 지우지 않는다
