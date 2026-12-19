@@ -9,7 +9,7 @@
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
  **마지막 작업일**: 2026-12-20
- **진행 중인 작업**: 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS) 서버 구현. 배포 뒤 첫 수집(목록 전체·상세)과 일일 사용량을 확인한다. 앱은 배포 뒤 사용자가 만든다. AI 정리는 서퍼 워커가 `api/v1/admin/volunteers/enrichments` 로 넣는다 (서퍼 작업 예정) — 채용공고 위치 검색(V13·V14)은 #196 으로 운영에 나갔다
+ **진행 중인 작업**: 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS) 운영 배포(#204) 뒤 외부 클라이언트 주입 문제 수정. 배포 뒤 첫 수집(목록 전체·상세)과 일일 사용량을 확인한다. 앱은 배포 뒤 사용자가 만든다. AI 정리는 서퍼 워커가 `api/v1/admin/volunteers/enrichments` 로 넣는다 (서퍼 작업 예정) — 채용공고 위치 검색(V13·V14)은 #196 으로 운영에 나갔다
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
@@ -17,6 +17,19 @@
  **신규 의존성**: jsoup 1.24.1 (VMS 모집글 페이지 읽기)
  **신규 env**: `V1365_SERVICE_KEY`, `VMS_SERVICE_KEY` (공공데이터포털 일반 인증키 Decoding. 비어 있으면 그 출처 수집을 건너뛴다. 지금은 개발 계정 키 하나를 둘 다에 쓴다). 이전: `JUSO_SEARCH_KEY`·`JUSO_COORD_KEY` (#196)
  **신규 마이그레이션**: V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+
+## 2026-12-20 (외부 연동 클라이언트가 주소 API 클라이언트를 받던 문제)
+
+**분류**: bugfix | test
+
+### 작업 내용
+- #196 이 `RestClient` 빈(`jusoRestClient`)을 처음 등록하자, 생성자 기본값으로 자기 `RestClient` 를 만들던 클라이언트들(ALIO·병원 채용·1365·VMS·VMS 모집글·Discord)에 그 빈이 주입됐다. 스프링은 빈이 있으면 코틀린 기본값을 쓰지 않는다
+- 운영 증상 (#196 배포 2026-12-20 02:38 KST 부터): ALIO 목록이 HTML 을 받아 실패, 병원 채용 API 403, 봉사 수집(1365·VMS) 전부 실패. 스냅샷이 불완전하면 비활성화를 건너뛰는 보호 덕에 기존 공고는 그대로다
+- `@Bean(REST_CLIENT, defaultCandidate = false)` 로 한정자를 붙인 주입(`JusoGeocoder`)에만 들어가게 했다
+- `ExternalRestClientInjectionTest`: 실제 컨텍스트에서 `infrastructure.external` 빈의 `RestClient` 필드를 읽어, 주소 클라이언트는 `JusoGeocoder` 에만 있고 나머지는 자기 클라이언트임을 확인한다. 고치기 전 코드에서 실패하는 것을 확인했다
+
+### 기술적 결정
+- 공용 `RestClient` 빈을 새로 만들 때는 `defaultCandidate = false` + `@Qualifier` 로 둔다. 생성자 기본값 `RestClient` 를 쓰는 클라이언트가 많아 한정자 없는 빈 하나가 전부에 끼어든다
 
 ## 2026-12-20 (봉사 피드: DU-IT 봉사 행사 + 1365 + VMS)
 
