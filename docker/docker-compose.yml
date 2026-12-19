@@ -43,6 +43,8 @@ services:
       HOSPITAL_JOBS_API_TOKEN: ${HOSPITAL_JOBS_API_TOKEN:-}
       SERVICE_API_KEYS: ${SERVICE_API_KEYS:-}
       DISCORD_ADMIN_LOGIN_WEBHOOK_URL: ${DISCORD_ADMIN_LOGIN_WEBHOOK_URL:-}
+      JUSO_SEARCH_KEY: ${JUSO_SEARCH_KEY:-}
+      JUSO_COORD_KEY: ${JUSO_COORD_KEY:-}
     restart: unless-stopped
     networks:
       - duit-network-prod
@@ -97,6 +99,8 @@ services:
       HOSPITAL_JOBS_API_TOKEN: ${HOSPITAL_JOBS_API_TOKEN:-}
       SERVICE_API_KEYS: ${SERVICE_API_KEYS:-}
       DISCORD_ADMIN_LOGIN_WEBHOOK_URL: ${DISCORD_ADMIN_LOGIN_WEBHOOK_URL:-}
+      JUSO_SEARCH_KEY: ${JUSO_SEARCH_KEY:-}
+      JUSO_COORD_KEY: ${JUSO_COORD_KEY:-}
     restart: unless-stopped
     networks:
       - duit-network-prod

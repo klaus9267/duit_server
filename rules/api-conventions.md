@@ -406,3 +406,11 @@ fun createEvent(
 - `alarmSettings.push` 가 true 가 아닌 사용자(false·null)는 알림함에만 쌓이고 푸시를 받지 않는다. null 을 꺼짐으로 보는 것은 북마크 알림(`BookmarkRepository` 의 `push = true`)과 앱 설정 화면이 그렇게 보여 주기 때문이다. 알림 설정 네 칸이 모두 비어 설정 자체가 null 인 예전 사용자(`User.allowsPush()`)도 꺼짐이고, `GET /api/v1/users/me` 는 이때 `alarmSettings` 의 네 값을 null 로 준다
 - 조용한 시간 21:00~08:00 (`PushQuietHours`, 알람을 만들 때 기준): 알림함에만 쌓고 푸시는 미뤄 둔다 (`alarms.push_pending`). `SubscriptionDigestScheduler` 가 08:01 부터 20:51 까지 10분마다 미뤄 둔 알람을 사용자당 1건으로 보내고 표시를 지운다 (여러 건이면 `밤사이 새 맞춤 … N건`, 한 건이면 그 알람의 푸시. 아침 푸시에는 `subscriptionId` 가 없다). 그 사이 읽은 알람, 푸시를 끈 사용자, 만든 지 24시간이 지난 알람은 보내지 않고 표시만 지운다. 테스트 프로필은 `push.quiet-hours.enabled=false`
 - 알람 V2 응답의 `subscriptionLabel` = 알림을 울린 구독 대상 이름 (북마크 알람·이전 알람은 null). 앱이 알림 사유를 서버와 같은 기준으로 보여 준다
+
+### 채용공고 목록 위치 조건
+- `GET /api/v1/job-postings` 의 선택 파라미터: `latitude`·`longitude`(기준 위치, 함께 보냄), `radiusKm`(0.1~100, 기준 위치 필요), `field=DISTANCE`(가까운 순, 기준 위치 필요). 위경도는 한국 범위(위도 32.0~39.5, 경도 123.5~132.5) 밖이면 400
+- 기준 위치를 주면 좌표를 찾은 공고만 나온다. 위치 조건이 없으면 SQL 은 이전과 같고 응답의 `distanceKm` 은 `null` 이다
+- 좌표 자료의 표시 제한 때문에 응답에 좌표를 담지 않는다. 기준 위치는 100m 격자에 맞추고, 거리·정렬·커서·반경은 100m 구간으로 다룬다 (`distanceKm` 은 0.1km 단위 내림, 반경 안 = 표시 거리 < `radiusKm`)
+- 지도 영역 검색·마커 표시는 하지 않는다 (좌표 표시 금지, 추후 과제)
+- 로그인한 상태로 위치 조건을 쓰면 컨트롤러가 검색 전에 `LocationUsageService.recordCurrentUser` 로 이용사실을 남긴다 (위치정보법). 로그인하지 않은 요청은 특정 개인을 알 수 없어 남기지 않는다
+- `DISTANCE` 정렬은 같은 100m 구간 안에서 ID 최신순이다. 커서에는 구간과 ID 가 들어 있다

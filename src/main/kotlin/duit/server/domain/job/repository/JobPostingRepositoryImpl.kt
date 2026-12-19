@@ -2,6 +2,7 @@ package duit.server.domain.job.repository
 
 import com.querydsl.core.types.dsl.BooleanExpression
 import com.querydsl.core.types.dsl.Expressions
+import com.querydsl.core.types.dsl.NumberExpression
 import com.querydsl.core.types.dsl.StringPath
 import com.querydsl.jpa.JPAExpressions
 import com.querydsl.jpa.impl.JPAQueryFactory
@@ -9,16 +10,22 @@ import duit.server.domain.job.dto.JobPostingCalendarResponse
 import duit.server.domain.job.dto.JobPostingCursor
 import duit.server.domain.job.dto.JobPostingCursorPaginationParam
 import duit.server.domain.job.dto.JobPostingDuplicateCandidate
+import duit.server.domain.job.dto.JobPostingLocationQuery
 import duit.server.domain.job.dto.JobPostingSortField
+import duit.server.domain.job.dto.LocationPrecision
+import duit.server.domain.job.entity.AddressLocationStatus
 import duit.server.domain.job.entity.CloseType
 import duit.server.domain.job.entity.Company
 import duit.server.domain.job.entity.EmploymentType
 import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.job.entity.QAddressLocation
 import duit.server.domain.job.entity.QCompany
 import duit.server.domain.job.entity.QJobBookmark
 import duit.server.domain.job.entity.QJobPosting
+import duit.server.domain.job.entity.QJobPostingLocation
 import duit.server.domain.job.entity.SourceType
 import duit.server.domain.job.entity.WorkRegion
+import duit.server.domain.job.service.UtmkPoint
 import org.springframework.stereotype.Repository
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -33,6 +40,8 @@ class JobPostingRepositoryImpl(
     private val jobCompany = QCompany.company
     private val jobPostingCompany = Expressions.path(Company::class.java, jobPosting, "company")
     private val jobPostingCompanyId = Expressions.numberPath(Long::class.javaObjectType, jobPostingCompany, "id")
+    private val jobPostingLocation = QJobPostingLocation.jobPostingLocation
+    private val addressLocation = QAddressLocation.addressLocation
 
     override fun findJobPostings(
         param: JobPostingCursorPaginationParam,
@@ -40,12 +49,17 @@ class JobPostingRepositoryImpl(
         cursor: JobPostingCursor?,
     ): List<JobPosting> {
         val bookmarkedOnly = param.bookmarked && currentUserId != null
+        val location = param.locationQuery()
         val query = queryFactory
             .selectFrom(jobPosting)
             .apply {
                 if (bookmarkedOnly) {
                     join(jobPosting.bookmarks, jobBookmark)
                         .on(jobBookmark.user().id.eq(currentUserId))
+                }
+                if (location != null) {
+                    join(jobPostingLocation).on(jobPostingLocation.jobPostingId.eq(jobPosting.id))
+                    join(jobPostingLocation.addressLocation(), addressLocation)
                 }
             }
 
@@ -99,7 +113,8 @@ class JobPostingRepositoryImpl(
                 )
         }
 
-        conditions += buildCursorCondition(cursor)
+        conditions += buildLocationCondition(location)
+        conditions += buildCursorCondition(cursor, location)
 
         return query
             .where(*conditions.filterNotNull().toTypedArray())
@@ -112,6 +127,10 @@ class JobPostingRepositoryImpl(
                     )
                     JobPostingSortField.SALARY -> arrayOf(
                         jobPosting.salaryMin.desc().nullsLast(),
+                        jobPosting.id.desc(),
+                    )
+                    JobPostingSortField.DISTANCE -> arrayOf(
+                        distanceBucket(requireNotNull(location) { "거리순 정렬에는 기준 위치가 필요합니다" }.origin).asc(),
                         jobPosting.id.desc(),
                     )
                 }
@@ -261,7 +280,34 @@ class JobPostingRepositoryImpl(
             jobPosting.workRegion.like("_____  $alias%"),
         ).reduce(BooleanExpression::or)
 
-    private fun buildCursorCondition(cursor: JobPostingCursor?): BooleanExpression? {
+    // 좌표를 찾은 공고만. 반경은 인덱스로 사각형을 먼저 좁히고 100m 구간으로 판정한다
+    private fun buildLocationCondition(location: JobPostingLocationQuery?): BooleanExpression? {
+        if (location == null) return null
+
+        val resolved = addressLocation.status.eq(AddressLocationStatus.RESOLVED)
+        val origin = location.origin
+        val radius = location.radiusMeters ?: return resolved
+        return resolved
+            .and(addressLocation.utmkX.between((origin.x - radius).toInt(), (origin.x + radius).toInt()))
+            .and(addressLocation.utmkY.between((origin.y - radius).toInt(), (origin.y + radius).toInt()))
+            .and(distanceBucket(origin).lt((radius / LocationPrecision.METERS).toDouble()))
+    }
+
+    // LocationPrecision.bucketOf 와 같은 계산: floor(sqrt(정수 제곱합) / 100)
+    private fun distanceBucket(origin: UtmkPoint): NumberExpression<Double> {
+        val squaredDistance = Expressions.numberTemplate(
+            Long::class.javaObjectType,
+            "({0} - {1}) * ({0} - {1}) + ({2} - {3}) * ({2} - {3})",
+            addressLocation.utmkX, origin.x, addressLocation.utmkY, origin.y,
+        )
+        return Expressions.numberTemplate(
+            Double::class.javaObjectType,
+            "floor(sqrt({0}) / {1})",
+            squaredDistance, LocationPrecision.METERS.toDouble(),
+        )
+    }
+
+    private fun buildCursorCondition(cursor: JobPostingCursor?, location: JobPostingLocationQuery?): BooleanExpression? {
         if (cursor == null) return null
 
         return when (cursor) {
@@ -280,6 +326,11 @@ class JobPostingRepositoryImpl(
                     .or(jobPosting.salaryMin.eq(salaryMin).and(jobPosting.id.lt(cursor.id)))
                     .or(jobPosting.salaryMin.isNull)
             } ?: jobPosting.salaryMin.isNull.and(jobPosting.id.lt(cursor.id))
+            is JobPostingCursor.DistanceCursor -> {
+                val bucket = distanceBucket(requireNotNull(location) { "DISTANCE 커서에는 기준 위치가 필요합니다" }.origin)
+                bucket.gt(cursor.bucket.toDouble())
+                    .or(bucket.eq(cursor.bucket.toDouble()).and(jobPosting.id.lt(cursor.id)))
+            }
         }
     }
 }
