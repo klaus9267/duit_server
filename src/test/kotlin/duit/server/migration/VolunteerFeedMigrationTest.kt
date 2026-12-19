@@ -40,7 +40,7 @@ import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
 /**
- * 운영 스키마(V12, 운영 DB 에서 뜬 DDL) 위에 V13~V15 를 Flyway 로 올리고, 엔티티를 운영처럼 `ddl-auto: validate` 로 검증한다.
+ * 운영 스키마(V12, 운영 DB 에서 뜬 DDL) 위에 V13 부터 마지막 마이그레이션까지 Flyway 로 올리고, 엔티티를 운영처럼 `ddl-auto: validate` 로 검증한다.
  * 컨텍스트가 뜨면 검증을 통과한 것이다. 이어서 봉사 피드의 쿼리(QueryDSL·JPQL 일괄 수정)를 MySQL 에서 돌린다.
  */
 @RequiresDocker

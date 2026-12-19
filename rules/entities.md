@@ -138,7 +138,7 @@ class Event(...) {
 | VolunteerCenter | volunteer_centers | O (created, updated) | update() | VMS 기관(센터) 목록. 주소로 VMS 공고의 시군구를, 종류로 보건의료 기관을 안다. 연락처는 기관 대표 번호만 |
 | VolunteerEnrichment | volunteer_enrichments | O (created, updated) | replace() | AI 정리(요약·자격 판단). `content_key` UNIQUE 하나에 하나 — 같은 본문의 회차가 결과를 나눠 쓴다. 서버는 AI 를 부르지 않고 서퍼 워커가 넣는다 |
 | VolunteerBookmark | volunteer_bookmarks | O (created만) | 없음 | ManyToOne(User, VolunteerProgram, 둘 다 `ON DELETE CASCADE`). UNIQUE(user_id, program_id) |
-| VolunteerSyncState | volunteer_sync_states | X | start()/succeed()/fail() | 수집 작업(`VolunteerSyncTask`)별 마지막 실행. PK = task |
+| VolunteerSyncState | volunteer_sync_states | X | start()/succeed()/fail(), isDue(), lastRunFailed | 수집 작업(`VolunteerSyncTask`)별 마지막 실행. PK = task. 성공은 "출처를 빠짐없이 읽었다" 는 뜻(알림 기준선·VMS 모집완료 이력 범위가 쓴다). 실패하면 30분 뒤(주기가 더 짧으면 주기대로) 다시 |
 | SchedulerLease | scheduler_leases | X | 없음 | 여러 서버 중 한 곳만 도는 작업의 DB 임대 (`SchedulerLeaseService`). 잡고 놓기는 각각 짧은 트랜잭션 |
 | ExternalApiDailyUsage | external_api_daily_usages | X | 없음 | 외부 API 일일 호출 수 (`ExternalApiQuota`). UNIQUE(api, usage_date), 한도 초과 응답이면 `blocked_until` |
 
