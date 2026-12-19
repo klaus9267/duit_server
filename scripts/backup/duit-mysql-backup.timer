@@ -1,0 +1,10 @@
+[Unit]
+Description=DuIt MySQL 암호화 백업 (매일 04:00 KST)
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 Asia/Seoul
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target
