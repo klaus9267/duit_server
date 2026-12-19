@@ -2,7 +2,9 @@ package duit.server.domain.subscription.dto
 
 import com.fasterxml.jackson.annotation.JsonInclude
 import duit.server.domain.event.entity.EventType
+import duit.server.domain.job.entity.WorkRegion
 import duit.server.domain.subscription.entity.SubscriptionType
+import duit.server.domain.volunteer.entity.VolunteerEligibility
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.LocalDateTime
 
@@ -19,6 +21,9 @@ import java.time.LocalDateTime
         EventTypeSubscriptionResponse::class,
         JobKeywordSubscriptionResponse::class,
         JobCompanySubscriptionResponse::class,
+        VolunteerKeywordSubscriptionResponse::class,
+        VolunteerOrganizationSubscriptionResponse::class,
+        VolunteerRegionSubscriptionResponse::class,
     ],
 )
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -97,6 +102,66 @@ data class JobCompanySubscriptionResponse(
 ) : SubscriptionResponse {
     override val type: SubscriptionType = SubscriptionType.JOB_COMPANY
 }
+
+@Schema(description = "봉사 키워드 구독")
+data class VolunteerKeywordSubscriptionResponse(
+    @field:Schema(description = "구독 ID", example = "6")
+    override val id: Long,
+
+    @field:Schema(description = "키워드", example = "서울대병원")
+    val keyword: String,
+
+    @field:Schema(description = "지원 자격", example = "NURSING_STUDENT")
+    val eligibility: VolunteerEligibility,
+
+    @field:Schema(description = "생성 시각")
+    override val createdAt: LocalDateTime,
+) : SubscriptionResponse {
+    override val type: SubscriptionType = SubscriptionType.VOLUNTEER_KEYWORD
+}
+
+@Schema(description = "봉사 기관 구독")
+data class VolunteerOrganizationSubscriptionResponse(
+    @field:Schema(description = "구독 ID", example = "7")
+    override val id: Long,
+
+    @field:Schema(description = "구독한 기관")
+    val volunteerOrganization: SubscriptionTargetVolunteerOrganization,
+
+    @field:Schema(description = "지원 자격", example = "ALL")
+    val eligibility: VolunteerEligibility,
+
+    @field:Schema(description = "생성 시각")
+    override val createdAt: LocalDateTime,
+) : SubscriptionResponse {
+    override val type: SubscriptionType = SubscriptionType.VOLUNTEER_ORGANIZATION
+}
+
+@Schema(description = "봉사 지역 구독 (간호·의료 현장 봉사만 알린다)")
+data class VolunteerRegionSubscriptionResponse(
+    @field:Schema(description = "구독 ID", example = "8")
+    override val id: Long,
+
+    @field:Schema(description = "지역", example = "SEOUL")
+    val region: WorkRegion,
+
+    @field:Schema(description = "시군구 (없으면 시도 전체)", example = "종로구", nullable = true)
+    val sigungu: String?,
+
+    @field:Schema(description = "지원 자격", example = "NURSE")
+    val eligibility: VolunteerEligibility,
+
+    @field:Schema(description = "생성 시각")
+    override val createdAt: LocalDateTime,
+) : SubscriptionResponse {
+    override val type: SubscriptionType = SubscriptionType.VOLUNTEER_REGION
+}
+
+@Schema(description = "구독 대상 — 봉사 기관 요약")
+data class SubscriptionTargetVolunteerOrganization(
+    @field:Schema(description = "봉사 기관 ID", example = "7") val id: Long,
+    @field:Schema(description = "기관 이름", example = "서울대학교병원") val name: String,
+)
 
 @Schema(description = "구독 대상 — 주최 요약")
 data class SubscriptionTargetHost(

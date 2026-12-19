@@ -1,0 +1,317 @@
+package duit.server.domain.volunteer.service
+
+import duit.server.domain.event.entity.EventStatus
+import duit.server.domain.event.entity.EventStatusGroup
+import duit.server.domain.event.entity.EventType
+import duit.server.domain.volunteer.dto.source.VolunteerDetailResult
+import duit.server.domain.volunteer.dto.source.VolunteerListing
+import duit.server.domain.volunteer.entity.VolunteerCategory
+import duit.server.domain.volunteer.entity.VolunteerPosting
+import duit.server.domain.volunteer.entity.VolunteerProgram
+import duit.server.domain.volunteer.entity.VolunteerSource
+import duit.server.domain.volunteer.entity.VolunteerStatus
+import duit.server.domain.volunteer.repository.VolunteerPostingRepository
+import duit.server.domain.volunteer.repository.VolunteerProgramRepository
+import duit.server.domain.volunteer.support.VolunteerFixtures.TODAY
+import duit.server.domain.volunteer.support.VolunteerFixtures.detail
+import duit.server.domain.volunteer.support.VolunteerFixtures.v1365
+import duit.server.domain.volunteer.support.VolunteerFixtures.vms
+import duit.server.support.IntegrationTestSupport
+import duit.server.support.fixture.TestFixtures
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
+
+@DisplayName("봉사 수집 — 공고 반영, 카드 묶기, DU-IT 행사 합치기")
+class VolunteerSyncIntegrationTest : IntegrationTestSupport() {
+
+    @Autowired
+    private lateinit var writer: VolunteerSyncWriter
+
+    @Autowired
+    private lateinit var projector: VolunteerEventProjector
+
+    @Autowired
+    private lateinit var postingRepository: VolunteerPostingRepository
+
+    @Autowired
+    private lateinit var programRepository: VolunteerProgramRepository
+
+    private val now: LocalDateTime = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS)
+
+    private fun posting(source: VolunteerSource, id: String): VolunteerPosting =
+        postingRepository.findBySourceAndSourceId(source, id)!!
+
+    private fun programOf(source: VolunteerSource, id: String): VolunteerProgram =
+        programRepository.findWithOrganizationById(posting(source, id).program.id!!)!!
+
+    private fun sync(vararg listings: VolunteerListing) {
+        listings.groupBy { it.source }.values.forEach { writer.applyListings(it, now) }
+        entityManager.flush()
+        entityManager.clear()
+    }
+
+    @Nested
+    @DisplayName("카드 묶기")
+    inner class Grouping {
+        @Test
+        fun `같은 기관의 회차 공고는 카드 하나 — 마감일은 가장 가까운 모집 중 회차`() {
+            sync(
+                v1365("1", title = "[12월] 병동 환자 식사보조 봉사", recruitEnd = TODAY.plusDays(20)),
+                v1365("2", title = "[1월] 병동 환자 식사보조 봉사", recruitEnd = TODAY.plusDays(5)),
+            )
+
+            val program = programOf(VolunteerSource.V1365, "1")
+            assertThat(posting(VolunteerSource.V1365, "2").program.id).isEqualTo(program.id)
+            assertThat(program.openPostingCount).isEqualTo(2)
+            assertThat(program.knownRecruitEndDate).isEqualTo(TODAY.plusDays(5))
+            assertThat(program.category).isEqualTo(VolunteerCategory.MEDICAL_SITE)
+            assertThat(program.listed).isTrue()
+            assertThat(program.organization.openProgramCount).isEqualTo(1)
+        }
+
+        @Test
+        fun `다음 수집에 올라온 회차도 같은 카드`() {
+            sync(v1365("1", title = "[12월] 병동 환자 식사보조 봉사"))
+            sync(v1365("2", title = "[1월] 병동 환자 식사보조 봉사"))
+
+            assertThat(posting(VolunteerSource.V1365, "2").program.id).isEqualTo(posting(VolunteerSource.V1365, "1").program.id)
+        }
+
+        @Test
+        fun `1365 와 VMS 에 같이 올라온 봉사는 카드 하나`() {
+            sync(v1365("1"))
+            sync(vms("500"))
+
+            val program = programOf(VolunteerSource.VMS, "500")
+            assertThat(program.id).isEqualTo(posting(VolunteerSource.V1365, "1").program.id)
+            assertThat(program.sources).containsExactlyInAnyOrder(VolunteerSource.V1365, VolunteerSource.VMS)
+        }
+
+        @Test
+        fun `기관이 다르면 제목이 같아도 따로`() {
+            sync(v1365("1"))
+            sync(vms("500", organization = "다른의료원"))
+
+            assertThat(posting(VolunteerSource.VMS, "500").program.id).isNotEqualTo(posting(VolunteerSource.V1365, "1").program.id)
+        }
+
+        @Test
+        fun `기관 표기가 달라도 같은 기관이면 묶는다 (대학교병원 = 대병원)`() {
+            sync(v1365("1", organization = "의료법인 테스트대학교병원"))
+            sync(vms("500", organization = "테스트대병원 자원봉사센터"))
+
+            assertThat(posting(VolunteerSource.VMS, "500").program.id).isEqualTo(posting(VolunteerSource.V1365, "1").program.id)
+        }
+    }
+
+    @Nested
+    @DisplayName("공고 반영")
+    inner class Applying {
+        @Test
+        fun `출처가 마감한 새 공고는 기타 분류면 버리고 상세를 읽을 분류만 남긴다`() {
+            val result = writer.applyListings(
+                listOf(
+                    v1365("1", title = "하천 환경 정화", organization = "행복동주민센터", open = false, serviceField = "환경보호"),
+                    v1365("2", open = false),
+                ),
+                now,
+            )
+
+            assertThat(result.created).isEqualTo(1)
+            assertThat(result.skipped).isEqualTo(1)
+            assertThat(postingRepository.findBySourceAndSourceId(VolunteerSource.V1365, "1")).isNull()
+            assertThat(posting(VolunteerSource.V1365, "2").status).isEqualTo(VolunteerStatus.CLOSED)
+        }
+
+        @Test
+        fun `목록 값이 그대로면 건너뛴다`() {
+            sync(v1365("1"))
+
+            val again = writer.applyListings(listOf(v1365("1")), now)
+
+            assertThat(again.updated).isZero()
+            assertThat(again.created).isZero()
+        }
+
+        @Test
+        fun `청소년만 받는 봉사는 피드에 올리지 않는다`() {
+            sync(v1365("1", adultAllowed = false, youthAllowed = true))
+
+            val program = programOf(VolunteerSource.V1365, "1")
+            assertThat(program.traits.youthOnly).isTrue()
+            assertThat(program.listed).isFalse()
+        }
+
+        @Test
+        fun `모집 시작 전이면 예정, 모집 중이 되면 상태를 바꾼다`() {
+            sync(v1365("1", recruitStart = TODAY.plusDays(3)))
+            assertThat(programOf(VolunteerSource.V1365, "1").status).isEqualTo(VolunteerStatus.UPCOMING)
+
+            writer.refreshStatuses(now.plusDays(3))
+            entityManager.flush()
+            entityManager.clear()
+
+            val program = programOf(VolunteerSource.V1365, "1")
+            assertThat(program.status).isEqualTo(VolunteerStatus.OPEN)
+            assertThat(program.reopenedAt).isNull()
+        }
+    }
+
+    @Nested
+    @DisplayName("목록에 없는 공고 마감")
+    inner class Reconcile {
+        @Test
+        fun `목록에서 빠진 공고는 마감하고 카드도 마감`() {
+            sync(v1365("1"), v1365("2", title = "외래 접수 안내 봉사"), v1365("3", title = "검진센터 안내"))
+
+            val result = writer.closeMissing(VolunteerSource.V1365, setOf("1", "2"), now)
+            entityManager.flush()
+            entityManager.clear()
+
+            assertThat(result.closed).isEqualTo(1)
+            assertThat(posting(VolunteerSource.V1365, "3").status).isEqualTo(VolunteerStatus.CLOSED)
+            assertThat(programOf(VolunteerSource.V1365, "3").listed).isFalse()
+            assertThat(posting(VolunteerSource.V1365, "1").status).isEqualTo(VolunteerStatus.OPEN)
+        }
+
+        @Test
+        fun `목록이 지금 모집 중의 절반도 안 되면 출처 사고로 보고 마감하지 않는다`() {
+            sync(v1365("1"), v1365("2", title = "외래 접수 안내 봉사"), v1365("3", title = "검진센터 안내"))
+
+            val result = writer.closeMissing(VolunteerSource.V1365, setOf("1"), now)
+
+            assertThat(result.guarded).isTrue()
+            assertThat(result.closed).isZero()
+            assertThat(result.missing).isEqualTo(2)
+        }
+
+        @Test
+        fun `마감한 카드가 다시 올라오면 다시 열림을 남긴다`() {
+            sync(v1365("1"), v1365("2", title = "외래 접수 안내 봉사"))
+            writer.closeMissing(VolunteerSource.V1365, setOf("2"), now)
+            entityManager.flush()
+            entityManager.clear()
+            assertThat(programOf(VolunteerSource.V1365, "1").status).isEqualTo(VolunteerStatus.CLOSED)
+
+            sync(v1365("1", recruitEnd = TODAY.plusDays(30)))
+
+            val program = programOf(VolunteerSource.V1365, "1")
+            assertThat(program.status).isEqualTo(VolunteerStatus.OPEN)
+            assertThat(program.reopenedAt).isNotNull()
+        }
+    }
+
+    @Nested
+    @DisplayName("상세")
+    inner class Detail {
+        @Test
+        fun `간호·의료 현장 새 공고는 상세를 바로 읽을 차례에 둔다`() {
+            sync(v1365("1"), v1365("2", title = "하천 환경 정화", organization = "행복동주민센터", serviceField = "환경보호"))
+
+            val due = writer.dueDetails(VolunteerSource.V1365, now, 10)
+
+            assertThat(due.map { it.sourceId }).containsExactly("1")
+        }
+
+        @Test
+        fun `상세를 읽으면 본문·좌표·요일·자격을 반영한다`() {
+            sync(v1365("1"))
+            val postingId = posting(VolunteerSource.V1365, "1").id!!
+
+            writer.applyDetail(postingId, VolunteerDetailResult.Found(detail(requirements = "간호사 면허 소지자")), now)
+            entityManager.flush()
+            entityManager.clear()
+
+            val posting = posting(VolunteerSource.V1365, "1")
+            assertThat(posting.hasDetail).isTrue()
+            assertThat(posting.contentKey).hasSize(64)
+            assertThat(posting.detailDueAt).isEqualTo(now.plusDays(7))
+            val program = programOf(VolunteerSource.V1365, "1")
+            assertThat(program.latitude).isEqualTo(37.5796)
+            assertThat(program.weekdays).isEqualTo("1010100")
+            assertThat(program.traits.licenseRequired).isTrue()
+        }
+
+        @Test
+        fun `상세가 없으면(마감·삭제) 세 번까지 다시 읽는다`() {
+            sync(v1365("1"))
+            val postingId = posting(VolunteerSource.V1365, "1").id!!
+
+            repeat(3) { writer.applyDetail(postingId, VolunteerDetailResult.Missing, now) }
+            entityManager.flush()
+            entityManager.clear()
+
+            val posting = posting(VolunteerSource.V1365, "1")
+            assertThat(posting.detailFailures).isEqualTo(3)
+            assertThat(posting.detailDueAt).isNull()
+        }
+    }
+
+    @Nested
+    @DisplayName("DU-IT 봉사 행사")
+    inner class DuitEvents {
+        private fun volunteerEvent(title: String, uri: String, hostName: String = "테스트대학교병원") =
+            TestFixtures.event(
+                title = title,
+                uri = uri,
+                eventType = EventType.VOLUNTEER,
+                status = EventStatus.RECRUITING,
+                statusGroup = EventStatusGroup.ACTIVE,
+                recruitmentStartAt = now.minusDays(1),
+                recruitmentEndAt = now.plusDays(10),
+                startAt = now.plusDays(14),
+                endAt = now.plusDays(14),
+                host = TestFixtures.host(name = hostName).also(entityManager::persist),
+                thumbnail = "https://cdn.example.com/poster.png",
+            ).also(entityManager::persist)
+
+        @Test
+        fun `행사 링크가 1365 공고면 그 공고의 카드에 붙는다`() {
+            sync(v1365("3516760"))
+            val event = volunteerEvent("간호학생 봉사단 모집", "https://www.1365.go.kr/vols/P9210/partcptn/timeCptn.do?type=show&progrmRegistNo=3516760")
+            entityManager.flush()
+
+            projector.project(now)
+            entityManager.flush()
+            entityManager.clear()
+
+            val program = programOf(VolunteerSource.V1365, "3516760")
+            assertThat(program.eventId).isEqualTo(event.id)
+            assertThat(program.sources).containsExactlyInAnyOrder(VolunteerSource.DUIT, VolunteerSource.V1365)
+            assertThat(program.thumbnail).isEqualTo("https://cdn.example.com/poster.png")
+        }
+
+        @Test
+        fun `행사가 먼저 있으면 나중에 들어온 공고가 행사 카드에 붙는다`() {
+            val event = volunteerEvent("병동 환자 식사보조 봉사", "https://hospital.example.com/volunteer")
+            entityManager.flush()
+            projector.project(now)
+            entityManager.flush()
+            entityManager.clear()
+
+            sync(v1365("1"))
+
+            assertThat(programOf(VolunteerSource.V1365, "1").eventId).isEqualTo(event.id)
+        }
+
+        @Test
+        fun `공고와 맞지 않는 행사는 따로 카드가 된다`() {
+            val event = volunteerEvent("지역 아동센터 학습 멘토링", "https://center.example.com")
+            entityManager.flush()
+
+            val result = projector.project(now)
+            entityManager.flush()
+            entityManager.clear()
+
+            assertThat(result.events).isEqualTo(1)
+            val program = programRepository.findAllWithEvent().single { it.eventId == event.id }
+            assertThat(program.sources).containsExactly(VolunteerSource.DUIT)
+            assertThat(program.status).isEqualTo(VolunteerStatus.OPEN)
+        }
+    }
+}

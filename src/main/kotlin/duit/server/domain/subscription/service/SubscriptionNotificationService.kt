@@ -52,7 +52,7 @@ class SubscriptionNotificationService(
             .filterKeys { it !in notified }
             .values
             .map { subscriptions -> subscriptions.minWith(EVENT_REASON_ORDER) }
-            .map { subscription -> NewAlarm(subscription, Alarm(user = subscription.user, event = event, type = subscription.type.toAlarmType(), subscriptionLabel = labelOf(subscription))) }
+            .map { subscription -> NewAlarm(subscription, Alarm(user = subscription.user, event = event, type = subscription.type.toAlarmType(), subscriptionLabel = SubscriptionLabels.of(subscription))) }
         if (created.isEmpty()) return
 
         val pushNow = saveAndPickPushNow(created)
@@ -76,7 +76,7 @@ class SubscriptionNotificationService(
             .map { sameTarget -> sameTarget.minWith(compareBy(JOB_REASON_ORDER) { it.subscription }) }
             .map { match ->
                 val subscription = match.subscription
-                NewAlarm(subscription, Alarm(user = subscription.user, jobPosting = match.jobPosting, type = subscription.type.toAlarmType(), subscriptionLabel = labelOf(subscription)))
+                NewAlarm(subscription, Alarm(user = subscription.user, jobPosting = match.jobPosting, type = subscription.type.toAlarmType(), subscriptionLabel = SubscriptionLabels.of(subscription)))
             }
         if (created.isEmpty()) return
 
@@ -111,13 +111,6 @@ class SubscriptionNotificationService(
         )
         return SubscriptionPushComposer.digest(userId, ordered.map(NewAlarm::alarm), overnight = false)
     }
-
-    private fun labelOf(subscription: Subscription): String? = when (subscription.type) {
-        SubscriptionType.EVENT_KEYWORD, SubscriptionType.JOB_KEYWORD -> subscription.keyword
-        SubscriptionType.EVENT_HOST -> subscription.host?.name
-        SubscriptionType.EVENT_TYPE -> subscription.eventType?.displayName
-        SubscriptionType.JOB_COMPANY -> subscription.company?.corpNm
-    }?.trim()?.take(Alarm.SUBSCRIPTION_LABEL_LENGTH)?.takeIf(String::isNotEmpty)
 
     private class NewAlarm(val subscription: Subscription, val alarm: Alarm)
 

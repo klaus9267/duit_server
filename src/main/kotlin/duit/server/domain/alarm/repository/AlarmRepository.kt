@@ -51,7 +51,7 @@ interface AlarmRepository : JpaRepository<Alarm, Long> {
     fun lockPushPendingIds(): List<Long>
 
     /** 푸시 문구에 쓰는 것과 함께, 최신 순 */
-    @EntityGraph(attributePaths = ["user", "user.admin", "event", "event.view", "jobPosting", "jobPosting.company"])
+    @EntityGraph(attributePaths = ["user", "user.admin", "event", "event.view", "jobPosting", "jobPosting.company", "volunteerProgram", "volunteerProgram.organization"])
     @Query("SELECT a FROM Alarm a WHERE a.id IN :ids ORDER BY a.id DESC")
     fun findAllWithPushTargetByIdIn(@Param("ids") ids: Collection<Long>): List<Alarm>
 
@@ -69,16 +69,39 @@ interface AlarmRepository : JpaRepository<Alarm, Long> {
     fun findByUserIdAndEventIsNotNullAndIsRead(userId: Long, isRead: Boolean, pageable: Pageable): Page<Alarm>
 
     // ─────────────────────────────────────────────────────────────────────
-    // V2 — 모든 알람 (event 또는 jobPosting). Phase 3 에서 사용 시작
+    // V2 — 모든 알람 (event, jobPosting, volunteerProgram).
+    // 봉사 알람은 봉사 화면이 있는 앱만 받는다 (includeVolunteer) — 옛 앱은 대상이 없는 알람을 그리지 못한다
     // ─────────────────────────────────────────────────────────────────────
-    @EntityGraph(attributePaths = ["event", "jobPosting", "jobPosting.company"])
+    @EntityGraph(attributePaths = ["event", "jobPosting", "jobPosting.company", "volunteerProgram", "volunteerProgram.organization"])
     fun findByUserId(userId: Long, pageable: Pageable): Page<Alarm>
 
-    @EntityGraph(attributePaths = ["event", "jobPosting", "jobPosting.company"])
+    @EntityGraph(attributePaths = ["event", "jobPosting", "jobPosting.company", "volunteerProgram", "volunteerProgram.organization"])
     fun findByUserIdAndIsRead(userId: Long, isRead: Boolean, pageable: Pageable): Page<Alarm>
 
     @EntityGraph(attributePaths = ["event", "jobPosting", "jobPosting.company"])
+    fun findByUserIdAndVolunteerProgramIsNull(userId: Long, pageable: Pageable): Page<Alarm>
+
+    @EntityGraph(attributePaths = ["event", "jobPosting", "jobPosting.company"])
+    fun findByUserIdAndIsReadAndVolunteerProgramIsNull(userId: Long, isRead: Boolean, pageable: Pageable): Page<Alarm>
+
+    @EntityGraph(attributePaths = ["event", "jobPosting", "jobPosting.company"])
     fun findByUserIdAndId(userId: Long, id: Long): Alarm?
+
+    // ─────────────────────────────────────────────────────────────────────
+    // 봉사 알람 — 한 사용자에게 같은 카드의 구독 알람은 한 건 (다시 열리면 그 알람을 다시 올린다)
+    // ─────────────────────────────────────────────────────────────────────
+    @Query("SELECT a FROM Alarm a WHERE a.volunteerProgram.id IN :programIds AND a.type IN :types")
+    fun findAllByVolunteerProgramIdInAndTypeIn(
+        @Param("programIds") programIds: Collection<Long>,
+        @Param("types") types: Collection<AlarmType>,
+    ): List<Alarm>
+
+    /** 행사 구독으로 이미 알린 사용자 (같은 봉사를 DU-IT 행사로 먼저 알렸다) */
+    @Query("SELECT a.event.id AS eventId, a.user.id AS userId FROM Alarm a WHERE a.event.id IN :eventIds AND a.type IN :types")
+    fun findEventAlarmUsers(
+        @Param("eventIds") eventIds: Collection<Long>,
+        @Param("types") types: Collection<AlarmType>,
+    ): List<EventAlarmUser>
 
     @Modifying
     fun deleteByUserId(userId: Long)
@@ -88,3 +111,8 @@ interface AlarmRepository : JpaRepository<Alarm, Long> {
 }
 
 data class UserJobPostingKey(val userId: Long, val jobPostingId: Long)
+
+interface EventAlarmUser {
+    val eventId: Long
+    val userId: Long
+}

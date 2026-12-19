@@ -53,12 +53,14 @@ class AlarmService(
     /**
      * 알람 목록 조회 (V2) — 이벤트 + 채용 알람 모두 폴리모픽 응답으로 반환.
      */
-    fun getAlarmsV2(param: AlarmPaginationParam): PageResponse<AlarmResponseV2> {
+    fun getAlarmsV2(param: AlarmPaginationParam, includeVolunteer: Boolean = false): PageResponse<AlarmResponseV2> {
         val currentUserId = securityUtil.getCurrentUserId()
-        val alarms = if (param.isRead != null) {
-            alarmRepository.findByUserIdAndIsRead(currentUserId, param.isRead, param.toPageable())
-        } else {
-            alarmRepository.findByUserId(currentUserId, param.toPageable())
+        val pageable = param.toPageable()
+        val alarms = when {
+            includeVolunteer && param.isRead != null -> alarmRepository.findByUserIdAndIsRead(currentUserId, param.isRead, pageable)
+            includeVolunteer -> alarmRepository.findByUserId(currentUserId, pageable)
+            param.isRead != null -> alarmRepository.findByUserIdAndIsReadAndVolunteerProgramIsNull(currentUserId, param.isRead, pageable)
+            else -> alarmRepository.findByUserIdAndVolunteerProgramIsNull(currentUserId, pageable)
         }
         return PageResponse(
             content = alarms.content.map { AlarmResponseV2.from(it) },
@@ -211,6 +213,13 @@ class AlarmService(
             AlarmType.JOB_SUBSCRIPTION_KEYWORD,
             AlarmType.JOB_SUBSCRIPTION_COMPANY ->
                 error("구독 알람($alarmType) 은 AlarmService.createAlarmContent 가 처리하지 않습니다 — SubscriptionNotificationService 사용")
+
+            AlarmType.VOLUNTEER_SUBSCRIPTION_ORGANIZATION,
+            AlarmType.VOLUNTEER_SUBSCRIPTION_KEYWORD,
+            AlarmType.VOLUNTEER_SUBSCRIPTION_REGION,
+            AlarmType.VOLUNTEER_RECRUITMENT_END,
+            AlarmType.VOLUNTEER_RECRUITMENT_START ->
+                error("봉사 알람($alarmType) 은 행사 알람이 아닙니다 — VolunteerNotificationService 사용")
         }
     }
 }
