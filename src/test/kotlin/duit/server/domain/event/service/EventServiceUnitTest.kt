@@ -139,6 +139,48 @@ class EventServiceUnitTest {
         }
 
         @Test
+        @DisplayName("hostId 의 주최가 없고 hostName 이 함께 오면 그 이름으로 주최를 찾거나 만든다")
+        fun createEventFallsBackToHostNameWhenHostIdMissing() {
+            val request = EventCreateRequest(
+                title = "테스트 행사", startAt = LocalDateTime.now().plusDays(7), endAt = null,
+                recruitmentStartAt = null, recruitmentEndAt = null,
+                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                hostId = 9L, hostName = "정리된 주최"
+            )
+            val eventSlot = slot<Event>()
+
+            every { hostService.findHost(9L) } returns null
+            stubHostCreation(hostService, "정리된 주최")
+            every { eventRepository.save(capture(eventSlot)) } returns createEvent(host = createHost())
+
+            eventService.createEvent(request, null, null, autoApprove = true)
+
+            assertEquals("정리된 주최", eventSlot.captured.hosts.single().name)
+            verify(exactly = 0) { hostService.getHost(any()) }
+        }
+
+        @Test
+        @DisplayName("hostId 의 주최가 있으면 hostName 이 함께 와도 그 주최를 쓴다")
+        fun createEventPrefersExistingHostId() {
+            val host = createHost(id = 1L, name = "기존 주최")
+            val request = EventCreateRequest(
+                title = "테스트 행사", startAt = LocalDateTime.now().plusDays(7), endAt = null,
+                recruitmentStartAt = null, recruitmentEndAt = null,
+                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                hostId = 1L, hostName = "다른 이름"
+            )
+            val eventSlot = slot<Event>()
+
+            every { hostService.findHost(1L) } returns host
+            every { eventRepository.save(capture(eventSlot)) } returns createEvent(host = host)
+
+            eventService.createEvent(request, null, null, autoApprove = true)
+
+            assertEquals(host, eventSlot.captured.hosts.single())
+            verify(exactly = 0) { hostService.findOrCreateHost(any(), any()) }
+        }
+
+        @Test
         @DisplayName("hostId, hostName 둘 다 없으면 IllegalArgumentException")
         fun createEventWithoutHostThrowsException() {
             val eventRequest = EventCreateRequest(
