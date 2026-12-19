@@ -125,13 +125,22 @@ class Event(...) {
 | Host | hosts | **X (미구현)** | 없음 | OneToMany(EventHost). 행사 삭제·주최 교체 뒤 남은 행사와 구독이 없으면 삭제된다 (`HostService.deleteHostsWithoutEvents`) |
 | View | views | **X (미구현)** | 없음 | OneToOne(Event) |
 | Bookmark | bookmarks | O (created, updated) | 없음 | ManyToOne(User, Event) |
-| Alarm | alarms | O (created만) | XOR invariant in init (event ⊕ jobPosting). 구독 알람은 `subscription_label`(VARCHAR 100, 키워드·주최명·회사명·행사 유형명)에 알림을 울린 구독 대상을 남긴다. `push_pending`(BIT NOT NULL, 기본 0) = 조용한 시간이라 아침으로 미룬 푸시, 보내면 지운다. `idx_alarms_push_pending` = 아침 푸시 조회 | ManyToOne(User), ManyToOne(Event?), ManyToOne(JobPosting?) |
-| Subscription | subscriptions | O (created만) | type 별 invariant in init | ManyToOne(User), ManyToOne(Host?), ManyToOne(Company?) |
+| Alarm | alarms | O (created만) | 대상 셋 중 정확히 하나 in init (event ⊕ jobPosting ⊕ volunteerProgram). `raiseAgain(now)` = 같은 대상의 일이 다시 일어났을 때(마감한 봉사가 다시 열림) 알림함 맨 위·안 읽음으로. 구독 알람은 `subscription_label`(VARCHAR 100, 키워드·주최명·회사명·행사 유형명·봉사 기관명·지역)에 알림을 울린 구독 대상을 남긴다. `push_pending`(BIT NOT NULL, 기본 0) = 조용한 시간이라 아침으로 미룬 푸시, 보내면 지운다. `idx_alarms_push_pending` = 아침 푸시 조회. `uk_alarms_user_volunteer_type`(user_id, volunteer_program_id, type) = 봉사 알람 중복 방지, `volunteer_program_id` 는 `ON DELETE CASCADE` | ManyToOne(User), ManyToOne(Event?), ManyToOne(JobPosting?), ManyToOne(VolunteerProgram?) |
+| Subscription | subscriptions | O (created만) | type 별 invariant in init. 봉사 구독(`VOLUNTEER_*`)만 `eligibility`(ALL·NURSING_STUDENT·NURSE) 필수, 다른 구독은 null. `sigungu` 는 `VOLUNTEER_REGION` 만 | ManyToOne(User), ManyToOne(Host?), ManyToOne(Company?), ManyToOne(VolunteerOrganization?, `ON DELETE CASCADE`). `region`(WorkRegion)·`sigungu` = 봉사 지역 구독 |
 | Admin | admins | O (created, updated) | 없음 | OneToOne(User) |
 | BannedIp | banned_ips | O (created만) | ban(), unban(), recordFailure() | 없음 |
 | AdminLoginChallenge | admin_login_challenges | O (created만) | isUsable(), matches(), recordFailure(), markVerified() | ManyToOne(Admin, `ON DELETE CASCADE`). 인증 코드 확인을 기다리는 관리자 로그인. `token_hash`(UNIQUE, 확인 토큰 SHA-256)·`code_hash`(확인 토큰을 키로 한 HMAC)만 두고 원문은 두지 않는다. `failed_attempts` 5번이면 못 쓴다. `idx_admin_login_challenges_admin_created` = 관리자별 요청 수 제한 |
 | AdminTrustedDevice | admin_trusted_devices | O (created만) | trusts() | ManyToOne(Admin, `ON DELETE CASCADE`). 인증 코드를 확인한 브라우저. `token_hash`(UNIQUE, 기기 토큰 SHA-256)만 둔다. `expires_at` 은 확인 시점 + 30일로 고정 |
 | LocationUsageLog | location_usage_logs | X (`used_at` 직접 지정) | 없음 | ManyToOne(User), `@OnDelete(CASCADE)` — 회원 삭제 시 DB 가 함께 지운다 |
+| VolunteerOrganization | volunteer_organizations | O (created, updated) | locate() | 봉사 기관(카드의 기관). `organization_key`(UNIQUE) = 법인 접두어·대학교 표기를 맞춘 이름 키(`VolunteerText.organizationKey`). `open_program_count`·`program_count` 는 `VolunteerOrganizationRepository.refreshCounts` 일괄 UPDATE 로만 바꾼다 (`@DynamicUpdate` 라 엔티티 저장이 덮어쓰지 않는다) |
+| VolunteerProgram | volunteer_programs | O (created, updated) | refresh(facts), hide(), overrideCategory(), attachEvent()/detachEvent(), markAlerted() | 피드 카드 = 같은 봉사의 공고(회차·출처) + DU-IT 행사. 값은 모두 `VolunteerProgramAggregator` 가 공고에서 계산한 사본(피드 조회가 조인 없이 한 테이블). ManyToOne(VolunteerOrganization), OneToOne(Event?, `event_id` UNIQUE, `ON DELETE SET NULL`). `listed` = 숨김 아님 ∧ 모집 중·예정 ∧ 청소년 전용 아님. `recruit_end_date` 는 모르면 9999-12-31(정렬용). `weekdays`(7자리 0/1, 월~일)·`time_slots`(3자리, 오전·오후·저녁)는 아는 회차만 합친다 |
+| VolunteerPosting | volunteer_postings | O (created, updated) | applyListing(), applyDetail(), classify(), close(), refreshStatus(), locate(), scheduleDetail()/failDetail(), moveTo() | 출처 공고 한 건 (1365 프로그램, VMS 모집글). `uk_volunteer_postings_source`(source, source_id). 목록 값 해시(`list_hash`)가 같으면 건너뛴다. `series_key` = 출처·기관·회차 표현을 지운 제목(같은 봉사의 회차), `title_key` = 출처 간 중복 찾기, `content_key` = AI 정리 재사용 키(본문 SHA-256). 담당자 이름·이메일은 저장하지 않고 본문 이메일은 `[이메일]` 로 가린다 |
+| VolunteerCenter | volunteer_centers | O (created, updated) | update() | VMS 기관(센터) 목록. 주소로 VMS 공고의 시군구를, 종류로 보건의료 기관을 안다. 연락처는 기관 대표 번호만 |
+| VolunteerEnrichment | volunteer_enrichments | O (created, updated) | replace() | AI 정리(요약·자격 판단). `content_key` UNIQUE 하나에 하나 — 같은 본문의 회차가 결과를 나눠 쓴다. 서버는 AI 를 부르지 않고 서퍼 워커가 넣는다 |
+| VolunteerBookmark | volunteer_bookmarks | O (created만) | 없음 | ManyToOne(User, VolunteerProgram, 둘 다 `ON DELETE CASCADE`). UNIQUE(user_id, program_id) |
+| VolunteerSyncState | volunteer_sync_states | X | start()/succeed()/fail() | 수집 작업(`VolunteerSyncTask`)별 마지막 실행. PK = task |
+| SchedulerLease | scheduler_leases | X | 없음 | 여러 서버 중 한 곳만 도는 작업의 DB 임대 (`SchedulerLeaseService`). 잡고 놓기는 각각 짧은 트랜잭션 |
+| ExternalApiDailyUsage | external_api_daily_usages | X | 없음 | 외부 API 일일 호출 수 (`ExternalApiQuota`). UNIQUE(api, usage_date), 한도 초과 응답이면 `blocked_until` |
 
 ### JobPosting (채용공고)
 
@@ -200,6 +209,7 @@ class Event(...) {
 | 값 객체 | 사용처 | 비고 |
 |---------|-------|------|
 | AlarmSettings | User.alarmSettings | `data class` 허용, push/bookmark/calendar/marketing 설정. `allowsPush()` = 푸시 전체 스위치 (true 일 때만. null 은 꺼짐 — 북마크 알림 쿼리·앱 설정 화면과 같은 기준). `User.alarmSettings` 는 nullable: 네 칸이 모두 NULL 인 예전 사용자는 Hibernate 가 null 로 읽는다. 푸시 판단은 `User.allowsPush()`, 응답은 `UserResponse` 가 네 값을 null 로 채운다 |
+| VolunteerTraits | VolunteerProgram.traits, VolunteerPosting.traits | 자격 칩: `license_required`(면허 필요), `student_only`, `youth_only`, `nurse_preferred`, `student_welcome`, `patient_contact`. `allows(eligibility)` = 피드·구독의 간호학생만/간호사만/모두 필터 기준. 카드는 회차 값을 `combine` 한다 |
 
 ## 디바이스 토큰 엔티티 규칙
 
@@ -220,8 +230,16 @@ class Event(...) {
 | EventStatus | PENDING, RECRUITMENT_WAITING, RECRUITING, EVENT_WAITING, ACTIVE, FINISHED | Event.status |
 | EventStatusGroup | PENDING, ACTIVE, FINISHED | Event.statusGroup |
 | EventType | CONFERENCE, SEMINAR, WEBINAR, WORKSHOP, CONTEST, CONTINUING_EDUCATION, EDUCATION, VOLUNTEER, TRAINING, ETC | Event.eventType |
-| AlarmType | EVENT_START, RECRUITMENT_START, RECRUITMENT_END (북마크 기반) + EVENT_SUBSCRIPTION_KEYWORD/HOST/TYPE, JOB_SUBSCRIPTION_KEYWORD/COMPANY (구독 기반) | Alarm.type |
-| SubscriptionType | EVENT_KEYWORD, EVENT_HOST, EVENT_TYPE, JOB_KEYWORD, JOB_COMPANY | Subscription.type — `SubscriptionType.toAlarmType()` 로 AlarmType 1:1 매핑 |
+| AlarmType | EVENT_START, RECRUITMENT_START, RECRUITMENT_END (북마크 기반) + EVENT_SUBSCRIPTION_KEYWORD/HOST/TYPE, JOB_SUBSCRIPTION_KEYWORD/COMPANY (구독 기반) + VOLUNTEER_SUBSCRIPTION_ORGANIZATION/KEYWORD/REGION (봉사 구독), VOLUNTEER_RECRUITMENT_END/START (봉사 북마크: 내일 마감, 다시 열림) | Alarm.type |
+| SubscriptionType | EVENT_KEYWORD, EVENT_HOST, EVENT_TYPE, JOB_KEYWORD, JOB_COMPANY, VOLUNTEER_KEYWORD, VOLUNTEER_ORGANIZATION, VOLUNTEER_REGION | Subscription.type — `SubscriptionType.toAlarmType()` 로 AlarmType 1:1 매핑. `isVolunteer` 면 옛 앱 목록에서 숨긴다 |
+| VolunteerSource | V1365, VMS, DUIT | VolunteerPosting.source, 카드의 `source_mask` 비트 |
+| VolunteerStatus | UPCOMING, OPEN, CLOSED | VolunteerPosting/Program.status |
+| VolunteerCategory | NURSING, MEDICAL_SITE, HEALTH_CAMPAIGN, CARE, OTHER | 규칙 분류 (`VolunteerClassifier`). 피드 기본 = 앞의 셋, 상세 읽기 = 앞의 넷 |
+| VolunteerEligibility | ALL, NURSING_STUDENT, NURSE | 피드 필터, 봉사 구독 |
+| VolunteerLocationPrecision | EXACT, DISTRICT | 카드 좌표의 정밀도 (공고 좌표, 시군구 중심) |
+| TimeSlot | MORNING, AFTERNOON, EVENING | 카드 `time_slots` 비트 |
+| VolunteerSyncTask | DUIT_EVENTS, V1365_LIST, V1365_DETAIL, VMS_CENTERS, VMS_LIST, VMS_CLOSED, VMS_DETAIL, STATUS, NOTIFY | 봉사 수집 작업과 주기 |
+| ExternalApi | V1365_LIST, V1365_DETAIL, VMS_LIST, VMS_CENTERS | 공공데이터포털 오퍼레이션별 일일 한도(1365 1,000·VMS 10,000)와 쓰는 몫(90%) |
 | ProviderType | KAKAO, GOOGLE, APPLE | User.providerType |
 | EventDate | START_AT, RECRUITMENT_START_AT, RECRUITMENT_END_AT | 스케줄러 내부 사용 |
 | LocationUsagePurpose | JOB_POSTING_SEARCH | LocationUsageLog.purpose |
@@ -337,3 +355,12 @@ fun getEvent(@PathVariable id: Long): Event = eventService.getEvent(id)
 @GetMapping("{id}")
 fun getEvent(@PathVariable id: Long): EventResponseV2 = eventService.getEventDetail(id)
 ```
+
+## 봉사 피드 저장 규칙 (2026-12-20~)
+
+- 출처 API·페이지는 수집(`VolunteerSyncService`)만 부른다. 피드·상세 요청은 DB 만 읽는다 (봇이 외부 호출이나 AI 비용을 일으키지 않는다)
+- 카드 값은 공고에서 다시 계산하는 사본이다. 공고·행사·AI 정리를 바꾼 쪽이 `VolunteerProgramAggregator.refresh(programIds)` 를 부른다. 카드를 직접 고치지 않는다 (관리자 숨김·분류 고정만 예외, 그 뒤에도 refresh)
+- 카드 묶기(`VolunteerProgramMatcher`): DU-IT 행사 링크 → 같은 출처 회차(series_key) → 다른 출처 같은 제목(기관이 같고 날짜 45일 안, 또는 시군구·날짜가 가깝고 제목 8자 이상) → 같은 제목의 DU-IT 행사 → 새 카드. 애매하면 묶지 않는다 (관리자 API 로 합친다)
+- 목록에서 빠진 공고는 목록을 빠짐없이 읽었을 때만 마감한다. 읽은 수가 지금 모집 중의 절반도 안 되면 마감하지 않고 Discord 로 알린다
+- 기관 수·카드 수 같은 집계는 일괄 UPDATE 로 바꾼다. 같은 트랜잭션에서 엔티티를 다시 쓰면 `@DynamicUpdate` 로 바뀐 칸만 쓴다
+- 분류 규칙을 바꾸면 `VolunteerClassifier.VERSION` 을 올린다. STATUS 작업이 예전 버전으로 분류한 공고를 500건씩 다시 분류한다

@@ -89,6 +89,10 @@ class SecurityConfig(
                         "/api/v1/job-postings/{jobPostingId}",
                         "/api/v1/companies",
                         "/api/v1/companies/{companyId}",
+                        "/api/v1/volunteers",
+                        "/api/v1/volunteers/{programId}",
+                        "/api/v1/volunteers/organizations",
+                        "/api/v1/volunteers/organizations/{organizationId}",
                     ).permitAll()
 
                     // CORS preflight 요청 (OPTIONS) 허용

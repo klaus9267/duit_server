@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude
 import duit.server.domain.alarm.entity.Alarm
 import duit.server.domain.event.dto.EventResponse
 import duit.server.domain.job.dto.JobPostingResponse
+import duit.server.domain.volunteer.dto.VolunteerSummaryResponse
 import io.swagger.v3.oas.annotations.media.Schema
 
 /**
@@ -20,7 +21,7 @@ import io.swagger.v3.oas.annotations.media.Schema
  */
 @Schema(
     description = "알람이 가리키는 대상 (폴리모픽). targetType 으로 어떤 타입인지 식별.",
-    oneOf = [EventAlarmTargetResponse::class, JobPostingAlarmTargetResponse::class],
+    oneOf = [EventAlarmTargetResponse::class, JobPostingAlarmTargetResponse::class, VolunteerProgramAlarmTargetResponse::class],
 )
 @JsonInclude(JsonInclude.Include.NON_NULL)
 sealed interface AlarmTargetResponse {
@@ -43,6 +44,14 @@ data class JobPostingAlarmTargetResponse(
     override val targetType: AlarmTargetType = AlarmTargetType.JOB_POSTING
 }
 
+@Schema(description = "봉사 카드 타깃")
+data class VolunteerProgramAlarmTargetResponse(
+    @field:Schema(description = "봉사 카드")
+    val volunteerProgram: VolunteerSummaryResponse,
+) : AlarmTargetResponse {
+    override val targetType: AlarmTargetType = AlarmTargetType.VOLUNTEER_PROGRAM
+}
+
 /**
  * Alarm 엔티티 → [AlarmTargetResponse] 변환.
  *
@@ -52,6 +61,7 @@ object AlarmTargetResponseFactory {
     fun from(alarm: Alarm): AlarmTargetResponse = when {
         alarm.event != null -> EventAlarmTargetResponse(EventResponse.from(alarm.event!!))
         alarm.jobPosting != null -> JobPostingAlarmTargetResponse(JobPostingResponse.from(alarm.jobPosting!!))
+        alarm.volunteerProgram != null -> VolunteerProgramAlarmTargetResponse(VolunteerSummaryResponse.from(alarm.volunteerProgram!!))
         else -> error("Alarm id=${alarm.id} 에 target 이 없습니다")
     }
 }

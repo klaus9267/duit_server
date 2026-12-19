@@ -113,6 +113,11 @@ api:
   alio:
     # 공공데이터포털 15125273 (재정경제부_공공기관 채용정보 조회서비스) 일반 인증키 (Decoding). 비어 있으면 잡알리오 수집을 건너뛴다
     service-key: ${ALIO_SERVICE_KEY:}
+  volunteer:
+    # 공공데이터포털 일반 인증키 (Decoding). 1365 는 15157582 (행정안전부_1365 자원봉사 참여정보), VMS 는 15077681 (사회복지 자원봉사 인증관리 모집정보).
+    # 같은 계정 키 하나로 둘 다 부를 수 있지만 운영 계정 전환 때 따로 바꿀 수 있게 나눈다. 비어 있으면 그 출처 수집을 건너뛴다
+    v1365-service-key: ${V1365_SERVICE_KEY:}
+    vms-service-key: ${VMS_SERVICE_KEY:}
   hospital-jobs:
     # 듀잇 서퍼의 병원 채용 공고 API. 토큰은 서퍼의 DUIT_HOSPITAL_JOBS_API_TOKEN 과 같은 값이며, 비어 있으면 병원 공고 수집을 건너뛴다
     base-url: ${HOSPITAL_JOBS_API_BASE_URL:https://surfer.dutyit.net}

@@ -12,4 +12,5 @@ package duit.server.domain.alarm.dto
 enum class AlarmTargetType {
     EVENT,
     JOB_POSTING,
+    VOLUNTEER_PROGRAM,
 }

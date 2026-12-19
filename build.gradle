@@ -68,6 +68,9 @@ dependencies {
     // XML
     implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-xml'
 
+    // VMS 모집글 페이지(HTML) 파싱
+    implementation 'org.jsoup:jsoup:1.24.1'
+
     // QueryDSL
     implementation 'com.querydsl:querydsl-jpa:5.0.0:jakarta'
     kapt 'com.querydsl:querydsl-apt:5.0.0:jakarta'
