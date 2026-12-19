@@ -121,7 +121,7 @@ class AdminLegacySchemaTest {
     private fun rowsOf(user: User): Long =
         jdbcTemplate.queryForObject("SELECT COUNT(*) FROM admins WHERE user_id = ?", Long::class.java, user.id)!!
 
-    private fun auth(user: User) = "Bearer ${jwtTokenProvider.createAccessToken(user.id!!)}"
+    private fun auth(user: User) = "Bearer ${jwtTokenProvider.createAdminAccessToken(user.id!!)}"
 
     private fun listAdmins(caller: User): ResultActions =
         mockMvc.perform(get("/api/v1/admins").header("Authorization", auth(caller)))

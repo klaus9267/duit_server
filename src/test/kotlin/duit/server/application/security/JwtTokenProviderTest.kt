@@ -20,6 +20,22 @@ class JwtTokenProviderTest {
     }
 
     @Test
+    fun `관리자 토큰은 ROLE_ADMIN 을 함께 준다`() {
+        val authentication = provider.getAuthenticationOrNull(provider.createAdminAccessToken(42L))
+
+        assertEquals(42L, authentication?.principal)
+        assertEquals(listOf("ROLE_USER", JwtTokenProvider.ROLE_ADMIN), authentication?.authorities?.map { it.authority })
+    }
+
+    @Test
+    fun `관리자 토큰은 사용자 토큰과 따로 정한 유효 시간을 따른다`() {
+        val shortAdminTokens = JwtTokenProvider(secret, 3_600_000, -1_000)
+
+        assertNull(provider.getAuthenticationOrNull(shortAdminTokens.createAdminAccessToken(42L)))
+        assertEquals(42L, provider.getAuthenticationOrNull(shortAdminTokens.createAccessToken(42L))?.principal)
+    }
+
+    @Test
     fun `다른 키로 서명한 토큰은 인증하지 않는다`() {
         val forged = JwtTokenProvider(secret.reversed(), 3_600_000).createAccessToken(42L)
 

@@ -129,6 +129,8 @@ class Event(...) {
 | Subscription | subscriptions | O (created만) | type 별 invariant in init | ManyToOne(User), ManyToOne(Host?), ManyToOne(Company?) |
 | Admin | admins | O (created, updated) | 없음 | OneToOne(User) |
 | BannedIp | banned_ips | O (created만) | ban(), unban(), recordFailure() | 없음 |
+| AdminLoginChallenge | admin_login_challenges | O (created만) | isUsable(), matches(), recordFailure(), markVerified() | ManyToOne(Admin, `ON DELETE CASCADE`). 인증 코드 확인을 기다리는 관리자 로그인. `token_hash`(UNIQUE, 확인 토큰 SHA-256)·`code_hash`(확인 토큰을 키로 한 HMAC)만 두고 원문은 두지 않는다. `failed_attempts` 5번이면 못 쓴다. `idx_admin_login_challenges_admin_created` = 관리자별 요청 수 제한 |
+| AdminTrustedDevice | admin_trusted_devices | O (created만) | trusts() | ManyToOne(Admin, `ON DELETE CASCADE`). 인증 코드를 확인한 브라우저. `token_hash`(UNIQUE, 기기 토큰 SHA-256)만 둔다. `expires_at` 은 확인 시점 + 30일로 고정 |
 
 ### JobPosting (채용공고)
 

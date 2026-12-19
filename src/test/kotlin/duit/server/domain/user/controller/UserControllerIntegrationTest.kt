@@ -84,7 +84,7 @@ class UserControllerIntegrationTest : IntegrationTestSupport() {
             fun getAllUsers() {
                 mockMvc.perform(
                     get("/api/v1/users")
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                         .param("page", "0")
                         .param("size", "10")
                 )

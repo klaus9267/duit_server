@@ -72,6 +72,13 @@ discord:
       url: "https://discord.com/api/webhooks/test/alarm"
     error-monitoring:
       url: "https://discord.com/api/webhooks/test/error"
+    admin-login-code:
+      url: "https://discord.com/api/webhooks/test/admin-login-code"
+
+# 관리자 로그인 인증 코드 (운영과 같게 켠다)
+admin:
+  login-code:
+    enabled: true
 
 # 파일 스토리지 설정 (테스트용)
 file:

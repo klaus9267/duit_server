@@ -69,6 +69,7 @@ class SecurityConfig(
                         "/api/v1/auth/id-token",
                         "/api/v1/events",
                         "/api/v1/admin/auth/login",
+                        "/api/v1/admin/auth/login/verify",
                         "/api/v1/alarms/test"
                     ).permitAll()
                     // 회사 북마크 목록은 인증 필요 — `{companyId}` 와일드카드보다 먼저 평가되어야 함
