@@ -33,7 +33,7 @@ api/v{version}/{resource}
 | SubscriptionController | `api/v1/subscriptions` | v1 | 3 | 전부 |
 | CompanyController | `api/v1/companies` | v1 | 3 | `bookmarked` 만 |
 | CompanyBookmarkController | `api/v1/company-bookmarks` | v1 | 1 | 전부 |
-| AdminAuthController | `api/v1/admin/auth` | v1 | 1 | login 공개 |
+| AdminAuthController | `api/v1/admin/auth` | v1 | 2 | 없음 (login, login/verify 공개) |
 | AdminController | `api/v1/admins` | v1 | 2 | 관리자 전용 |
 | ViewController | `api/v1/views` | v1 | 1 | 없음 (공개) |
 
@@ -86,7 +86,7 @@ class EventController(
 @ResponseStatus(HttpStatus.OK)
 fun protectedEndpoint() = ...
 
-// 관리자 전용 엔드포인트 — AdminAuthorizationInterceptor 가 admins 테이블로 요청마다 검증 (해제 즉시 반영)
+// 관리자 전용 엔드포인트 — 관리자 토큰만 받고, AdminAuthorizationInterceptor 가 admins 테이블로 요청마다 검증 (해제 즉시 반영)
 @RequireAdmin
 @ResponseStatus(HttpStatus.OK)
 fun adminEndpoint() = ...
@@ -96,12 +96,28 @@ fun adminEndpoint() = ...
 fun publicEndpoint() = ...
 ```
 
-- `/api/v1/admin*` 경로의 핸들러는 로그인(`POST /api/v1/admin/auth/login`)을 제외하고 모두 `@RequireAdmin` 이어야 한다 (`AdminEndpointAccessTest` 가 검증)
+- `/api/v1/admin*` 경로의 핸들러는 로그인 두 곳(`POST /api/v1/admin/auth/login`, `POST /api/v1/admin/auth/login/verify`)을 제외하고 모두 `@RequireAdmin` 이어야 한다 (`AdminEndpointAccessTest` 가 검증)
 - 운영 도구(듀잇 서퍼)는 관리자 계정 대신 API 키로 부른다. `Authorization: Bearer <키>` 로 보내고, JWT 로 읽히지 않는 값이면 `ApiKeyAuthenticator` 가 `api-keys`(env `SERVICE_API_KEYS`, `이름:SHA-256 hex` 를 쉼표로 이음)와 비교해 `ServiceClient` 로 인증한다. 서버에는 키 원문을 두지 않는다. 키는 `openssl rand -hex 32`, 해시는 `printf %s <키> | sha256sum`
 - API 키로 열리는 관리자 기능은 `@RequireAdmin(allowApiKey = true)` 를 붙인 것뿐이다. 지금은 행사 등록(`POST /api/v1/events/admin`)·승인·수정·일괄 삭제. 회원 목록, 관리자 목록·해제, 주최 관리는 관리자 로그인만 받는다 (403). 사용자 본인 정보가 필요한 API(`SecurityUtil.getCurrentUserId`)도 API 키면 403
 - 승인 대기 행사(`PENDING`)는 관리자나 API 키로만 본다. v2 목록에서 `status=PENDING` 이나 `statusGroup=PENDING` 을 비로그인으로 부르면 401, 일반 사용자는 403. v2 상세는 그 밖의 사용자에게 404 (없는 행사와 같게). 판단은 `AdminAccess`
 - 관리자 로그인 실패 집계(`banned_ips`)와 로그인 알림에 쓰는 접속 주소는 `ClientIpResolver` 로 구한다. 접속한 쪽이 내부 주소(루프백·사설망)일 때만 `X-Forwarded-For` 를 오른쪽부터 읽어 처음 나오는 외부 주소를 쓴다. 운영은 Cloudflare Tunnel → nginx(`CF-Connecting-IP` 를 실제 주소로 삼아 `X-Forwarded-For` 를 그 값 하나로 덮어씀) → 앱 순서라 이 값이 방문자 주소다. 다른 앞단을 두면 nginx 설정을 같이 맞춘다
-- 관리자 ID 로그인과 관리자 사용자의 소셜 로그인이 성공하면 Discord(`DISCORD_ADMIN_LOGIN_WEBHOOK_URL`)로 알린다 (`AdminLoginAlert`). 웹훅이 비어 있으면 보내지 않는다
+
+### 관리자 로그인 (2단계 인증)
+- 관리자 API 는 관리자 토큰만 받는다. 관리자 토큰은 JWT 에 `admin: true` 를 담아 `ROLE_ADMIN` 을 주는 토큰으로, 관리자 로그인으로만 발급한다 (`JwtTokenProvider.createAdminAccessToken`). `AdminAccess` 는 관리자 토큰이면서 `admins` 에 있는 사용자만 통과시킨다. 관리자인 사용자의 소셜 로그인 토큰은 관리자 API 에서 403
+- 관리자 토큰 유효 시간은 `JWT_ADMIN_VALIDITY`(ms, 기본 12시간). 사용자 토큰(`JWT_VALIDITY`)과 따로 정한다
+- `POST /api/v1/admin/auth/login` `{adminId, password, deviceToken?}` — 비밀번호가 맞으면
+  - 신뢰 기기면(`deviceToken` 이 같은 관리자의 만료되지 않은 기기 토큰) `{accessToken, verificationRequired: false}`
+  - 아니면 6자리 인증 코드를 Discord(`DISCORD_ADMIN_LOGIN_CODE_WEBHOOK_URL`)로 보내고 `{verificationRequired: true, challengeToken, expiresInSeconds: 300}`. 인증 코드는 관리자마다 10분에 5번까지 요청한다 (넘으면 409)
+- `POST /api/v1/admin/auth/login/verify` `{challengeToken, code}` — 맞으면 `{accessToken, deviceToken}`. 기기 토큰이 있으면 확인한 때부터 30일 동안 인증 코드를 건너뛴다 (쓸 때마다 늘리지 않는다)
+  - 코드는 5분 안에, 요청 하나에 5번까지 입력한다. 확인한 요청은 다시 쓸 수 없다. 시간이 지났거나 다 쓴 요청은 400 이고 처음부터 다시 로그인한다
+  - 틀린 코드는 400 과 남은 횟수를 알리고, 비밀번호 실패처럼 IP 로그인 실패로 센다 (`banned_ips`, 마지막 실패 뒤 24시간 안에 이어진 실패 5번이면 차단). 시도 횟수는 400 이어도 커밋한다 (`noRollbackFor`)
+  - 같은 요청을 동시에 여러 번 확인하지 못하도록 요청 행을 `FOR UPDATE` 로 잠근다
+- 인증 코드 채널은 관리자만 볼 수 있어야 한다. 요청하지 않은 코드가 오면 비밀번호가 샌 것이다 (메시지에 접속 주소·User-Agent 가 있다). 비밀번호를 바꾸는 API 는 없어 `admins.password` 를 BCrypt 해시로 직접 바꾼다
+- DB 에는 확인 토큰·기기 토큰의 SHA-256 만, 인증 코드는 확인 토큰을 키로 한 HMAC-SHA256 만 둔다 (`AdminLoginSecrets`). 인증 코드는 트랜잭션 커밋 뒤에 비동기로 보낸다 (`AdminLoginCodeSender`)
+- `ADMIN_LOGIN_CODE_ENABLED`(기본 true)를 끄면 비밀번호만으로 관리자 토큰을 준다 (local 프로필은 기본 false). 켠 채 `DISCORD_ADMIN_LOGIN_CODE_WEBHOOK_URL` 이 비어 있으면 앱이 뜨지 않는다 (배포 헬스체크에서 걸려 이전 컨테이너가 남는다)
+- 관리자 토큰을 발급하면(비밀번호만·신뢰 기기·인증 코드 확인) Discord(`DISCORD_ADMIN_LOGIN_WEBHOOK_URL`)로 방식과 접속 정보를 알린다 (`AdminLoginAlert`). 웹훅이 비어 있으면 보내지 않는다. 소셜 로그인은 관리자 권한이 없어 알리지 않는다
+- 운영 도구(듀잇 서퍼)는 관리자 로그인을 쓰지 않는다. 인증 코드를 입력할 사람이 없으므로 API 키를 쓴다
+- 관리자 웹(duit-admin)은 기기 토큰을 브라우저 localStorage 에 두고 로그인 요청 본문에 함께 보낸다. 관리자 웹과 API 가 다른 사이트라 쿠키를 쓰지 않는다
 
 ### CORS 정책
 - 허용 origin은 `SecurityConfig.corsConfigurationSource()`에서 명시적으로 관리한다
