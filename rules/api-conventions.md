@@ -36,6 +36,8 @@ api/v{version}/{resource}
 | AdminAuthController | `api/v1/admin/auth` | v1 | 2 | 없음 (login, login/verify 공개) |
 | AdminController | `api/v1/admins` | v1 | 2 | 관리자 전용 |
 | ViewController | `api/v1/views` | v1 | 1 | 없음 (공개) |
+| EventTypeController | `api/v1/event-types` | v1 | 1 | 없음 (공개) |
+| AdminEventTypeController | `api/v1/admin/event-types` | v1 | 5 | 관리자·API 키 |
 
 ---
 
@@ -197,7 +199,7 @@ data class EventCreateRequest(
 | 어노테이션 | 용도 | 예시 |
 |-----------|------|-----|
 | `@field:NotBlank` | 필수 문자열 | title, uri |
-| `@field:NotNull` | 필수 non-null | eventType |
+| `@field:NotNull` | 필수 non-null | type (구독) |
 | `@field:NotEmpty` | 필수 컬렉션 | hostIds (List) |
 | `@field:Size(min, max)` | 문자열 길이 | nickname(2~20), password(8~100) |
 | `@field:Min` / `@field:Max` | 숫자 범위 | year, month |
@@ -213,14 +215,16 @@ data class EventResponseV2(
     val id: Long,
     val title: String,
     val startAt: LocalDateTime?,     // 행사 기간이 없는 행사(공모전·서포터즈)는 null
-    val eventType: EventType,
+    val eventType: String,           // Deprecated: 옛 앱용 기본 유형 (아래 "행사 유형")
+    val eventTypeCode: String,
+    val eventTypeName: String,
     val host: HostResponse,          // Deprecated: hosts 의 첫 번째 (구 클라이언트 호환)
     val hosts: List<HostResponse>,
     val viewCount: Int,
     val isBookmarked: Boolean = false
 ) {
     companion object {
-        fun from(event: Event, isBookmarked: Boolean = false) = EventResponseV2(
+        fun from(event: Event, types: EventTypeSnapshot, isBookmarked: Boolean = false) = EventResponseV2(
             id = event.id!!,
             title = event.title,
             // ...
@@ -395,6 +399,24 @@ fun createEvent(
 - `GET /api/v1/events/calendar`: 모집 기간이 그 달과 겹치면 나온다 (아래 "달력"). 정렬은 COALESCE(행사 시작, 모집 시작, 모집 마감) 순 (앱 캘린더가 이런 행사를 모집 기간으로 그린다)
 - v1 목록(`GET /api/v1/events`)은 이런 행사의 행사일을 모집 마감으로 보고, 시작일 정렬에서는 맨 뒤로 보낸다
 - 행사 시작 알림(EVENT_START)은 보내지 않는다. 모집 시작·마감 알림은 그대로
+
+### 행사 유형 (2026-12-20~)
+- 유형은 `event_types` 테이블이다 (V18, 그 전에는 enum). `GET /api/v1/event-types` (공개) 가 보여 줄 순서대로 `{ code, name, description, displayOrder }` 배열을 준다. 앱·웹·서퍼가 받아 저장해 두고 이름을 보여 준다
+  - `ETag`(목록 내용의 SHA-256 앞 32자) + `Cache-Control: max-age=300, public, stale-while-revalidate=86400`. `If-None-Match` 가 맞으면 본문 없이 304 (Spring `HttpEntityMethodProcessor`)
+- 관리: `api/v1/admin/event-types` (`@RequireAdmin(allowApiKey = true)`). GET(행사 수·구독 수·`deletable`), POST(201, 기타 바로 앞에 추가), PATCH `{code}`(이름·설명·legacyCode), PUT `order`(모든 코드를 순서대로, 목록이 바뀌었으면 409), DELETE `{code}`(204)
+  - 코드: `^[A-Z][A-Z0-9_]{1,29}$`, 만든 뒤 바꾸지 않는다. 이름은 공백·대소문자를 무시하고 겹치면 409, 코드가 겹쳐도 409
+  - 삭제: 그 유형의 행사가 하나라도 있으면(승인 대기 포함) 409, 기타는 409. 그 유형 구독은 함께 지운다. DB 외래키(`fk_events_event_type`·`fk_subscriptions_event_type`)도 막는다
+  - 바꾸는 요청은 유형 행 전체를 `FOR UPDATE` 로 잠그고 한 줄로 처리한다. 순서는 10, 20, 30 … 으로 다시 매긴다
+- `legacyCode`: 유형 11개가 박혀 있는 옛 앱에 이 유형 대신 보낼 기본 유형 (`LegacyEventType`). 기본 유형은 자기 자신으로 고정(바꾸면 400), 새 유형은 정하지 않으면 ETC
+- 응답(행사 v1·v2, 알람의 행사, 봉사 상세의 행사): `eventType` = 옛 앱용 기본 유형(늘 11개 중 하나, Deprecated), `eventTypeCode` = 실제 코드, `eventTypeName` = 이름. 옛 앱(1.1.3~)은 모르는 유형을 기타로 보이므로 `eventType` 에 새 코드를 넣지 않는다
+- 요청: 행사 생성·수정은 `eventTypeCode` 가 있으면 그것, 없으면 옛 `eventType`. 없는 코드는 400 (`없는 행사 유형입니다: X`). 둘 다 없으면 400
+  - 옛 앱이 지워진 기본 유형을 보내면 기타로 받는다 (제보가 막히지 않게)
+  - 수정에서 옛 앱이 받은 `eventType`(대체 유형)을 그대로 돌려보내면 지금 유형을 지킨다: 인턴십 행사가 옛 앱 수정 한 번으로 연수가 되지 않게
+- 필터: `typeCodes`(v2 목록)·`typeCode`(달력)는 정확히 그 유형. 옛 `types`·`type` 은 코드나 `legacyCode` 가 그 값인 유형까지 고른다 (옛 앱의 연수 필터에 연수로 보이는 인턴십이 나온다). 둘을 함께 보내면 합친다. 모르는 값은 건너뛰고, 고른 것이 하나도 없으면 빈 목록(400 아님)
+  - v2 목록 캐시 키는 해석한 코드 목록이다 (`types=TRAINING` 과 `typeCodes=INTERNSHIP,TRAINING` 이 같은 키)
+- 구독(EVENT_TYPE): `eventTypeCode`(없으면 옛 `eventType`)가 있는 유형이어야 한다. 알림은 정확히 그 유형의 새 행사에만. 응답은 `eventType`(옛 앱용)·`eventTypeCode`·`eventTypeName`
+- 서버 안에서는 `EventTypeCatalog` 가 목록을 메모리에 둔다: TTL 30초가 지나면 직전 목록을 주며 뒤에서 다시 읽고, 이 서버에서 바꾸면 커밋 뒤 버린다(바꾼 사람이 바로 본다). 목록에 없는 코드를 만나면 1초에 한 번까지 바로 다시 읽는다 (blue-green 상대 서버가 방금 만든 유형). 이름·legacyCode 를 바꾸면 행사 캐시(`EventCacheEvictService.evictAll`)도 비운다
+- blue-green: 새 유형은 이전 서버(enum 매핑)가 내려간 뒤에 만든다. 이전 서버가 새 코드의 행을 읽으면 enum 변환에 실패한다
 
 ### 달력 (행사·채용공고)
 - `GET /api/v1/events/calendar?year&month[&type][&bookmarked]`, `GET /api/v1/job-postings/calendar?year&month[&bookmarked]`. 한 달 치를 페이지네이션 없이 배열로 준다

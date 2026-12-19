@@ -9,14 +9,40 @@
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
  **마지막 작업일**: 2026-12-20
- **진행 중인 작업**: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 빈이 다른 외부 연동에 주입돼 병원·잡알리오·봉사(1365·VMS) 수집 요청이 주소 API 서버로 나가던 문제를 고친다 (fix/juso-rest-client-scope, 2026-12-20). 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS) 서버 구현. 배포 뒤 첫 수집(목록 전체·상세)과 일일 사용량을 확인한다. 앱은 배포 뒤 사용자가 만든다. AI 정리는 서퍼 워커가 `api/v1/admin/volunteers/enrichments` 로 넣는다 (서퍼 작업 예정) — 채용공고 위치 검색(V13·V14)은 #196 으로 운영에 나갔다
+ **진행 중인 작업**: 행사 유형을 테이블로 옮긴다 (feat/dynamic-event-types, V18). 배포 뒤 이전 서버가 내려가면 서퍼가 인턴십·수련 유형을 만들고 진행 중 행사 34건의 유형을 고친다. 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 빈이 다른 외부 연동에 주입돼 병원·잡알리오·봉사(1365·VMS) 수집 요청이 주소 API 서버로 나가던 문제를 고친다 (fix/juso-rest-client-scope, 2026-12-20). 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS) 서버 구현. 배포 뒤 첫 수집(목록 전체·상세)과 일일 사용량을 확인한다. 앱은 배포 뒤 사용자가 만든다. AI 정리는 서퍼 워커가 `api/v1/admin/volunteers/enrichments` 로 넣는다 (서퍼 작업 예정) — 채용공고 위치 검색(V13·V14)은 #196 으로 운영에 나갔다
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
- **브랜치**: feat/volunteer-feed (dev 에서)
+ **브랜치**: feat/dynamic-event-types (dev 에서)
  **신규 의존성**: jsoup 1.24.1 (VMS 모집글 페이지 읽기)
  **신규 env**: `V1365_SERVICE_KEY`, `VMS_SERVICE_KEY` (공공데이터포털 일반 인증키 Decoding. 비어 있으면 그 출처 수집을 건너뛴다. 지금은 개발 계정 키 하나를 둘 다에 쓴다). 이전: `JUSO_SEARCH_KEY`·`JUSO_COORD_KEY` (#196)
- **신규 마이그레이션**: V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+ **신규 마이그레이션**: V18 `event_types` (기본 유형 11개) + `events.event_type` ENUM→VARCHAR(30) NOT NULL·외래키, `subscriptions.event_type` 외래키. V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+
+## 2026-12-20 (행사 유형을 관리자가 추가·삭제하는 테이블로)
+
+**분류**: feature | db | api | test
+
+### 작업 내용
+- 행사 유형을 enum 에서 `event_types` 테이블로 옮겼다 (V18). 관리자·API 키가 `api/v1/admin/event-types` 로 추가·수정·순서 변경·삭제한다. 행사가 있는 유형과 기타는 지울 수 없다
+- `GET /api/v1/event-types` (공개): 앱·웹·서퍼가 유형 이름을 받아 간다. ETag·304, 5분 캐시 + 하루 stale-while-revalidate. 새 유형이 생겨도 앱을 업데이트하지 않고 보인다
+- 응답에 `eventTypeCode`·`eventTypeName` 을 더했다. `eventType` 은 옛 앱용 기본 유형(11개 중 하나)으로 남겼다. 요청은 `eventTypeCode`, 필터는 `typeCodes`(달력 `typeCode`), 구독은 `eventTypeCode`. 옛 값도 그대로 받는다
+- 구독 알림·디스코드 새 행사 알림의 유형 이름도 테이블에서 읽는다
+- 기본 유형 11개의 설명을 처음 적었다. 서퍼의 유형 판단과 웹의 유형 소개에 쓴다 (보수교육은 간호사 보수교육 인정이 있을 때만, 학술대회 초록 접수는 공모전이 아니라 학술대회 등. 2026-12-20 서퍼 유형 점검에서 틀린 34건의 원인)
+- `CacheConfig.CACHE_SCHEMA_VERSION` v2 → v3 (`EventResponseV2` 필드 추가)
+
+### 기술적 결정
+- 옛 앱 호환: 앱 1.1.3 부터 모르는 유형을 기타로 보인다(1.1.0·1.1.1 은 모르는 값에서 멈춘다). 그래서 `eventType` 에는 언제나 기본 유형만 넣고, 새 유형은 관리자가 정한 `legacyCode` 로 보낸다. 옛 앱의 유형 필터는 `legacyCode` 까지 넓혀 같은 이름으로 보이는 행사가 함께 나오게 했다
+- 옛 앱의 행사 수정은 받은 `eventType` 을 그대로 돌려보낸다. 그 값이 지금 유형이나 지금 유형의 `legacyCode` 면 지금 유형을 지킨다 (안 그러면 인턴십 행사가 수정 한 번에 연수로 바뀐다)
+- 유형 목록은 서버 메모리(`EventTypeCatalog`)에 둔다. Redis 를 쓰지 않는 이유: 11~20행이라 메모리가 더 빠르고, 행사 응답마다 읽어 D-027(커넥션을 쥔 채 Redis 를 기다리지 않기)과 부딪치지 않는다. TTL 이 지나면 뒤 스레드가 다시 읽어 요청은 DB 를 기다리지 않는다
+- 행사 응답 캐시에는 유형 이름이 들어가므로 이름·legacyCode 를 바꾸면 행사 캐시를 커밋 뒤 비운다
+- V18 은 확장만 한다: blue-green 의 이전 서버(enum 매핑)는 같은 11개 코드를 VARCHAR 로 읽고 쓴다. 새 유형은 이전 서버가 내려간 뒤에 만든다. `events.event_type` 은 NOT NULL 로 바꿨다 (운영에 NULL 0건 확인, 이전 서버도 늘 채운다). 형 변경과 외래키를 한 ALTER 로 묶어 표를 한 번만 다시 쓴다 (행사 ~950건)
+- 시드의 created_at 은 고정값이다 (`NOW()` 는 MySQL 세션 시간대를 따른다)
+
+### 테스트
+- 단위: `EventTypeCatalogTest`(TTL·뒤에서 다시 읽기·커밋 뒤 버리기·롤백·없는 코드·DB 실패), `EventTypeResolverTest`(옛 값·새 코드·수정 왕복·지워진 기본 유형·필터), `EventTypeSnapshotTest`(순서·대체 유형·ETag)
+- 통합: `EventTypeControllerIntegrationTest`(공개 목록·ETag·304), `AdminEventTypeIntegrationTest`(테스트 트랜잭션 없이: 권한, 추가·수정·순서·삭제, 이름 변경이 행사 응답에 바로 반영, 옛 앱·새 클라이언트 호환, 구독)
+- `EventTypesMigrationTest` (MySQL): 운영 V12 스키마에 11개 유형의 행사·구독을 넣고 V13~V18. 시드가 단위 테스트 픽스처와 같은지, 값 보존·VARCHAR(30)·외래키·CHECK·이름 UNIQUE·인덱스
+- 테스트 DB(H2)는 `TestEventTypeSeeder` 가 V18 의 INSERT 문을 그대로 실행해 같은 기본 유형을 넣는다
 
 ## 2026-12-20 (봉사 수집: 다 읽지 못한 실행을 실패로, 첫 수집 기록 되돌리기)
 
