@@ -235,6 +235,35 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
                 ).resultList
                 assertEquals(listOf("신규공동주최", host.name), savedHostNames)
             }
+
+            @Test
+            @DisplayName("hostId 의 주최가 정리돼 없어도 hostName 이 함께 오면 그 이름의 주최로 생성한다")
+            fun createAdminEventWithRemovedHostIdAndName() {
+                fun create(hostId: Long, hostName: String) = mockMvc.perform(
+                    multipart("/api/v1/events/admin")
+                        .file(
+                            MockMultipartFile(
+                                "data", "", "application/json",
+                                objectMapper.writeValueAsBytes(
+                                    mapOf(
+                                        "title" to "정리된 주최 id 로 보낸 행사",
+                                        "startAt" to "2026-07-01T09:00:00",
+                                        "uri" to "https://example.com/removed-host",
+                                        "eventType" to "SEMINAR",
+                                        "hostId" to hostId,
+                                        "hostName" to hostName,
+                                    )
+                                )
+                            )
+                        )
+                        .header("Authorization", authHeader(user.id!!))
+                ).andDo(print()).andExpect(status().isCreated)
+
+                create(hostId = 999_999L, hostName = "정리된 주최")
+                    .andExpect(jsonPath("$.host.name").value("정리된 주최"))
+                create(hostId = host.id!!, hostName = "다른 이름")
+                    .andExpect(jsonPath("$.host.id").value(host.id!!.toInt()))
+            }
         }
 
         @Nested
@@ -261,6 +290,28 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
                 )
                     .andDo(print())
                     .andExpect(status().isUnauthorized)
+            }
+
+            @Test
+            @DisplayName("없는 hostId 만 보내면 404를 반환한다")
+            fun unknownHostIdWithoutName() {
+                val eventData = objectMapper.writeValueAsBytes(
+                    mapOf(
+                        "title" to "없는 주최 행사",
+                        "startAt" to "2026-07-01T09:00:00",
+                        "uri" to "https://example.com/unknown-host",
+                        "eventType" to "SEMINAR",
+                        "hostId" to 999_999L,
+                    )
+                )
+
+                mockMvc.perform(
+                    multipart("/api/v1/events/admin")
+                        .file(MockMultipartFile("data", "", "application/json", eventData))
+                        .header("Authorization", authHeader(user.id!!))
+                )
+                    .andDo(print())
+                    .andExpect(status().isNotFound)
             }
 
             @Test

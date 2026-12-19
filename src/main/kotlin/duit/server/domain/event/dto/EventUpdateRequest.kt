@@ -46,7 +46,7 @@ data class EventUpdateRequest(
     @field:Schema(description = "[Deprecated: hosts 사용] 주최 기관 ID (기존 기관 사용 시)", example = "1", deprecated = true)
     override val hostId: Long? = null,
 
-    @field:Schema(description = "[Deprecated: hosts 사용] 주최 기관명 (신규 기관 생성 시)", example = "단국대학교 IT 대학", deprecated = true)
+    @field:Schema(description = "[Deprecated: hosts 사용] 주최 기관명 (신규 기관 생성 시). hostId 와 함께 보내면 hostId 의 기관이 없을 때 이 이름으로 찾거나 만든다", example = "단국대학교 IT 대학", deprecated = true)
     override val hostName: String? = null,
 
     @field:Schema(description = "행사 썸네일 삭제 여부", example = "false", defaultValue = "false")
