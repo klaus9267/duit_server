@@ -231,6 +231,36 @@ class HostServiceUnitTest {
     }
 
     @Nested
+    @DisplayName("deleteHostsWithoutEvents - 행사가 남지 않은 주최 정리")
+    inner class DeleteHostsWithoutEventsTests {
+
+        @Test
+        @DisplayName("행사도 구독자도 없는 주최만 로고와 함께 지우고 지운 수를 돌려준다")
+        fun deletesUnusedHostsWithThumbnails() {
+            val withLogo = Host(id = 1L, name = "로고 있는 주최", thumbnail = "logo.png")
+            val withoutLogo = Host(id = 2L, name = "로고 없는 주최")
+            every { hostRepository.findAllWithoutEventsAndSubscriptions(listOf(1L, 2L, 3L)) } returns listOf(withLogo, withoutLogo)
+            every { hostRepository.deleteAll(any<List<Host>>()) } just Runs
+
+            val deleted = hostService.deleteHostsWithoutEvents(listOf(1L, 2L, 3L))
+
+            assertEquals(2, deleted)
+            verify(exactly = 1) { fileStorageService.deleteFile("logo.png") }
+            verify(exactly = 1) { fileStorageService.deleteFile(any()) }
+            verify(exactly = 1) { hostRepository.deleteAll(listOf(withLogo, withoutLogo)) }
+        }
+
+        @Test
+        @DisplayName("정리할 주최가 없으면 조회하지 않는다")
+        fun skipsEmptyInput() {
+            val deleted = hostService.deleteHostsWithoutEvents(emptyList())
+
+            assertEquals(0, deleted)
+            verify(exactly = 0) { hostRepository.findAllWithoutEventsAndSubscriptions(any()) }
+        }
+    }
+
+    @Nested
     @DisplayName("updateHost")
     inner class UpdateHostTests {
 

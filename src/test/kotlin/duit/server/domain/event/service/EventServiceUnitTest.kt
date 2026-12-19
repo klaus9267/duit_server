@@ -72,7 +72,7 @@ class EventServiceUnitTest {
         eventQueryService: EventQueryService = mockk(relaxed = true),
         eventCacheEvictService: EventCacheEvictService = mockk(relaxed = true),
         subscriptionNotificationService: SubscriptionNotificationService = mockk(relaxed = true),
-    ) = EventService(eventRepository, securityUtil, discordService, EventHostResolver(hostService, fileStorageService), fileStorageService, eventQueryService, eventCacheEvictService, subscriptionNotificationService, bookmarkedEventIdsCache, mockk(relaxed = true))
+    ) = EventService(eventRepository, securityUtil, discordService, EventHostResolver(hostService, fileStorageService), fileStorageService, eventQueryService, eventCacheEvictService, subscriptionNotificationService, bookmarkedEventIdsCache, mockk(relaxed = true), hostService)
 
     @Nested
     @DisplayName("createEvent")
@@ -461,6 +461,7 @@ class EventServiceUnitTest {
             hostService = mockk()
             fileStorageService = mockk()
             eventService = createEventService(eventRepository, securityUtil, discordService, hostService, fileStorageService)
+            every { hostService.deleteHostsWithoutEvents(any()) } returns 0
         }
 
         @Test
@@ -657,6 +658,53 @@ class EventServiceUnitTest {
         }
 
         @Test
+        @DisplayName("hosts - 빠진 주최만 정리 대상으로 넘긴다")
+        fun updateEventPassesRemovedHostsToCleanup() {
+            val hostA = createHost(id = 1L, name = "주최A")
+            val hostB = createHost(id = 2L, name = "주최B")
+            val event = createEvent(host = hostA)
+            val updateRequest = EventUpdateRequest(
+                title = "수정된 행사", startAt = LocalDateTime.now().plusDays(7),
+                endAt = LocalDateTime.now().plusDays(8),
+                recruitmentStartAt = null, recruitmentEndAt = null,
+                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                hosts = listOf(EventHostRequest(hostId = 2L))
+            )
+
+            every { eventRepository.findById(1L) } returns Optional.of(event)
+            every { hostService.getHost(2L) } returns hostB
+            every { eventRepository.save(event) } returns event
+
+            eventService.updateEvent(1L, updateRequest, null, null)
+
+            verify(exactly = 1) { hostService.deleteHostsWithoutEvents(listOf(1L)) }
+        }
+
+        @Test
+        @DisplayName("hosts - 주최를 모두 남기면 정리할 주최가 없다")
+        fun updateEventKeepingHostsPassesNothingToCleanup() {
+            val hostA = createHost(id = 1L, name = "주최A")
+            val hostB = createHost(id = 2L, name = "주최B")
+            val event = createEvent(host = hostA)
+            val updateRequest = EventUpdateRequest(
+                title = "수정된 행사", startAt = LocalDateTime.now().plusDays(7),
+                endAt = LocalDateTime.now().plusDays(8),
+                recruitmentStartAt = null, recruitmentEndAt = null,
+                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                hosts = listOf(EventHostRequest(hostId = 2L), EventHostRequest(hostId = 1L))
+            )
+
+            every { eventRepository.findById(1L) } returns Optional.of(event)
+            every { hostService.getHost(1L) } returns hostA
+            every { hostService.getHost(2L) } returns hostB
+            every { eventRepository.save(event) } returns event
+
+            eventService.updateEvent(1L, updateRequest, null, null)
+
+            verify(exactly = 1) { hostService.deleteHostsWithoutEvents(emptyList()) }
+        }
+
+        @Test
         @DisplayName("hosts 와 deleteHostThumbnail 을 함께 쓰면 IllegalArgumentException")
         fun updateEventWithHostsAndDeleteHostThumbnailThrowsException() {
             val event = createEvent(host = createHost())
@@ -715,6 +763,8 @@ class EventServiceUnitTest {
             hostService = mockk()
             fileStorageService = mockk()
             eventService = createEventService(eventRepository, securityUtil, discordService, hostService, fileStorageService)
+            every { eventRepository.findHostIdsByEventIds(any()) } returns emptyList()
+            every { hostService.deleteHostsWithoutEvents(any()) } returns 0
         }
 
         @Test
@@ -750,6 +800,23 @@ class EventServiceUnitTest {
 
             verify(exactly = 0) { fileStorageService.deleteFile(any()) }
             verify(exactly = 1) { eventRepository.deleteAllById(eventIds) }
+        }
+
+        @Test
+        @DisplayName("행사를 지운 뒤 그 행사들의 주최를 정리 대상으로 넘긴다")
+        fun deleteEventsPassesHostsToCleanup() {
+            val eventIds = listOf(1L, 2L)
+
+            every { eventRepository.findHostIdsByEventIds(eventIds) } returns listOf(10L, 20L)
+            every { eventRepository.findAllByIdInAndThumbnailNotNull(eventIds) } returns emptyList()
+            every { eventRepository.deleteAllById(eventIds) } returns Unit
+
+            eventService.deleteEvents(eventIds)
+
+            verifyOrder {
+                eventRepository.deleteAllById(eventIds)
+                hostService.deleteHostsWithoutEvents(listOf(10L, 20L))
+            }
         }
     }
 

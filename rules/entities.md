@@ -122,7 +122,7 @@ class Event(...) {
 | EventHost | event_hosts | X | 없음 (Event.replaceHosts 가 관리) | ManyToOne(Event, Host). `sort_order` = 주최 순서, UNIQUE(event_id, host_id) |
 | User | users | O (created, updated) | updateNickname(), updateSettings(), registerDeviceToken(), takeOverDeviceToken(), unregisterDeviceToken() | OneToMany(Bookmark, Alarm, UserDeviceToken), OneToOne(Admin) |
 | UserDeviceToken | user_device_tokens | O (created, updated) | markRegistered(), transferTo() | ManyToOne(User) |
-| Host | hosts | **X (미구현)** | 없음 | OneToMany(EventHost) |
+| Host | hosts | **X (미구현)** | 없음 | OneToMany(EventHost). 행사 삭제·주최 교체 뒤 남은 행사와 구독이 없으면 삭제된다 (`HostService.deleteHostsWithoutEvents`) |
 | View | views | **X (미구현)** | 없음 | OneToOne(Event) |
 | Bookmark | bookmarks | O (created, updated) | 없음 | ManyToOne(User, Event) |
 | Alarm | alarms | O (created만) | XOR invariant in init (event ⊕ jobPosting). 구독 알람은 `subscription_label`(VARCHAR 100, 키워드·주최명·회사명·행사 유형명)에 알림을 울린 구독 대상을 남긴다. `push_pending`(BIT NOT NULL, 기본 0) = 조용한 시간이라 아침으로 미룬 푸시, 보내면 지운다. `idx_alarms_push_pending` = 아침 푸시 조회 | ManyToOne(User), ManyToOne(Event?), ManyToOne(JobPosting?) |

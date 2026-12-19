@@ -5,12 +5,18 @@ import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
 import duit.server.domain.event.entity.EventType
 import duit.server.domain.host.entity.Host
+import duit.server.domain.subscription.entity.Subscription
+import duit.server.domain.subscription.entity.SubscriptionType
 import duit.server.domain.user.entity.User
 import duit.server.support.IntegrationTestSupport
 import duit.server.support.fixture.TestFixtures
 import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.greaterThanOrEqualTo
+import org.hamcrest.Matchers.hasItem
+import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.DisplayName
@@ -80,6 +86,13 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
         entityManager.flush()
         entityManager.clear()
     }
+
+    private fun persistEventOf(host: Host, title: String): Event =
+        TestFixtures.event(title = title, host = host).also { entityManager.persist(it) }
+
+    private fun persistHost(name: String): Host = TestFixtures.host(name = name).also { entityManager.persist(it) }
+
+    private fun findHost(id: Long): Host? = entityManager.find(Host::class.java, id)
 
     @Nested
     @DisplayName("GET /api/v1/events - 행사 목록 조회")
@@ -583,6 +596,44 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
                 ).setParameter("eventId", approvedEvent.id!!).resultList
                 assertEquals(listOf(otherHost.id!!, host.id!!), storedOrder)
             }
+
+            @Test
+            @DisplayName("주최를 바꾸면 남은 행사가 없는 이전 주최는 삭제되고, 다른 행사가 있는 주최는 남는다")
+            fun updateEventRemovesHostWithoutEvents() {
+                val soloHost = persistHost("이 행사만 연 주최")
+                val soloEvent = persistEventOf(soloHost, "단독 주최 행사")
+                entityManager.flush()
+                entityManager.clear()
+
+                fun putHosts(eventId: Long, hostId: Long) = mockMvc.perform(
+                    multipart("/api/v1/events/{eventId}", eventId)
+                        .file(
+                            MockMultipartFile(
+                                "data", "", "application/json",
+                                objectMapper.writeValueAsBytes(
+                                    mapOf(
+                                        "title" to "주최 변경",
+                                        "startAt" to "2026-08-01T09:00:00",
+                                        "uri" to "https://example.com/updated",
+                                        "eventType" to "CONFERENCE",
+                                        "hosts" to listOf(mapOf("hostId" to hostId))
+                                    )
+                                )
+                            )
+                        )
+                        .with { it.method = "PUT"; it }
+                        .header("Authorization", authHeader(user.id!!))
+                ).andDo(print()).andExpect(status().isOk).also {
+                    entityManager.flush()
+                    entityManager.clear()
+                }
+
+                putHosts(soloEvent.id!!, host.id!!)
+                assertNull(findHost(soloHost.id!!))
+
+                putHosts(approvedEvent.id!!, persistHost("새 주최").id!!)
+                assertNotNull(findHost(host.id!!))
+            }
         }
 
         @Nested
@@ -656,6 +707,60 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
                 )
                     .andDo(print())
                     .andExpect(status().isOk)
+
+                entityManager.flush()
+                entityManager.clear()
+                assertNotNull(findHost(host.id!!))
+            }
+
+            @Test
+            @DisplayName("주최의 마지막 행사를 지우면 주최도 삭제되고 주최 목록 캐시도 비워진다")
+            fun deletesHostWithoutEvents() {
+                val soloHost = persistHost("이 행사만 연 주최")
+                val soloEvent = persistEventOf(soloHost, "단독 주최 행사")
+                entityManager.flush()
+                entityManager.clear()
+
+                mockMvc.perform(get("/api/v1/hosts").param("size", "100"))
+                    .andExpect(status().isOk)
+                    .andExpect(jsonPath("$.content[*].id", hasItem(soloHost.id!!.toInt())))
+
+                mockMvc.perform(
+                    delete("/api/v1/events/batch")
+                        .header("Authorization", authHeader(user.id!!))
+                        .param("eventIds", soloEvent.id!!.toString())
+                )
+                    .andDo(print())
+                    .andExpect(status().isOk)
+
+                entityManager.flush()
+                entityManager.clear()
+                assertNull(findHost(soloHost.id!!))
+                mockMvc.perform(get("/api/v1/hosts").param("size", "100"))
+                    .andExpect(status().isOk)
+                    .andExpect(jsonPath("$.content[*].id", not(hasItem(soloHost.id!!.toInt()))))
+            }
+
+            @Test
+            @DisplayName("구독자가 있는 주최는 행사가 남지 않아도 남긴다")
+            fun keepsSubscribedHost() {
+                val subscribedHost = persistHost("구독자가 있는 주최")
+                val event = persistEventOf(subscribedHost, "구독 주최 행사")
+                entityManager.persist(Subscription(user = user, type = SubscriptionType.EVENT_HOST, host = subscribedHost))
+                entityManager.flush()
+                entityManager.clear()
+
+                mockMvc.perform(
+                    delete("/api/v1/events/batch")
+                        .header("Authorization", authHeader(user.id!!))
+                        .param("eventIds", event.id!!.toString())
+                )
+                    .andDo(print())
+                    .andExpect(status().isOk)
+
+                entityManager.flush()
+                entityManager.clear()
+                assertNotNull(findHost(subscribedHost.id!!))
             }
         }
 

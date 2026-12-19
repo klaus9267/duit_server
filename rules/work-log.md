@@ -8,15 +8,41 @@
 
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
- **마지막 작업일**: 2026-12-18
- **진행 중인 작업**: 운영 도구(듀잇 서퍼)를 관리자 계정 대신 API 키로 붙이는 작업 (2026-12-18). 서버 배포 뒤 서퍼에 키를 넣는다. 병원 채용 페이지 공고 수집. 듀잇 서퍼가 병원 사이트에서 읽고 검토한 간호사 공고를 API 로 받아 세 번째 출처 `HOSPITAL` 로 저장한다. 1단계(토큰 없이 배포, V11 적용, 병원 수집 건너뜀)는 2026-12-15 운영 배포했다 (#181 → #182). 서퍼도 같은 날 수집을 시작했다. 2단계(`.env` 에 `HOSPITAL_JOBS_API_TOKEN` 추가)는 운영자 결정으로 2026-12-16 에 앞당겨 켰다. 약관 개정 공지(duty-it-web PR #55)는 같은 날 올라갔고 시행일은 12월 23일이다. 이전 작업(구독 알림 정비 + 회사 찾기·북마크 API)은 운영 배포했다 (#180). 운영 도구(duit-surfer) 입력 폼이 행사 시작일 없이도 받도록 하는 작업이 남았다. 잡알리오 웹 출처 로고 분기는 남았다. 행사 다중 주최 남은 단계는 P-15 (레거시 주최 필드, 클라이언트 전환 후). 다음은 `users.device_token` 컬럼 삭제. iOS 앱 FCM 토큰 미등록은 앱 쪽 Linear P-16
+ **마지막 작업일**: 2026-12-19
+ **진행 중인 작업**: 행사가 남지 않은 주최 자동 삭제를 dev 에 올렸다 (운영 배포 전). 운영 테스트 행사·주최는 2026-12-19 에 지웠다. 운영 도구 API 키·관리자 로그인 알림은 2026-12-18 운영 배포했다 (#186 → #187). 서퍼는 같은 날 키로 옮겼다. 병원 채용 페이지 공고 수집. 듀잇 서퍼가 병원 사이트에서 읽고 검토한 간호사 공고를 API 로 받아 세 번째 출처 `HOSPITAL` 로 저장한다. 1단계(토큰 없이 배포, V11 적용, 병원 수집 건너뜀)는 2026-12-15 운영 배포했다 (#181 → #182). 서퍼도 같은 날 수집을 시작했다. 2단계(`.env` 에 `HOSPITAL_JOBS_API_TOKEN` 추가)는 운영자 결정으로 2026-12-16 에 앞당겨 켰다. 약관 개정 공지(duty-it-web PR #55)는 같은 날 올라갔고 시행일은 12월 23일이다. 이전 작업(구독 알림 정비 + 회사 찾기·북마크 API)은 운영 배포했다 (#180). 운영 도구(duit-surfer) 입력 폼이 행사 시작일 없이도 받도록 하는 작업이 남았다. 잡알리오 웹 출처 로고 분기는 남았다. 행사 다중 주최 남은 단계는 P-15 (레거시 주최 필드, 클라이언트 전환 후). 다음은 `users.device_token` 컬럼 삭제. iOS 앱 FCM 토큰 미등록은 앱 쪽 Linear P-16
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
- **브랜치**: fix/request-origin-handling
+ **브랜치**: dev (feat/auto-remove-unused-hosts 머지됨)
  **신규 의존성**: 없음
  **신규 env**: `SERVICE_API_KEYS` (운영 도구 API 키 해시. 비어 있으면 API 키 인증 없음), `DISCORD_ADMIN_LOGIN_WEBHOOK_URL` (관리자 로그인 알림. 비어 있으면 보내지 않음). 이전: `HOSPITAL_JOBS_API_BASE_URL` (기본 `https://surfer.dutyit.net`), `HOSPITAL_JOBS_API_TOKEN` (서퍼의 `DUIT_HOSPITAL_JOBS_API_TOKEN` 과 같은 값. 비어 있으면 병원 공고 수집을 건너뛴다)
  **신규 마이그레이션**: 없음 (마지막은 V11 `job_postings.duplicate_hint_ids`)
+
+## 2026-12-19 (행사가 남지 않은 주최 자동 삭제, 운영 테스트 데이터 정리)
+
+**분류**: feature | test | docs | ops
+
+### 작업 내용
+- 행사 일괄 삭제(`DELETE /api/v1/events/batch`)와 행사 수정(`PUT /api/v1/events/{eventId}`)에서 빠진 주최에 남은 행사가 없으면 그 주최를 지운다 (`HostService.deleteHostsWithoutEvents`). 로고 파일도 지우고, 주최 목록 캐시(`hosts`)는 실제로 지운 주최가 있을 때만 비운다
+- 구독자가 있는 주최는 남긴다. 지우면 사용자의 주최 구독이 사라지고, `subscriptions.host_id` 외래키에 걸려 행사 삭제까지 함께 실패한다
+- 주최 API(`POST /api/v1/hosts`)로 따로 만든 주최는 행사가 없어도 그대로 둔다. 정리 대상은 행사에서 연결이 끊긴 주최뿐이다
+
+### 기술적 결정
+- 정리는 행사 삭제·수정과 같은 트랜잭션에서 한다. 행사 없는 주최를 주기적으로 쓸어 담으면 행사 등록 전에 미리 만든 주최까지 지운다
+- 남은 행사·구독 확인은 `HostRepository.findAllWithoutEventsAndSubscriptions` 쿼리 하나로 한다. JPQL 이라 Hibernate 가 조회 전에 방금 지운 `event_hosts` 를 flush 한다 (통합 테스트로 확인)
+- 서퍼가 기억해 둔 주최 id 가 정리로 없어지면 그 id 로 행사를 등록할 때 404 가 난다. 주최가 사라지는 건 마지막 행사가 지워지거나 다른 주최로 바뀔 때뿐이라 드물다
+
+### 운영
+- 운영 DB 에 남아 있던 테스트 행사 47건(id 1108~1154, PENDING)과 테스트 주최 8개(id 403~410)를 관리자 API 로 지웠다. 삭제 전 행·파일 백업은 운영 서버 `/home/vagom/test-data-backup-20261219` (700)
+- 정리 뒤 운영 주최 297개는 모두 행사가 하나 이상 있다
+
+### 검증
+- `HostServiceUnitTest`: 행사·구독이 없는 주최만 로고와 함께 지우고 지운 수를 돌려준다, 빈 입력이면 조회하지 않는다
+- `EventServiceUnitTest`: 행사 삭제 뒤 그 행사들의 주최를 정리에 넘긴다, 수정에서는 빠진 주최만 넘긴다
+- `EventControllerIntegrationTest`: 마지막 행사를 지우면 주최도 삭제, 구독자가 있는 주최는 유지, 다른 행사가 남은 주최는 유지, 수정으로 빠진 주최는 삭제
+- 전체 테스트 974개 통과 (건너뜀 20개는 기존과 같음)
+
+---
 
 ## 2026-12-18 (운영 도구 API 키, 관리자 로그인 알림, 승인 대기 행사 조회 정리)
 
@@ -38,7 +64,10 @@
 
 ### 운영
 - 운영 nginx 를 `127.0.0.1:80`/`[::1]:80` 에만 열고(cloudflared 가 로컬로 붙음), `CF-Connecting-IP` 를 실제 주소로 삼아 `X-Forwarded-For` 를 `$remote_addr` 하나로 넘기게 했다 (백업 `/etc/nginx/nginx.conf.bak-20261218`). `nginx -s reload` 는 listen 주소가 바뀌면 bind 에 실패하므로 `systemctl restart nginx` 로 바꾼다
-- 서버 배포 뒤 할 일: 운영 `.env` 에 `SERVICE_API_KEYS`·`DISCORD_ADMIN_LOGIN_WEBHOOK_URL` 을 넣고 앱을 다시 띄운다. 서퍼에 키 원문(`DUIT_API_TOKEN`)을 넣고 서비스를 다시 띄운다
+- 배포 (2026-12-18 02:18~02:26): 운영 `.env` 에 `SERVICE_API_KEYS`(서퍼 키 해시)·`DISCORD_ADMIN_LOGIN_WEBHOOK_URL` 을 먼저 넣고 (백업 `.env.bak-20261218-keys`), 서퍼 워커를 멈춘 채 #187 을 배포한 뒤 서퍼에 키를 넣어 새 릴리스로 띄웠다. 키 없이 읽으면 승인 대기 행사가 404 라서, 서퍼가 방금 제보한 행사를 지워진 것으로 볼 수 있기 때문이다
+- 운영 `.env` 는 `root:root 644` 로 둔다. `deploy.sh` 가 sudo 없이 `docker compose` 를 실행해 vagom 이 읽어야 한다
+- CD 의 scp 단계가 두 번 `connection reset by peer` 로 실패했다. 운영 sshd 가 인터넷 스캔 때문에 `MaxStartups` 제한에 걸린 동안이었다 (journal 의 `exited MaxStartups throttling`). 실패한 job 만 다시 돌리면 된다
+- 배포 뒤 확인: 비로그인 승인 대기 목록 401·상세 404, 서퍼 키로는 200, 키로 회원·관리자·본인 정보는 403, 비로그인 `isBookmarked=true` 0건, 앱 포트는 `127.0.0.1` 에만 열림
 
 ### 검증
 - `ClientIpResolverTest`, `ApiKeyAuthenticatorTest`, `AdminLoginAlertTest`, `JwtAuthenticationFilterTest`(API 키), `AdminAuthorizationInterceptorTest`(API 키 허용·거부)

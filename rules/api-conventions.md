@@ -225,6 +225,7 @@ data class EventResponseV2(
 - 레거시: `hostId` / `hostName` + `hostThumbnail` (단일 주최). `hosts` 와 섞으면 400. `deleteHostThumbnail` 은 레거시 전용
 - 주최 로고 수정/삭제는 `PUT /api/v1/hosts/{hostId}` 로만
 - 응답: `hosts` (순서대로) + `host` (= 첫 번째, Deprecated). 목록의 `hostId` 필터는 "주최 중 하나라도 일치"
+- 행사 일괄 삭제나 행사 수정으로 주최가 빠졌을 때 그 주최에 남은 행사가 없으면 주최도 지운다 (로고 파일 포함, `HostService.deleteHostsWithoutEvents`). 구독자가 있는 주최는 남긴다. 주최 API 로 따로 만든 주최는 아직 행사가 없어도 지우지 않는다
 - 컬렉션(`hosts`)을 페이지 쿼리에서 fetch join 하지 말 것 — `default_batch_fetch_size` 로 로딩 (메모리 페이징 방지)
 
 ---
