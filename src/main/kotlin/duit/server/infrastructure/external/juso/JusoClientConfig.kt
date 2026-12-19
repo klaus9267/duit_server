@@ -9,7 +9,7 @@ import org.springframework.web.client.RestClient
 @Configuration
 class JusoClientConfig {
 
-    // 한정자 없는 RestClient 주입(기본값으로 자기 클라이언트를 만드는 외부 연동 클라이언트들)에 끼어들지 않게 한다
+    // 타입만으로는 주입되지 않게 둔다. 다른 외부 연동 클래스는 RestClient 파라미터의 기본값으로 자기 클라이언트를 만든다
     @Bean(REST_CLIENT, defaultCandidate = false)
     @Qualifier(REST_CLIENT)
     fun jusoRestClient(builder: RestClient.Builder): RestClient = builder.clone()
