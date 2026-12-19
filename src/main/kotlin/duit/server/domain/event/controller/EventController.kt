@@ -92,7 +92,7 @@ class EventController(
     fun approveEvent(@PathVariable eventId: Long) = eventService.updateStatus(eventId)
 
     @PutMapping("{eventId}", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
-    @Operation(summary = "행사 수정 (관리자)", description = "관리자가 행사를 수정합니다. data.hosts 를 보내면 주최 목록을 통째로 교체합니다. 신규 주최 로고는 hostThumbnails 파트 + hosts[].thumbnailIndex 로 매핑")
+    @Operation(summary = "행사 수정 (관리자)", description = "관리자가 행사를 수정합니다. data.hosts 를 보내면 주최 목록을 통째로 교체합니다. 신규 주최 로고는 hostThumbnails 파트 + hosts[].thumbnailIndex 로 매핑. 빠진 주최에 남은 행사와 구독자가 없으면 그 주최도 삭제합니다")
     @RequireAdmin(allowApiKey = true)
     @ResponseStatus(HttpStatus.OK)
     fun updateEvent(
@@ -110,7 +110,7 @@ class EventController(
     ): EventResponse = eventService.updateEvent(eventId, updateRequest, eventThumbnail, hostThumbnail, hostThumbnails.orEmpty())
 
     @DeleteMapping("batch")
-    @Operation(summary = "행사 목록 삭제(관리자)")
+    @Operation(summary = "행사 목록 삭제(관리자)", description = "행사를 일괄 삭제합니다. 삭제한 행사의 주최에 남은 행사와 구독자가 없으면 그 주최도 삭제합니다")
     @RequireAdmin(allowApiKey = true)
     @ResponseStatus(HttpStatus.OK)
     fun deleteEvents(

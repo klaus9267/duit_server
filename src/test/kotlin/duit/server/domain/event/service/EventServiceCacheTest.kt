@@ -57,8 +57,9 @@ class EventServiceCacheTest {
         eventService = EventService(
             eventRepository, securityUtil, discordService,
             EventHostResolver(hostService, fileStorageService), fileStorageService, eventQueryService, eventCacheEvictService,
-            mockk(relaxed = true), bookmarkedEventIdsCache, mockk(relaxed = true)
+            mockk(relaxed = true), bookmarkedEventIdsCache, mockk(relaxed = true), hostService
         )
+        every { hostService.deleteHostsWithoutEvents(any()) } returns 0
     }
 
     private fun createHost(id: Long = 1L) = Host(id = id, name = "테스트 주최", thumbnail = null)
@@ -311,6 +312,7 @@ class EventServiceCacheTest {
         fun `행사 삭제 시 캐시를 무효화한다`() {
             val eventIds = listOf(1L, 2L)
 
+            every { eventRepository.findHostIdsByEventIds(eventIds) } returns emptyList()
             every { eventRepository.findAllByIdInAndThumbnailNotNull(eventIds) } returns emptyList()
             every { eventRepository.deleteAllById(eventIds) } returns Unit
 
