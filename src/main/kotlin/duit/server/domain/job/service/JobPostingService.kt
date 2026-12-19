@@ -9,9 +9,12 @@ import duit.server.domain.job.dto.JobPostingCalendarResponse
 import duit.server.domain.job.dto.JobPostingCursor
 import duit.server.domain.job.dto.JobPostingCursorPaginationParam
 import duit.server.domain.job.dto.JobPostingResponse
+import duit.server.domain.job.dto.LocationPrecision
 import duit.server.domain.job.dto.encode
+import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.job.repository.CompanyBookmarkRepository
 import duit.server.domain.job.repository.JobBookmarkRepository
+import duit.server.domain.job.repository.JobPostingLocationRepository
 import duit.server.domain.job.repository.JobPostingRepository
 import jakarta.persistence.EntityNotFoundException
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException
@@ -25,6 +28,7 @@ class JobPostingService(
     private val jobPostingRepository: JobPostingRepository,
     private val jobBookmarkRepository: JobBookmarkRepository,
     private val companyBookmarkRepository: CompanyBookmarkRepository,
+    private val jobPostingLocationRepository: JobPostingLocationRepository,
     private val securityUtil: SecurityUtil,
     private val jobPostingQueryService: JobPostingQueryService,
 ) {
@@ -36,17 +40,22 @@ class JobPostingService(
 
         val hasNext = jobPostings.size > param.size
         val actualJobPostings = if (hasNext) jobPostings.dropLast(1) else jobPostings
+        val distanceBuckets = distanceBuckets(param.locationQuery()?.origin, actualJobPostings)
 
         val nextCursor = if (hasNext && actualJobPostings.isNotEmpty()) {
-            JobPostingCursor.fromJobPosting(actualJobPostings.last(), param.field).encode()
+            val last = actualJobPostings.last()
+            JobPostingCursor.fromJobPosting(last, param.field, distanceBuckets[last.id]).encode()
         } else null
 
-        val responses = if (currentUserId != null && actualJobPostings.isNotEmpty()) {
-            val ids = actualJobPostings.map { it.id!! }
-            val bookmarkedIds = jobBookmarkRepository.findBookmarkedJobPostingIds(currentUserId, ids).toSet()
-            actualJobPostings.map { JobPostingResponse.from(it, it.id in bookmarkedIds) }
-        } else {
-            actualJobPostings.map { JobPostingResponse.from(it) }
+        val bookmarkedIds = if (currentUserId != null && actualJobPostings.isNotEmpty()) {
+            jobBookmarkRepository.findBookmarkedJobPostingIds(currentUserId, actualJobPostings.map { it.id!! }).toSet()
+        } else emptySet()
+        val responses = actualJobPostings.map {
+            JobPostingResponse.from(
+                it,
+                isBookmarked = it.id in bookmarkedIds,
+                distanceKm = distanceBuckets[it.id]?.let(LocationPrecision::kilometers),
+            )
         }
 
         return CursorPageResponse(
@@ -79,6 +88,14 @@ class JobPostingService(
 
         val bookmarkedIds = jobPostingQueryService.findBookmarkedJobPostingIds(currentUserId)
         return jobPostings.map { it.copy(isBookmarked = it.id in bookmarkedIds) }
+    }
+
+    // 공고별 100m 거리 구간. 위치 조건이 있으면 목록 쿼리가 좌표를 찾은 공고만 고르므로 모두 값이 있다
+    private fun distanceBuckets(origin: UtmkPoint?, jobPostings: List<JobPosting>): Map<Long, Long> {
+        if (origin == null || jobPostings.isEmpty()) return emptyMap()
+        return jobPostingLocationRepository.findCoordinates(jobPostings.map { it.id!! }).associate {
+            it.jobPostingId to LocationPrecision.bucketOf(LocationPrecision.squaredDistance(origin, it.utmkX, it.utmkY))
+        }
     }
 
     private fun resolveCursor(param: JobPostingCursorPaginationParam): JobPostingCursor? {

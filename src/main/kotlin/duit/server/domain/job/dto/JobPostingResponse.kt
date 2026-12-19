@@ -189,9 +189,20 @@ data class JobPostingResponse(
 
     @Schema(description = "수정 시각", example = "2026-04-16T10:30:00")
     val updatedAt: LocalDateTime,
+
+    @Schema(
+        description = "기준 위치(latitude·longitude)에서 근무지까지 거리(km). 0.1km 단위로 내림. 기준 위치가 없으면 null",
+        example = "1.2"
+    )
+    val distanceKm: Double? = null,
 ) {
     companion object {
-        fun from(jobPosting: JobPosting, isBookmarked: Boolean = false, isCompanyBookmarked: Boolean = false) = JobPostingResponse(
+        fun from(
+            jobPosting: JobPosting,
+            isBookmarked: Boolean = false,
+            isCompanyBookmarked: Boolean = false,
+            distanceKm: Double? = null,
+        ) = JobPostingResponse(
             id = jobPosting.id!!,
             wantedAuthNo = jobPosting.wantedAuthNo,
             sourceType = jobPosting.sourceType,
@@ -250,6 +261,7 @@ data class JobPostingResponse(
             expiresAt = jobPosting.expiresAt,
             createdAt = jobPosting.createdAt,
             updatedAt = jobPosting.updatedAt,
+            distanceKm = distanceKm,
         )
     }
 }
