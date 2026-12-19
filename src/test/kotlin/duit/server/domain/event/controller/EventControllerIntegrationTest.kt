@@ -212,7 +212,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
                     )
                 )
                 val data = MockMultipartFile("data", "", "application/json", eventData)
-                val logo = MockMultipartFile("hostThumbnails", "logo.png", "image/png", byteArrayOf(1, 2, 3))
+                val logo = TestFixtures.pngFile("hostThumbnails")
 
                 mockMvc.perform(
                     multipart("/api/v1/events/admin")

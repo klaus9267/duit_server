@@ -13,6 +13,9 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter
+import org.springframework.security.web.header.writers.StaticHeadersWriter
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
 import org.springframework.web.cors.CorsConfiguration
 import org.springframework.web.cors.CorsConfigurationSource
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource
@@ -103,6 +106,13 @@ class SecurityConfig(
             }
             .headers { headers ->
                 headers.frameOptions { it.sameOrigin() } // h2
+                // 올린 파일은 이미지로만 쓴다. 주소로 바로 열어도 문서로 동작하지 않게 한다
+                headers.addHeaderWriter(
+                    DelegatingRequestMatcherHeaderWriter(
+                        PathPatternRequestMatcher.withDefaults().matcher("/uploads/**"),
+                        StaticHeadersWriter("Content-Security-Policy", "default-src 'none'; sandbox"),
+                    )
+                )
             }
             // JWT 인증 실패 시 처리
             .exceptionHandling { exceptions ->
