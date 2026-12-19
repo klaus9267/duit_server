@@ -131,6 +131,7 @@ class Event(...) {
 | BannedIp | banned_ips | O (created만) | ban(), unban(), recordFailure() | 없음 |
 | AdminLoginChallenge | admin_login_challenges | O (created만) | isUsable(), matches(), recordFailure(), markVerified() | ManyToOne(Admin, `ON DELETE CASCADE`). 인증 코드 확인을 기다리는 관리자 로그인. `token_hash`(UNIQUE, 확인 토큰 SHA-256)·`code_hash`(확인 토큰을 키로 한 HMAC)만 두고 원문은 두지 않는다. `failed_attempts` 5번이면 못 쓴다. `idx_admin_login_challenges_admin_created` = 관리자별 요청 수 제한 |
 | AdminTrustedDevice | admin_trusted_devices | O (created만) | trusts() | ManyToOne(Admin, `ON DELETE CASCADE`). 인증 코드를 확인한 브라우저. `token_hash`(UNIQUE, 기기 토큰 SHA-256)만 둔다. `expires_at` 은 확인 시점 + 30일로 고정 |
+| AdminLoginFailure | admin_login_failures | X (`created_at` 직접 지정) | 없음 | ManyToOne(Admin, `ON DELETE CASCADE`). 관리자 비밀번호 실패 한 번 = 한 행 (`ip_address` = 그 요청의 접속 주소). `idx_admin_login_failures_admin_created` = 관리자별 최근 1시간 실패 수 (V17, 2026-12-20). 지우는 작업은 없다 |
 | LocationUsageLog | location_usage_logs | X (`used_at` 직접 지정) | 없음 | ManyToOne(User), `@OnDelete(CASCADE)` — 회원 삭제 시 DB 가 함께 지운다 |
 | VolunteerOrganization | volunteer_organizations | O (created, updated) | locate() | 봉사 기관(카드의 기관). `organization_key`(UNIQUE) = 법인 접두어·대학교 표기를 맞춘 이름 키(`VolunteerText.organizationKey`). `open_program_count`·`program_count` 는 `VolunteerOrganizationRepository.refreshCounts` 일괄 UPDATE 로만 바꾼다 (`@DynamicUpdate` 라 엔티티 저장이 덮어쓰지 않는다) |
 | VolunteerProgram | volunteer_programs | O (created, updated) | refresh(facts), hide(), overrideCategory(), attachEvent()/detachEvent(), markAlerted() | 피드 카드 = 같은 봉사의 공고(회차·출처) + DU-IT 행사. 값은 모두 `VolunteerProgramAggregator` 가 공고에서 계산한 사본(피드 조회가 조인 없이 한 테이블). ManyToOne(VolunteerOrganization), OneToOne(Event?, `event_id` UNIQUE, `ON DELETE SET NULL`). `listed` = 숨김 아님 ∧ 모집 중·예정 ∧ 청소년 전용 아님. `recruit_end_date` 는 모르면 9999-12-31(정렬용). `weekdays`(7자리 0/1, 월~일)·`time_slots`(3자리, 오전·오후·저녁)는 아는 회차만 합친다 |
@@ -240,7 +241,7 @@ class Event(...) {
 | TimeSlot | MORNING, AFTERNOON, EVENING | 카드 `time_slots` 비트 |
 | VolunteerSyncTask | DUIT_EVENTS, V1365_LIST, V1365_DETAIL, VMS_CENTERS, VMS_LIST, VMS_CLOSED, VMS_DETAIL, STATUS, NOTIFY | 봉사 수집 작업과 주기 |
 | ExternalApi | V1365_LIST, V1365_DETAIL, VMS_LIST, VMS_CENTERS | 공공데이터포털 오퍼레이션별 일일 한도(1365 1,000·VMS 10,000)와 쓰는 몫(90%) |
-| ProviderType | KAKAO, GOOGLE, APPLE | User.providerType |
+| ProviderType | KAKAO, GOOGLE, APPLE | User.providerType (ORDINAL 저장 — 순서 고정). 소셜 로그인은 GOOGLE·APPLE 만 받는다. KAKAO 는 2026-01 이전 가입자 기록용 |
 | EventDate | START_AT, RECRUITMENT_START_AT, RECRUITMENT_END_AT | 스케줄러 내부 사용 |
 | LocationUsagePurpose | JOB_POSTING_SEARCH | LocationUsageLog.purpose |
 
