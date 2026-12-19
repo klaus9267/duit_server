@@ -3,15 +3,18 @@ package duit.server.domain.auth.controller
 import com.ninjasquad.springmockk.MockkBean
 import duit.server.domain.auth.dto.FirebaseTokenClaims
 import duit.server.domain.user.entity.ProviderType
+import duit.server.domain.user.repository.UserRepository
 import duit.server.infrastructure.external.firebase.FirebaseTokenVerifier
 import duit.server.support.IntegrationTestSupport
 import duit.server.support.fixture.TestFixtures
 import io.mockk.clearMocks
 import io.mockk.every
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers.print
@@ -23,6 +26,9 @@ class AuthControllerIntegrationTest : IntegrationTestSupport() {
 
     @MockkBean
     private lateinit var firebaseTokenVerifier: FirebaseTokenVerifier
+
+    @Autowired
+    private lateinit var userRepository: UserRepository
 
     @BeforeEach
     fun resetFirebaseTokenVerifierMock() {
@@ -116,22 +122,6 @@ class AuthControllerIntegrationTest : IntegrationTestSupport() {
                     .andExpect(jsonPath("$.user.providerId").value("apple-uid"))
             }
 
-            @Test
-            @DisplayName("Kakao 신규 유저도 정상적으로 회원가입된다")
-            fun newUserKakaoSignup() {
-                stubFirebaseToken(uid = "kakao-uid", provider = "oidc.kakao", name = "카카오유저", email = "kakao@example.com")
-
-                mockMvc.perform(
-                    post("/api/v1/auth/social")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString("kakao-token"))
-                )
-                    .andDo(print())
-                    .andExpect(status().isOk)
-                    .andExpect(jsonPath("$.accessToken").isString)
-                    .andExpect(jsonPath("$.isNewUser").value(true))
-                    .andExpect(jsonPath("$.user.providerId").value("kakao-uid"))
-            }
         }
 
         @Nested
@@ -164,7 +154,71 @@ class AuthControllerIntegrationTest : IntegrationTestSupport() {
                         .content(objectMapper.writeValueAsString("unknown-provider-token"))
                 )
                     .andDo(print())
-                    .andExpect(status().isInternalServerError)
+                    .andExpect(status().isBadRequest)
+            }
+
+            @Test
+            @DisplayName("카카오 로그인 토큰이면 가입시키지 않고 400을 반환한다")
+            fun kakaoProviderIsRejected() {
+                stubFirebaseToken(uid = "kakao-uid", provider = "oidc.kakao", name = "카카오유저", email = "kakao@example.com")
+
+                mockMvc.perform(
+                    post("/api/v1/auth/social")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString("kakao-token"))
+                )
+                    .andDo(print())
+                    .andExpect(status().isBadRequest)
+
+                assertNull(userRepository.findByProviderId("kakao-uid"))
+            }
+
+            @Test
+            @DisplayName("기존 유저의 uid 라도 custom 토큰이면 400을 반환한다")
+            fun customTokenForExistingUserIsRejected() {
+                val user = TestFixtures.user(
+                    nickname = "애플유저",
+                    providerType = ProviderType.APPLE,
+                    providerId = "apple-existing-uid",
+                )
+                entityManager.persist(user)
+                entityManager.flush()
+                entityManager.clear()
+
+                stubFirebaseToken(uid = "apple-existing-uid", provider = "custom")
+
+                mockMvc.perform(
+                    post("/api/v1/auth/social")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("custom-token")
+                )
+                    .andDo(print())
+                    .andExpect(status().isBadRequest)
+                    .andExpect(jsonPath("$.accessToken").doesNotExist())
+            }
+
+            @Test
+            @DisplayName("기존 유저가 가입할 때와 다른 방식으로 로그인하면 400을 반환한다")
+            fun differentProviderForExistingUserIsRejected() {
+                val user = TestFixtures.user(
+                    nickname = "애플유저",
+                    providerType = ProviderType.APPLE,
+                    providerId = "apple-only-uid",
+                )
+                entityManager.persist(user)
+                entityManager.flush()
+                entityManager.clear()
+
+                stubFirebaseToken(uid = "apple-only-uid", provider = "google.com")
+
+                mockMvc.perform(
+                    post("/api/v1/auth/social")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("google-token")
+                )
+                    .andDo(print())
+                    .andExpect(status().isBadRequest)
+                    .andExpect(jsonPath("$.accessToken").doesNotExist())
             }
         }
     }

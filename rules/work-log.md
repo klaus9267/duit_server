@@ -9,14 +9,56 @@
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
  **마지막 작업일**: 2026-12-20
- **진행 중인 작업**: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
+ **진행 중인 작업**: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 — #213 으로 2026-12-20 04:29 KST main 에 바로 내보냄. 운영 모니터링 설정(포트·promtail)은 아래 2026-12-20 항목의 "운영 반영". 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
- **브랜치**: dev (봉사 피드·수정 모두 main 에 반영)
+ **브랜치**: dev (봉사 피드·수정과 #213 모두 main 에 반영)
  **신규 의존성**: jsoup 1.24.1 (VMS 모집글 페이지 읽기)
  **신규 env**: `V1365_SERVICE_KEY`, `VMS_SERVICE_KEY` (공공데이터포털 일반 인증키 Decoding. 비어 있으면 그 출처 수집을 건너뛴다. 지금은 개발 계정 키 하나를 둘 다에 쓴다). 이전: `JUSO_SEARCH_KEY`·`JUSO_COORD_KEY` (#196)
- **신규 마이그레이션**: V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+ **신규 마이그레이션**: V17 `admin_login_failures` (관리자 비밀번호 실패). V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+
+## 2026-12-20 (소셜 로그인 방식 확인, 관리자 계정별 비밀번호 실패 한도, 업로드 이미지 형식 확인, 모니터링 포트)
+
+**분류**: fix | feat | config | test
+
+### 작업 내용
+- 소셜 로그인(`AuthService.socialLogin`)은 Firebase ID 토큰의 `firebase.sign_in_provider` 가 `google.com`·`apple.com` 일 때만 받는다. 방식은 사용자를 찾기 전에 정하고, 가입한 사용자는 가입할 때 방식(`users.provider_type`)과 같아야 한다. 어긋나면 400
+  - 전에는 `provider_id` 로 사용자를 먼저 찾고, 없을 때(새 사용자)만 방식을 봤다. 가입한 사용자의 uid 로 된 토큰이면 커스텀 토큰(`custom`) 등 어떤 방식이어도 토큰을 줬다
+  - 카카오(`oidc.kakao`·`oidc.kakao_rest`)도 받지 않는다. 앱은 2026-01 에 카카오 로그인을 내렸고(앱 bfe6874), 지금 앱(Google·Apple)과 웹(Google·Apple) 어디에도 카카오 로그인이나 로그인 방식 연결이 없다. 카카오 가입자 11명(provider_type 0)은 이미 로그인할 수단이 없어 달라지는 게 없다. 운영 사용자 중 provider_type 이 NULL 인 사람은 없다 (2026-12-20 확인)
+  - 알 수 없는 방식은 전에 `RuntimeException`(500)이었고 이제 400 이다
+- 관리자 로그인: 관리자 계정마다 비밀번호 실패를 `admin_login_failures` 에 남긴다 (V17). 최근 1시간 실패가 10번이면 신뢰 기기 토큰 없이 온 로그인은 비밀번호를 확인하지 않고 틀린 비밀번호와 같은 400 을 준다. 신뢰 기기에서는 비밀번호를 확인해 그대로 로그인한다. 10번째 실패에서 Discord 관리자 로그인 채널로 알린다
+  - IP 별 실패(`banned_ips`, 5번이면 차단)는 그대로다. IP 만 세면 IP 를 바꿔 가며 계속 시도할 수 있었다
+  - 한도 동안 거절한 요청은 IP 실패로만 센다. 계정 실패로 세면 계속 시도하는 쪽이 있는 한 관리자도 새 기기에서 로그인하지 못한다
+- 업로드(`FileStorageService.uploadFile`): 파일 앞부분 서명(JPEG `FF D8 FF`, PNG `89 50 4E 47 0D 0A 1A 0A`, GIF `GIF87a`·`GIF89a`, WEBP `RIFF....WEBP`)으로 형식을 확인한다. 저장 이름은 `{epoch ms}_{UUID}.{서명으로 확인한 확장자}`. 형식·크기·확장자·Content-Type 이 틀리면 400 (전에는 모든 오류를 `RuntimeException` 으로 감싸 500)
+  - 전에는 이름 확장자와 요청이 보낸 Content-Type 만 봐서, 이미지가 아닌 내용도 `.png` 등으로 올라가 `/uploads/**` 로 공개됐다. 저장 이름에 올린 파일 이름이 들어갔다
+  - `/uploads/**` 응답에 `Content-Security-Policy: default-src 'none'; sandbox` 를 붙였다 (`SecurityConfig`, `DelegatingRequestMatcherHeaderWriter`)
+- FCM 발송 실패 로그에서 토큰 앞 20자를 빼고 순번만 남긴다
+- promtail: Loki 에 넣기 전에 로그 줄의 `/users/device/{token}` 과 FCM 등록 토큰 형식(`…:APA91…`)을 `***` 로 바꾼다 (docker·syslog 둘 다). cloudflared 가 syslog 에 요청 경로(`dest=`)를 남겨 기기 토큰이 Loki 에 그대로 들어가고 있었다
+- docker-compose: Prometheus(9090)·Loki(3100)·node-exporter(9100)·cAdvisor(8081)는 `127.0.0.1` 에만 연다. 컨테이너끼리는 `duit-network-prod` 로 부르므로(Grafana 데이터소스·Prometheus scrape) 바뀌는 것이 없다. Grafana(3000)는 `GRAFANA_BIND_ADDRESS`(기본 127.0.0.1)로 정한다. `GF_SECURITY_ADMIN_PASSWORD=admin` 줄은 뺐다 (Grafana 가 처음 DB 를 만들 때만 쓰는 값)
+  - 모니터링 컨테이너는 CD 가 다시 만들지 않는다 (`deploy.sh` 는 app-blue/green 만). `docker/monitoring/*` 도 CD 가 서버로 보내지 않으므로 서버의 `monitoring/promtail.yml` 은 따로 맞춘다
+
+### 운영 반영 (2026-12-20, 서버에서 직접)
+- 서버 `docker-compose.yml` 의 Prometheus·node-exporter·cAdvisor 포트를 `127.0.0.1` 로 바꾸고 그 셋만 다시 만들었다 (`docker compose --profile monitoring up -d --no-deps prometheus node-exporter cadvisor`, 백업 `docker-compose.yml.bak-20261220-ports`). Prometheus 데이터는 볼륨이라 남는다
+- Loki 는 다시 만들지 않았다. 서버 `monitoring/loki.yml` 이 `path_prefix: /tmp/loki` 라 로그(5개월치)가 볼륨(`/loki`)이 아니라 컨테이너 안에 있어서, 다시 만들면 로그가 없어진다. 바깥에서 3100 으로 오는 접속은 호스트 방화벽(`DOCKER-USER`)으로 막았다 (재부팅하면 풀린다). 로그를 볼륨으로 옮긴 뒤 `127.0.0.1` 로 다시 띄울 예정
+- 서버 `monitoring/promtail.yml` 에 기기 토큰 가림 stage 를 넣고 promtail 만 재시작했다 (`-check-syntax` 확인, 백업 `monitoring/promtail.yml.bak-20261220`). syslog 에 남긴 시험 줄이 `/users/device/***` 로 들어가는 것을 확인했다
+- Grafana(3000)는 그대로 열어 두었다. Cloudflare Tunnel(`api server`)에 `grafana.dutyit.net` 을 붙이고 Cloudflare Access 로 막은 뒤 `GRAFANA_BIND_ADDRESS` 기본값(127.0.0.1)으로 다시 만들 예정
+- 서버의 `monitoring/*` 는 CD 가 보내지 않아 저장소와 내용이 다르다. 저장소 파일을 그대로 덮어쓰지 말고 서버 파일에 필요한 부분만 넣는다
+
+### 기술적 결정
+- 소셜 로그인 방식은 허용 목록으로 둔다. 새 방식을 열 때만 `AuthService.SIGN_IN_PROVIDERS` 에 넣는다
+- 관리자 계정 한도는 응답을 틀린 비밀번호와 같게 둔다. 다르게 주면 그 관리자 ID 가 있다는 것과 한도에 닿았다는 것이 드러난다. 관리자는 Discord 알림으로 알고, 신뢰 기기로 들어온다
+- 업로드 형식은 내용(서명)으로 정하고 확장자도 그것을 따른다. 정적 리소스의 Content-Type 은 확장자로 정해지므로 내용과 Content-Type 이 늘 맞는다
+
+### 테스트
+- `AuthServiceUnitTest`: oidc.kakao·oidc.kakao_rest·custom·password·알 수 없는 방식·claims 없음 → 400 이고 사용자를 찾지도 만들지도 않음. 가입한 사용자의 custom 토큰·다른 방식·카카오 가입자 → 토큰 없음
+- `AuthControllerIntegrationTest`: 카카오 400(사용자 안 만듦), 가입한 사용자 uid 의 custom 토큰 400, 다른 방식 400, 알 수 없는 방식 400
+- `AdminAuthServiceUnitTest`: 계정 실패 기록(관리자·주소), 없는 ID 는 기록 안 함, 10번째에 알림 한 번, 한도면 비밀번호 확인 없이 같은 400(IP 실패만 셈), 신뢰 기기는 로그인, 한도 아래는 그대로
+- `AdminAuthControllerIntegrationTest`: 다른 주소 10곳에서 틀린 뒤 새 주소에서 맞는 비밀번호 400, 신뢰 기기 토큰이면 200
+- `AdminLoginFailureMigrationTest`(MySQL): V17 테이블·인덱스, 관리자 삭제 시 기록 삭제
+- `FileStorageServiceTest`: PNG·JPEG(.jpg 로)·GIF·WEBP 저장, 내용 형식 우선, 파일 이름의 경로 무시, HTML·SVG·WAV·짧은 GIF·빈 파일 거절, 확장자·Content-Type·크기·폴더 400
+- `HostControllerIntegrationTest`: 올린 로고를 `/uploads/**` 로 받으면 `image/png` + CSP, 저장 이름 형식, 이미지가 아닌 내용 400
+- 전체 `./gradlew test` 1215개 통과 (Docker 필요한 27개는 이 서버에서 건너뜀, CI 에서 돈다)
 
 ## 2026-12-20 (봉사 수집: 다 읽지 못한 실행을 실패로, 첫 수집 기록 되돌리기)
 

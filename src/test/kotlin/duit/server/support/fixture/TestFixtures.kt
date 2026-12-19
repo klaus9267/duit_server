@@ -25,6 +25,7 @@ import duit.server.domain.user.entity.AlarmSettings
 import duit.server.domain.user.entity.ProviderType
 import duit.server.domain.user.entity.User
 import duit.server.domain.view.entity.View
+import org.springframework.mock.web.MockMultipartFile
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -117,6 +118,12 @@ object TestFixtures {
         isRead = isRead,
         subscriptionLabel = subscriptionLabel,
     )
+
+    // 업로드는 파일 앞부분의 서명으로 이미지 형식을 확인한다. PNG 서명과 IHDR 길이만 있는 최소 파일
+    val PNG_BYTES: ByteArray = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D)
+
+    fun pngFile(name: String, originalFilename: String = "logo.png") =
+        MockMultipartFile(name, originalFilename, "image/png", PNG_BYTES)
 
     fun admin(
         user: User,

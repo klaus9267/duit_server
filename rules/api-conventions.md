@@ -97,6 +97,12 @@ fun publicEndpoint() = ...
 ```
 
 - `/api/v1/admin*` 경로의 핸들러는 로그인 두 곳(`POST /api/v1/admin/auth/login`, `POST /api/v1/admin/auth/login/verify`)을 제외하고 모두 `@RequireAdmin` 이어야 한다 (`AdminEndpointAccessTest` 가 검증)
+
+### 소셜 로그인 (`POST /api/v1/auth/social`, 2026-12-20~)
+- 본문은 Firebase ID 토큰 문자열. 토큰의 `firebase.sign_in_provider` 가 `google.com`(GOOGLE)·`apple.com`(APPLE)일 때만 받는다. 앱과 웹이 제공하는 로그인 방식이 이 둘뿐이다 (카카오는 2026-01 앱에서 내림). 그 밖의 방식(`custom`, `password`, `anonymous`, `oidc.*` 등)은 400
+- 방식은 사용자를 찾기 전에 정한다. 가입한 사용자(`users.provider_id` = 토큰 uid)는 가입할 때 방식(`users.provider_type`)과 같아야 하고, 다르면 400. 같은 Firebase 계정에 다른 로그인 방식을 이어도 가입한 방식으로만 들어온다
+- 로그인 방식을 새로 열 때는 `AuthService.SIGN_IN_PROVIDERS` 에 넣고, 그 방식으로 가입한 사용자의 `provider_type` 을 정한다 (`ProviderType` 은 ORDINAL 로 저장되므로 값 순서를 바꾸지 않는다)
+- 운영 밖 `POST /api/v1/auth/id-token`(`DevAuthController`)이 주는 ID 토큰은 커스텀 토큰으로 만든 것이라 `/auth/social` 에서 400 이다
 - 운영 도구(듀잇 서퍼)는 관리자 계정 대신 API 키로 부른다. `Authorization: Bearer <키>` 로 보내고, JWT 로 읽히지 않는 값이면 `ApiKeyAuthenticator` 가 `api-keys`(env `SERVICE_API_KEYS`, `이름:SHA-256 hex` 를 쉼표로 이음)와 비교해 `ServiceClient` 로 인증한다. 서버에는 키 원문을 두지 않는다. 키는 `openssl rand -hex 32`, 해시는 `printf %s <키> | sha256sum`
 - API 키로 열리는 관리자 기능은 `@RequireAdmin(allowApiKey = true)` 를 붙인 것뿐이다. 지금은 행사 등록(`POST /api/v1/events/admin`)·승인·수정·일괄 삭제. 회원 목록, 관리자 목록·해제, 주최 관리는 관리자 로그인만 받는다 (403). 사용자 본인 정보가 필요한 API(`SecurityUtil.getCurrentUserId`)도 API 키면 403
 - 승인 대기 행사(`PENDING`)는 관리자나 API 키로만 본다. v2 목록에서 `status=PENDING` 이나 `statusGroup=PENDING` 을 비로그인으로 부르면 401, 일반 사용자는 403. v2 상세는 그 밖의 사용자에게 404 (없는 행사와 같게). 판단은 `AdminAccess`
@@ -116,6 +122,9 @@ fun publicEndpoint() = ...
 - DB 에는 확인 토큰·기기 토큰의 SHA-256 만, 인증 코드는 확인 토큰을 키로 한 HMAC-SHA256 만 둔다 (`AdminLoginSecrets`). 인증 코드는 트랜잭션 커밋 뒤에 비동기로 보낸다 (`AdminLoginCodeSender`)
 - `ADMIN_LOGIN_CODE_ENABLED`(기본 true)를 끄면 비밀번호만으로 관리자 토큰을 준다 (local 프로필은 기본 false). 켠 채 `DISCORD_ADMIN_LOGIN_CODE_WEBHOOK_URL` 이 비어 있으면 앱이 뜨지 않는다 (배포 헬스체크에서 걸려 이전 컨테이너가 남는다)
 - 관리자 토큰을 발급하면(비밀번호만·신뢰 기기·인증 코드 확인) Discord(`DISCORD_ADMIN_LOGIN_WEBHOOK_URL`)로 방식과 접속 정보를 알린다 (`AdminLoginAlert`). 웹훅이 비어 있으면 보내지 않는다. 소셜 로그인은 관리자 권한이 없어 알리지 않는다
+- 비밀번호 실패는 IP 별(`banned_ips`)과 관리자 계정별(`admin_login_failures`, 2026-12-20~)로 센다. 계정 실패가 최근 1시간에 10번(`AdminAuthService.MAX_PASSWORD_FAILURES`·`PASSWORD_FAILURE_WINDOW`)이면, 신뢰 기기 토큰 없이 온 로그인은 비밀번호를 확인하지 않고 틀린 비밀번호와 같은 400 을 준다. 신뢰 기기에서는 비밀번호를 확인해 그대로 로그인한다
+  - 한도 동안 거절한 요청은 IP 실패로만 세고 계정 실패로는 세지 않는다. 실패가 1시간 창에서 빠지면 다시 비밀번호를 확인한다. 없는 관리자 ID 의 실패는 계정 기록을 남기지 않는다
+  - 한도에 닿는 순간(10번째 실패) Discord 관리자 로그인 채널로 마지막 접속 주소와 함께 알린다 (`AdminLoginAlert.onPasswordFailureLimit`). 계정 실패 기록은 400 이어도 커밋한다 (`login` 의 `noRollbackFor`)
 - 운영 도구(듀잇 서퍼)는 관리자 로그인을 쓰지 않는다. 인증 코드를 입력할 사람이 없으므로 API 키를 쓴다
 - 관리자 웹(duit-admin)은 기기 토큰을 브라우저 localStorage 에 두고 로그인 요청 본문에 함께 보낸다. 관리자 웹과 API 가 다른 사이트라 쿠키를 쓰지 않는다
 
@@ -146,6 +155,7 @@ fun publicEndpoint() = ...
 - 로그아웃 시 현재 기기 토큰 제거는 `DELETE /api/v1/users/device/{token}`로 처리한다
 - 삭제 엔드포인트는 토큰이 이미 없어도 `204 NO_CONTENT`로 idempotent 하게 처리한다
 - 디바이스 토큰은 path variable로 전달되므로, 서버/프록시 접근 로그 노출 여부를 운영에서 점검해야 한다
+  - cloudflared 가 syslog 에 남기는 요청 줄(`dest=…/users/device/{token}`)은 promtail 이 Loki 에 넣기 전에 `***` 로 바꾼다 (`docker/monitoring/promtail.yml`). 서버 로그에는 토큰을 쓰지 않는다 (FCM 실패 로그는 순번만)
 
 ### 채용공고 상세 응답 규칙
 - `GET /api/v1/job-postings/{jobPostingId}`는 목록 DTO 재사용 대신 상세 전용 DTO를 사용한다
@@ -322,6 +332,9 @@ fun createEvent(
 ```
 - JSON 데이터: `@RequestPart("data")` + `@Valid`
 - 파일: `@RequestPart("name", required = false)` + `@Parameter`
+- 이미지 파일은 `FileStorageService.uploadFile` 로 저장한다 (행사 썸네일 `events`, 주최 로고 `hosts`). 10MB 이하, 이름 확장자 jpg·jpeg·png·gif·webp, Content-Type `image/*` 에 더해 파일 앞부분 서명이 JPEG·PNG·GIF·WEBP 여야 한다. 어긋나면 400 (2026-12-20~, 전에는 500)
+  - 저장 이름은 `{epoch ms}_{UUID}.{확장자}` 로 서버가 정하고, 확장자는 서명으로 확인한 형식을 따른다 (JPEG 는 `.jpg`). 올린 파일 이름은 쓰지 않는다
+  - `/uploads/**` 는 정적 리소스로 내보내고, 응답에 `Content-Security-Policy: default-src 'none'; sandbox` 를 붙인다 (`SecurityConfig`)
 
 ---
 
