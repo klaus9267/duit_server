@@ -101,7 +101,7 @@ class HostControllerIntegrationTest : IntegrationTestSupport() {
                 mockMvc.perform(
                     multipart("/api/v1/hosts")
                         .param("name", "새로운 주최기관")
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                         .contentType(MediaType.MULTIPART_FORM_DATA)
                 )
                     .andDo(print())
@@ -120,7 +120,7 @@ class HostControllerIntegrationTest : IntegrationTestSupport() {
                     multipart("/api/v1/hosts")
                         .file(thumbnail)
                         .param("name", "썸네일 주최기관")
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                 )
                     .andDo(print())
                     .andExpect(status().isCreated)
@@ -179,7 +179,7 @@ class HostControllerIntegrationTest : IntegrationTestSupport() {
                     multipart("/api/v1/hosts/{hostId}", host1.id!!)
                         .file(data)
                         .with { it.method = "PUT"; it }
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                 )
                     .andDo(print())
                     .andExpect(status().isOk)
@@ -203,7 +203,7 @@ class HostControllerIntegrationTest : IntegrationTestSupport() {
                     multipart("/api/v1/hosts/{hostId}", 999999)
                         .file(data)
                         .with { it.method = "PUT"; it }
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                 )
                     .andDo(print())
                     .andExpect(status().isNotFound)
@@ -260,7 +260,7 @@ class HostControllerIntegrationTest : IntegrationTestSupport() {
             fun deleteHost() {
                 mockMvc.perform(
                     delete("/api/v1/hosts/{hostId}", host3.id!!)
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                 )
                     .andDo(print())
                     .andExpect(status().isNoContent)
@@ -276,7 +276,7 @@ class HostControllerIntegrationTest : IntegrationTestSupport() {
             fun notFoundHost() {
                 mockMvc.perform(
                     delete("/api/v1/hosts/{hostId}", 999999)
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                 )
                     .andDo(print())
                     .andExpect(status().isNotFound)
@@ -292,7 +292,7 @@ class HostControllerIntegrationTest : IntegrationTestSupport() {
 
                 mockMvc.perform(
                     delete("/api/v1/hosts/{hostId}", host1.id!!)
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                 )
                     .andDo(print())
                     .andExpect(status().isConflict)
@@ -308,7 +308,7 @@ class HostControllerIntegrationTest : IntegrationTestSupport() {
 
                 mockMvc.perform(
                     delete("/api/v1/hosts/{hostId}", host2.id!!)
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                 )
                     .andDo(print())
                     .andExpect(status().isConflict)
@@ -353,7 +353,7 @@ class HostControllerIntegrationTest : IntegrationTestSupport() {
 
                 mockMvc.perform(
                     delete("/api/v1/hosts")
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody)
                 )
@@ -378,7 +378,7 @@ class HostControllerIntegrationTest : IntegrationTestSupport() {
 
                 mockMvc.perform(
                     delete("/api/v1/hosts")
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody)
                 )
@@ -438,7 +438,7 @@ class HostControllerIntegrationTest : IntegrationTestSupport() {
 
                 mockMvc.perform(
                     delete("/api/v1/hosts")
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody)
                 )

@@ -51,7 +51,7 @@ class AdminControllerIntegrationTest : IntegrationTestSupport() {
         mockMvc.perform(
             get("/api/v1/admins")
                 .apply {
-                    callerId?.let { header("Authorization", authHeader(it)) }
+                    callerId?.let { header("Authorization", adminAuthHeader(it)) }
                     params.forEach { (name, value) -> param(name, value) }
                 }
         ).andDo(print())
@@ -59,7 +59,7 @@ class AdminControllerIntegrationTest : IntegrationTestSupport() {
     private fun revoke(callerId: Long?, id: Any): ResultActions =
         mockMvc.perform(
             delete("/api/v1/admins/{id}", id)
-                .apply { callerId?.let { header("Authorization", authHeader(it)) } }
+                .apply { callerId?.let { header("Authorization", adminAuthHeader(it)) } }
         ).andDo(print())
 
     @Nested
@@ -192,7 +192,7 @@ class AdminControllerIntegrationTest : IntegrationTestSupport() {
             @Test
             @DisplayName("해제된 사용자의 기존 토큰은 즉시 관리자 권한을 잃는다")
             fun revokedAdminLosesAccessImmediately() {
-                val revokedUserHeader = authHeader(secondAdminUser.id!!)
+                val revokedUserHeader = adminAuthHeader(secondAdminUser.id!!)
                 mockMvc.perform(get("/api/v1/admins").header("Authorization", revokedUserHeader))
                     .andExpect(status().isOk)
 

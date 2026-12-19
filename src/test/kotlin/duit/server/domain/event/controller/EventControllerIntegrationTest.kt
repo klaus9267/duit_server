@@ -187,7 +187,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
                 mockMvc.perform(
                     multipart("/api/v1/events/admin")
                         .file(data)
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                 )
                     .andDo(print())
                     .andExpect(status().isCreated)
@@ -218,7 +218,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
                     multipart("/api/v1/events/admin")
                         .file(data)
                         .file(logo)
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                 )
                     .andDo(print())
                     .andExpect(status().isCreated)
@@ -256,7 +256,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
                                 )
                             )
                         )
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                 ).andDo(print()).andExpect(status().isCreated)
 
                 create(hostId = 999_999L, hostName = "정리된 주최")
@@ -308,7 +308,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
                 mockMvc.perform(
                     multipart("/api/v1/events/admin")
                         .file(MockMultipartFile("data", "", "application/json", eventData))
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                 )
                     .andDo(print())
                     .andExpect(status().isNotFound)
@@ -332,7 +332,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
                 mockMvc.perform(
                     multipart("/api/v1/events/admin")
                         .file(data)
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                 )
                     .andDo(print())
                     .andExpect(status().isBadRequest)
@@ -355,7 +355,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
                 mockMvc.perform(
                     multipart("/api/v1/events/admin")
                         .file(data)
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                 )
                     .andDo(print())
                     .andExpect(status().isBadRequest)
@@ -547,7 +547,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
             fun approveEvent() {
                 mockMvc.perform(
                     patch("/api/v1/events/{eventId}/approve", pendingEvent.id!!)
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                 )
                     .andDo(print())
                     .andExpect(status().isNoContent)
@@ -597,7 +597,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
                     multipart("/api/v1/events/{eventId}", approvedEvent.id!!)
                         .file(data)
                         .with { it.method = "PUT"; it }
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                 )
                     .andDo(print())
                     .andExpect(status().isOk)
@@ -629,7 +629,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
                             )
                         )
                         .with { it.method = "PUT"; it }
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                 ).andDo(print()).andExpect(status().isOk).also {
                     entityManager.flush()
                     entityManager.clear()
@@ -673,7 +673,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
                             )
                         )
                         .with { it.method = "PUT"; it }
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                 ).andDo(print()).andExpect(status().isOk).also {
                     entityManager.flush()
                     entityManager.clear()
@@ -709,7 +709,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
                     multipart("/api/v1/events/{eventId}", 999999)
                         .file(data)
                         .with { it.method = "PUT"; it }
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                 )
                     .andDo(print())
                     .andExpect(status().isNotFound)
@@ -753,7 +753,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
             fun batchDeleteEvents() {
                 mockMvc.perform(
                     delete("/api/v1/events/batch")
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                         .param("eventIds", approvedEvent.id!!.toString(), pendingEvent.id!!.toString())
                 )
                     .andDo(print())
@@ -778,7 +778,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
 
                 mockMvc.perform(
                     delete("/api/v1/events/batch")
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                         .param("eventIds", soloEvent.id!!.toString())
                 )
                     .andDo(print())
@@ -803,7 +803,7 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
 
                 mockMvc.perform(
                     delete("/api/v1/events/batch")
-                        .header("Authorization", authHeader(user.id!!))
+                        .header("Authorization", adminAuthHeader(user.id!!))
                         .param("eventIds", event.id!!.toString())
                 )
                     .andDo(print())

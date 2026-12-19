@@ -61,6 +61,14 @@ management:
 jwt:
   secret: ${JWT_SECRET}
   access-token-validity: ${JWT_VALIDITY}
+  # 관리자 토큰(관리자 로그인으로만 발급) 유효 시간 ms. 사용자 토큰과 따로 짧게 둔다 (기본 12시간)
+  admin-token-validity: ${JWT_ADMIN_VALIDITY:43200000}
+
+# 관리자 로그인 2단계 인증: 신뢰 기기가 아니면 Discord 로 보낸 6자리 코드를 확인해야 한다 (AdminAuthService)
+# 켜져 있으면 discord.webhook.admin-login-code.url 이 필요하고, 없으면 기동하지 않는다
+admin:
+  login-code:
+    enabled: ${ADMIN_LOGIN_CODE_ENABLED:true}
 
 # 운영 도구(서퍼) API 키: "이름:SHA-256(키) hex" 를 쉼표로 잇는다. 비어 있으면 API 키 인증을 쓰지 않는다 (ApiKeyAuthenticator)
 api-keys: ${SERVICE_API_KEYS:}
@@ -84,6 +92,8 @@ discord:
       url: ${DISCORD_ERROR_WEBHOOK_URL}
     admin-login:
       url: ${DISCORD_ADMIN_LOGIN_WEBHOOK_URL:}  # 관리자 로그인 알림. 비어 있으면 보내지 않는다
+    admin-login-code:
+      url: ${DISCORD_ADMIN_LOGIN_CODE_WEBHOOK_URL:}  # 관리자 로그인 인증 코드. 관리자만 볼 수 있는 채널의 웹훅이어야 한다
 
 # Firebase 설정
 firebase:
