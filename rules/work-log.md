@@ -47,6 +47,7 @@
 - 통합(H2): 수집·카드 묶기·마감·다시 열림·상세·DU-IT 행사 합치기, 피드 API(필터·정렬·커서·거리순·400), 상세·숨김 404, 북마크, 기관, 운영 API(권한 403/API 키), AI 정리 주고받기, 합치기·떼어 내기, 알림(사유 우선순위·자격·시군구·기준선·상세 대기·마감 전날·다시 열림·푸시 문구), 구독·알람 API 의 includeVolunteer
 - MySQL 8.0 (`VolunteerFeedMigrationTest`): 운영 V12 스키마(운영 DB 에서 뜬 DDL, 데이터 없음) 위에 V13~V15 를 Flyway 로 올리고 `ddl-auto: validate` 로 컨텍스트가 뜬다. 같은 DB 에서 피드·알림·AI 정리·합치기 쿼리를 돌리고, 모든 enum 컬럼 길이가 가장 긴 enum 이름을 받는지 본다
 - 테스트로 잡은 문제: 1365 한글 깨짐, 회차 제목 키("토요반"·"외래 안내"), 상세 대기 시간 기준, 요일 합치기
+- 릴리스 PR CI(UTC 러너)가 03시 KST 에 봉사 테스트 2개를 떨어뜨렸다. 테스트 인스턴스의 `LocalDateTime.now()` 는 `TimeZoneConfig` 가 기본 시간대를 KST 로 바꾸기 전(UTC)에, 픽스처의 `TODAY` 는 바꾼 뒤에 만들어져 0~9시 KST 에는 날짜가 하루 갈린다. 운영 JVM 처럼 테스트 JVM 도 `user.timezone=Asia/Seoul` 로 띄운다 (build.gradle). `TZ=UTC` 로 전체 테스트 통과 확인
 
 ---
 
