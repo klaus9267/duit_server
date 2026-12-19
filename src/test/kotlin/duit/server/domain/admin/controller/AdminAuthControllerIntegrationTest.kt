@@ -1,8 +1,10 @@
 package duit.server.domain.admin.controller
 
 import duit.server.domain.admin.entity.Admin
+import duit.server.domain.admin.entity.AdminTrustedDevice
 import duit.server.domain.admin.repository.AdminLoginChallengeRepository
 import duit.server.domain.admin.repository.BannedIpRepository
+import duit.server.domain.admin.service.AdminAuthService
 import duit.server.domain.admin.service.AdminLoginSecrets
 import duit.server.domain.user.entity.User
 import duit.server.support.IntegrationTestSupport
@@ -29,6 +31,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers.print
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.time.LocalDateTime
 
 @DisplayName("Admin Auth API 통합 테스트")
 class AdminAuthControllerIntegrationTest : IntegrationTestSupport() {
@@ -229,6 +232,81 @@ class AdminAuthControllerIntegrationTest : IntegrationTestSupport() {
 
             assertEquals(1, bannedIpRepository.findByIpAddress("198.51.100.20")?.failureCount)
             assertNull(bannedIpRepository.findByIpAddress("203.0.113.99"))
+        }
+    }
+
+    @Nested
+    @DisplayName("관리자 계정별 비밀번호 실패 한도")
+    inner class PasswordFailureLimitTests {
+
+        @Autowired
+        private lateinit var bannedIpRepository: BannedIpRepository
+
+        @Autowired
+        private lateinit var transactionManager: PlatformTransactionManager
+
+        private val addresses = (1..AdminAuthService.MAX_PASSWORD_FAILURES + 2).map { "198.51.100.${100 + it}" }
+
+        // 접속 주소별 실패 기록은 REQUIRES_NEW 로 커밋되어 테스트 트랜잭션과 함께 롤백되지 않는다
+        @AfterEach
+        fun cleanUp() {
+            TransactionTemplate(transactionManager).apply {
+                propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW
+            }.executeWithoutResult {
+                addresses.forEach { ip -> bannedIpRepository.findByIpAddress(ip)?.let(bannedIpRepository::delete) }
+            }
+        }
+
+        private fun login(ip: String, password: String, deviceToken: String? = null) =
+            mockMvc.perform(
+                post("/api/v1/admin/auth/login")
+                    .header("X-Forwarded-For", ip)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        objectMapper.writeValueAsString(
+                            mapOf("adminId" to "testadmin", "password" to password, "deviceToken" to deviceToken)
+                        )
+                    )
+            ).andDo(print()).also {
+                entityManager.flush()
+                entityManager.clear()
+            }
+
+        private fun failFromDifferentAddresses() =
+            addresses.take(AdminAuthService.MAX_PASSWORD_FAILURES).forEach { ip ->
+                login(ip, "wrong-password").andExpect(status().isBadRequest)
+            }
+
+        @Test
+        @DisplayName("여러 주소에서 비밀번호가 한도만큼 틀리면 새 주소에서 맞는 비밀번호를 보내도 같은 400 을 준다")
+        fun answersLikeWrongPasswordAfterLimit() {
+            failFromDifferentAddresses()
+
+            login(addresses[AdminAuthService.MAX_PASSWORD_FAILURES], "password1234")
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.message").value("아이디 또는 비밀번호가 일치하지 않습니다"))
+        }
+
+        @Test
+        @DisplayName("한도에 닿아도 인증을 마친 기기에서는 맞는 비밀번호로 로그인한다")
+        fun trustedDeviceStillLogsIn() {
+            entityManager.persist(
+                AdminTrustedDevice(
+                    admin = entityManager.getReference(Admin::class.java, admin.id),
+                    tokenHash = AdminLoginSecrets.hash("trusted-device-token"),
+                    ipAddress = "203.0.113.7",
+                    userAgent = null,
+                    expiresAt = LocalDateTime.now().plusDays(1),
+                )
+            )
+            entityManager.flush()
+            entityManager.clear()
+            failFromDifferentAddresses()
+
+            login(addresses[AdminAuthService.MAX_PASSWORD_FAILURES + 1], "password1234", "trusted-device-token")
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.verificationRequired").value(false))
+                .andExpect(jsonPath("$.accessToken").isString)
         }
     }
 

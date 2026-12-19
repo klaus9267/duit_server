@@ -10,11 +10,10 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
-import org.springframework.http.client.JdkClientHttpRequestFactory
+import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.stereotype.Component
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.RestClient
-import java.net.http.HttpClient
 import java.time.Duration
 import java.time.LocalDate
 
@@ -61,12 +60,18 @@ class VmsRecruitPageClient(
         private val WHITESPACE = Regex("""\s+""")
         private val EMPTY_VALUES = setOf("", "-", "없음", "해당없음")
 
+        /**
+         * HttpURLConnection 으로 읽는다. vms.or.kr 은 keep-alive 로 답하는데, JDK HttpClient 가 그 연결을 다시 쓰면 응답이 오지 않아
+         * 읽기 제한 시간까지 멈춘다 (운영에서 두 번에 한 번, HTTP/1.1·2 모두). HttpURLConnection 은 같은 연결을 문제없이 다시 쓴다.
+         * GET 리다이렉트는 HttpURLConnection 이 따라간다.
+         */
         private fun defaultRestClient(): RestClient = RestClient.builder()
             .baseUrl(BASE_URL)
             .requestFactory(
-                JdkClientHttpRequestFactory(
-                    HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NORMAL).build()
-                ).apply { setReadTimeout(Duration.ofSeconds(20)) }
+                SimpleClientHttpRequestFactory().apply {
+                    setConnectTimeout(Duration.ofSeconds(5))
+                    setReadTimeout(Duration.ofSeconds(20))
+                }
             )
             .build()
 

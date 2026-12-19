@@ -2,6 +2,7 @@ package duit.server.infrastructure.external.discord
 
 import duit.server.domain.event.entity.Event
 import duit.server.infrastructure.external.discord.dto.AdminLoginCodeNotice
+import duit.server.infrastructure.external.discord.dto.AdminLoginLimitNotice
 import duit.server.infrastructure.external.discord.dto.AdminLoginNotice
 import duit.server.infrastructure.external.discord.dto.DiscordEmbed
 import duit.server.infrastructure.external.discord.dto.DiscordField
@@ -183,6 +184,27 @@ class DiscordService(
         }
     }
 
+    /** 관리자 비밀번호 실패가 한도에 닿았다는 알림. 관리자 로그인 알림과 같은 채널로 보낸다 */
+    fun sendAdminLoginLimitNotification(notice: AdminLoginLimitNotice) {
+        if (discordAdminLoginWebhookUrl.isNullOrBlank()) {
+            logger.warn("Discord admin-login webhook URL is not configured. Skipping admin login limit notification.")
+            return
+        }
+
+        CompletableFuture.runAsync {
+            try {
+                restClient.post()
+                    .uri(discordAdminLoginWebhookUrl)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(createAdminLoginLimitMessage(notice))
+                    .retrieve()
+                    .toBodilessEntity()
+            } catch (e: Exception) {
+                logger.error("Failed to send admin login limit notification to Discord", e)
+            }
+        }
+    }
+
     fun isAdminLoginCodeConfigured(): Boolean = !discordAdminLoginCodeWebhookUrl.isNullOrBlank()
 
     /** 관리자 로그인 인증 코드. 관리자만 볼 수 있는 채널의 웹훅이어야 한다. 로그인 응답을 기다리게 하지 않도록 비동기로 보낸다 */
@@ -225,6 +247,28 @@ class DiscordService(
                         DiscordField(name = "User-Agent", value = "```\n${sanitizeUserAgent(notice.userAgent)}\n```", inline = false),
                     ),
                     timestamp = notice.requestedAt.atZone(ZoneId.of("Asia/Seoul")).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+                )
+            )
+        )
+
+    private fun createAdminLoginLimitMessage(notice: AdminLoginLimitNotice): DiscordWebhookMessage =
+        DiscordWebhookMessage(
+            username = "DU-IT Admin Login",
+            embeds = listOf(
+                DiscordEmbed(
+                    title = "⛔ 관리자 비밀번호 실패 한도",
+                    description = """
+                        최근 ${notice.windowMinutes}분 동안 비밀번호가 ${notice.failures}번 틀렸습니다.
+                        이 수가 줄어들 때까지 인증을 마친 기기가 아닌 곳에서는 비밀번호가 맞아도 "아이디 또는 비밀번호가 일치하지 않습니다"로 거절합니다.
+                        인증을 마친 기기에서는 그대로 로그인할 수 있습니다. 본인이 틀린 것이 아니라면 비밀번호를 바꾸세요.
+                    """.trimIndent(),
+                    color = 0xEF4444,
+                    fields = listOf(
+                        DiscordField(name = "관리자 ID", value = "`${notice.adminId}`", inline = true),
+                        DiscordField(name = "마지막 IP", value = "`${notice.lastIp}`", inline = true),
+                        DiscordField(name = "시각", value = notice.occurredAt.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")), inline = true),
+                    ),
+                    timestamp = notice.occurredAt.atZone(ZoneId.of("Asia/Seoul")).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
                 )
             )
         )

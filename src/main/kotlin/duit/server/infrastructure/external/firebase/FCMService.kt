@@ -46,12 +46,7 @@ class FCMService(
             .filterNot { (_, result) -> result.isSuccessful }
             .mapNotNull { (index, result) ->
                 val errorCode = result.exception?.messagingErrorCode
-                log.warn(
-                    "FCM 발송 실패 - token: {}, code: {}, error: {}",
-                    tokens[index].take(20) + "...",
-                    errorCode,
-                    result.exception?.message
-                )
+                log.warn("FCM 발송 실패 - {}/{}번째, code: {}, error: {}", index + 1, tokens.size, errorCode, result.exception?.message)
                 tokens[index].takeIf { errorCode in INVALID_TOKEN_ERRORS }
             }
         log.warn(

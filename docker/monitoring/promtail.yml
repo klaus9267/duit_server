@@ -25,6 +25,13 @@ scrape_configs:
       - source_labels: ['__meta_docker_container_label_com_docker_compose_project']
         target_label: 'project'
     pipeline_stages:
+      # 기기 토큰은 로그에 남기지 않는다 (요청 경로의 /users/device/{token}, FCM 등록 토큰 형식)
+      - replace:
+          expression: '/users/device/([^/\s?"]+)'
+          replace: '***'
+      - replace:
+          expression: '(?:^|[^A-Za-z0-9_-])([A-Za-z0-9_-]{11,}:APA91[A-Za-z0-9_-]{20,})'
+          replace: '***'
       # Spring Boot 애플리케이션 로그 파싱 (duit-server-prod 컨테이너)
       - match:
           selector: '{container="duit-server-prod"}'
@@ -74,6 +81,13 @@ scrape_configs:
           job: syslog
           __path__: /var/log/syslog
     pipeline_stages:
+      # 기기 토큰은 로그에 남기지 않는다 (요청 경로의 /users/device/{token}, FCM 등록 토큰 형식)
+      - replace:
+          expression: '/users/device/([^/\s?"]+)'
+          replace: '***'
+      - replace:
+          expression: '(?:^|[^A-Za-z0-9_-])([A-Za-z0-9_-]{11,}:APA91[A-Za-z0-9_-]{20,})'
+          replace: '***'
       - regex:
           expression: '^(?P<timestamp>\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})\s+(?P<hostname>\S+)\s+(?P<service>\S+):\s*(?P<message>.*)'
       - labels:
