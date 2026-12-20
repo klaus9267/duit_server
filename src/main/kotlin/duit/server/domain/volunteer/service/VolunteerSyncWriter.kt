@@ -32,7 +32,7 @@ class VolunteerSyncWriter(
     private val postingRepository: VolunteerPostingRepository,
     private val centerRepository: VolunteerCenterRepository,
     private val matcher: VolunteerProgramMatcher,
-    private val merger: VolunteerProgramMerger,
+    private val regrouper: VolunteerProgramRegrouper,
     private val aggregator: VolunteerProgramAggregator,
     private val districts: VolunteerDistricts,
 ) {
@@ -54,8 +54,11 @@ class VolunteerSyncWriter(
 
         listings.filter { it.sourceId in existing }.forEach { listing ->
             val posting = existing.getValue(listing.sourceId)
-            if (posting.listHash == listing.hash) return@forEach
             val keys = VolunteerProgramMatcher.Keys.of(listing)
+            if (posting.listHash == listing.hash) {
+                if (posting.rekey(keys.series, keys.title)) touched += posting.program.id!!
+                return@forEach
+            }
             posting.applyListing(listing, keys.series, keys.title, today, now)
             locate(posting, listing, centers)
             VolunteerPostingClassifier.classify(posting, centerOf(listing, centers))
@@ -124,8 +127,7 @@ class VolunteerSyncWriter(
 
     /**
      * 상세를 읽은 결과를 반영한다. 일일 한도에 닿았으면 아무것도 하지 않는다.
-     * 처음 읽은 상세로 다른 출처에 올라온 같은 공고를 찾으면 그 카드와 합친다 (목록만으로는 지역·주소·날짜가 모자라 못 찾은 짝).
-     * 다시 읽을 때는 찾지 않는다 — 관리자가 떼어 낸 공고를 도로 합치지 않는다.
+     * 처음 읽은 상세로 카드를 다시 본다 ([regroup]). 다시 읽을 때는 보지 않는다 — 관리자가 고친 카드를 되돌리지 않는다.
      */
     @Transactional
     fun applyDetail(postingId: Long, result: VolunteerDetailResult, now: LocalDateTime) {
@@ -136,12 +138,24 @@ class VolunteerSyncWriter(
                 posting.applyDetail(result.detail, now.toLocalDate(), now, null)
                 posting.scheduleDetail(nextRefresh(posting, now))
                 VolunteerPostingClassifier.classify(posting, posting.registrantCode?.let(::centerOf))
-                val counterpart = if (firstDetail) matcher.crossSourceProgramFor(posting) else null
-                if (counterpart != null) merger.merge(posting.program, counterpart, now)
-                else aggregator.refresh(listOf(posting.program.id!!), now)
+                if (firstDetail) regroup(posting, now) else aggregator.refresh(listOf(posting.program.id!!), now)
             }
             VolunteerDetailResult.Missing -> posting.failDetail(retryAfterFailure(posting, now))
             VolunteerDetailResult.QuotaExhausted -> Unit
+        }
+    }
+
+    /**
+     * 목록만으로는 지역·주소·날짜가 모자라 잘못 정한 카드를 바로잡는다.
+     * 이름만 닮은 다른 곳과 묶였으면 떼어 내고, 다른 출처에 올라온 같은 공고의 카드가 있으면 그 카드와 합친다.
+     */
+    private fun regroup(posting: VolunteerPosting, now: LocalDateTime) {
+        val misplaced = matcher.misplacedPostings(posting)
+        val program = if (misplaced.isEmpty()) posting.program else regrouper.split(misplaced, now)
+        val counterpart = matcher.crossSourceProgramFor(posting)
+        when {
+            counterpart != null -> regrouper.merge(program, counterpart, now)
+            misplaced.isEmpty() -> aggregator.refresh(listOf(program.id!!), now)
         }
     }
 

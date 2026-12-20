@@ -8,13 +8,15 @@ import java.security.MessageDigest
  *
  * - [titleKey]: 회차 표현(연·월·일, 시각, 요일, n차, 오전반, 방학)과 괄호, 흔한 말(모집, 봉사자)을 지운 제목.
  *   같은 봉사의 회차와 다른 출처에 올린 같은 공고가 같은 값이 된다.
- * - [organizationKey]: 법인 접두어, 괄호, 띄어쓰기, 기호를 지운 기관명.
+ * - [organizationKey]: 법인 접두어, 앞 괄호("(사)", "(재)"), 띄어쓰기, 기호를 지운 기관명.
+ *   뒤 괄호는 지점·시설 이름이라 남긴다 ("다함께돌봄센터(범어)", "천안시다함께돌봄센터(15호점)" 은 서로 다른 곳).
  * - [seriesKey]: 출처 + 등록 기관 + [titleKey]. 같은 출처에서 같은 값이면 한 카드다.
  * - [contentKey]: AI 요약 재사용 키. 기관 + 제목 키 + 회차 표현을 지운 본문.
  * - [addressKey]: 도로명 + 건물번호 ("달서로224-5"). 기관 이름이 다른 두 출처의 같은 공고를 찾는다.
  */
 object VolunteerText {
     private val BRACKETS = Regex("""\[[^]]*]|\([^)]*\)|<[^>]*>|【[^】]*】|「[^」]*」""")
+    private val LEADING_BRACKETS = Regex("""^\s*(?:(?:${BRACKETS.pattern})\s*)+""")
     private val SESSION_PATTERNS = listOf(
         Regex("""\d{2,4}\s*년(도)?"""),
         Regex("""\d{1,2}\s*월"""),
@@ -60,7 +62,8 @@ object VolunteerText {
     }
 
     fun organizationKey(name: String): String {
-        var key = ORGANIZATION_NOISE.replace(BRACKETS.replace(LEADING_NUMBER.replace(name, ""), ""), "")
+        val numbered = LEADING_NUMBER.replace(name, "")
+        var key = ORGANIZATION_NOISE.replace(LEADING_BRACKETS.replace(numbered, "").ifBlank { numbered }, "")
         repeat(2) { key = LEGAL_PREFIX.replace(key, "") }
         key = FOUNDATION_PREFIX.replace(key, "")
         key = HOSPITAL_FOUNDATION_PREFIX.replace(key, "")

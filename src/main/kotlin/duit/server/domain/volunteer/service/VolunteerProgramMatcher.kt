@@ -94,7 +94,7 @@ class VolunteerProgramMatcher(
      */
     fun crossSourceProgramFor(posting: VolunteerPosting): VolunteerProgram? {
         val program = posting.program
-        if (program.event != null || program.hidden || program.categoryOverride != null) return null
+        if (!program.automatic) return null
         if (postingRepository.findAllByProgramIdIn(listOf(program.id!!)).any { it.source != posting.source }) return null
         val subject = Subject.of(posting)
         return postingRepository.findAllByTitleKeyInAndSourceNot(listOf(posting.titleKey), posting.source)
@@ -102,6 +102,21 @@ class VolunteerProgramMatcher(
             .sortedWith(compareBy<VolunteerPosting> { it.status == VolunteerStatus.CLOSED }.thenBy { it.id })
             .firstOrNull { sameProgram(subject, Subject.of(it)) }
             ?.program
+    }
+
+    /**
+     * 상세를 처음 읽은 공고가 목록만 보고 다른 출처 공고와 묶였는데, 이 공고의 회차(같은 출처·같은 회차 키) 중 어느 것도
+     * 그 다른 출처 공고와 같은 곳이 아니면 떼어 낼 회차 공고들 (VMS 목록 지역을 모를 때 이름만 닮은 다른 지점과 묶인 것).
+     * 관리자가 손댄 카드는 그대로 둔다.
+     */
+    fun misplacedPostings(posting: VolunteerPosting): List<VolunteerPosting> {
+        val program = posting.program
+        if (!program.automatic) return emptyList()
+        val siblings = postingRepository.findAllByProgramIdIn(listOf(program.id!!))
+        val others = siblings.filter { it.source != posting.source }.map(Subject::of)
+        val series = siblings.filter { it.source == posting.source && it.seriesKey == posting.seriesKey }
+        val belongs = series.any { mine -> Subject.of(mine).let { subject -> others.any { sameProgram(subject, it) } } }
+        return if (others.isEmpty() || belongs) emptyList() else series
     }
 
     private fun crossSourceMatch(listing: VolunteerListing, key: Keys, candidates: List<VolunteerPosting>): VolunteerProgram? {
@@ -140,6 +155,10 @@ class VolunteerProgramMatcher(
         )
 
     /** 두 날짜가 [CLOSE_DAYS] 일 안이다. 한쪽이라도 모르면 null */
+    /** 관리자가 손대지 않은 카드 (DU-IT 행사가 없고, 숨기거나 분류를 고정하지 않았다) */
+    private val VolunteerProgram.automatic: Boolean
+        get() = event == null && !hidden && categoryOverride == null
+
     private fun close(a: LocalDate?, b: LocalDate?): Boolean? =
         if (a == null || b == null) null else abs(a.toEpochDay() - b.toEpochDay()) <= CLOSE_DAYS
 
