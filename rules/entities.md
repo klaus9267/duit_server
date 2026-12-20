@@ -362,7 +362,9 @@ fun getEvent(@PathVariable id: Long): EventResponseV2 = eventService.getEventDet
 
 - 출처 API·페이지는 수집(`VolunteerSyncService`)만 부른다. 피드·상세 요청은 DB 만 읽는다 (봇이 외부 호출이나 AI 비용을 일으키지 않는다)
 - 카드 값은 공고에서 다시 계산하는 사본이다. 공고·행사·AI 정리를 바꾼 쪽이 `VolunteerProgramAggregator.refresh(programIds)` 를 부른다. 카드를 직접 고치지 않는다 (관리자 숨김·분류 고정만 예외, 그 뒤에도 refresh)
-- 카드 묶기(`VolunteerProgramMatcher`): DU-IT 행사 링크 → 같은 출처 회차(series_key) → 다른 출처 같은 제목(기관이 같고 날짜 45일 안, 또는 시군구·날짜가 가깝고 제목 8자 이상) → 같은 제목의 DU-IT 행사 → 새 카드. 애매하면 묶지 않는다 (관리자 API 로 합친다)
+- 카드 묶기(`VolunteerProgramMatcher`): DU-IT 행사 링크 → 같은 출처 회차(series_key) → 다른 출처 같은 제목(기관이 같고 지점 번호가 다르지 않고 지역이 어긋나지 않고 날짜 45일 안, 또는 기관이 달라도 도로명 주소·지역이 같고 날짜가 가깝다) → 같은 제목의 DU-IT 행사 → 새 카드. 애매하면 묶지 않는다 (관리자 API 로 합친다)
+  - VMS 목록의 지역(areaName)은 실제와 자주 달라 상세를 읽은 뒤에만 쓴다. 목록만으로 못 찾은 짝은 상세를 처음 읽을 때 다시 찾아 합친다 (`crossSourceProgramFor` → `VolunteerProgramMerger`). 상세를 다시 읽을 때는 찾지 않는다 (관리자가 떼어 낸 공고를 도로 합치지 않는다)
+  - 카드 합치기는 `VolunteerProgramMerger` 하나로 한다 (관리자 합치기와 자동 합치기). 이미 알린 카드를 합치면 합친 카드도 알린 것으로 둔다
 - 목록에서 빠진 공고는 목록을 빠짐없이 읽었을 때만 마감한다. 읽은 수가 지금 모집 중의 절반도 안 되면 마감하지 않고 Discord 로 알린다
 - 기관 수·카드 수 같은 집계는 일괄 UPDATE 로 바꾼다. 같은 트랜잭션에서 엔티티를 다시 쓰면 `@DynamicUpdate` 로 바뀐 칸만 쓴다
 - 분류 규칙을 바꾸면 `VolunteerClassifier.VERSION` 을 올린다. STATUS 작업(10분마다)이 예전 버전으로 분류한 공고를 마감 전 공고부터 500건씩, 한 번에 10조각까지 다시 분류한다

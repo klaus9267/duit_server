@@ -11,6 +11,7 @@ import java.security.MessageDigest
  * - [organizationKey]: 법인 접두어, 괄호, 띄어쓰기, 기호를 지운 기관명.
  * - [seriesKey]: 출처 + 등록 기관 + [titleKey]. 같은 출처에서 같은 값이면 한 카드다.
  * - [contentKey]: AI 요약 재사용 키. 기관 + 제목 키 + 회차 표현을 지운 본문.
+ * - [addressKey]: 도로명 + 건물번호 ("달서로224-5"). 기관 이름이 다른 두 출처의 같은 공고를 찾는다.
  */
 object VolunteerText {
     private val BRACKETS = Regex("""\[[^]]*]|\([^)]*\)|<[^>]*>|【[^】]*】|「[^」]*」""")
@@ -45,6 +46,8 @@ object VolunteerText {
     private val FOUNDATION_PREFIX = Regex("""^[가-힣]{1,8}의료재단(?=[가-힣]{2,})""")
     private val HOSPITAL_FOUNDATION_PREFIX = Regex("""^[가-힣]{1,10}(재단|법인)(?=[가-힣]*병원)""")
     private val ORGANIZATION_NOISE = Regex("""[^가-힣A-Za-z0-9]""")
+    private val BRANCH = Regex("""(\d+)\s?호점""")
+    private val ROAD_ADDRESS = Regex("""([가-힣0-9]+(?:로|길)(?:\s?\d+번?[가-힣]?길)?)\s?(\d+(?:-\d+)?)(?![\dA-Za-z가-힣])""")
     private val NUMERIC_ENTITY = Regex("""&#(\d+);""")
     private val EMAIL = Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}""")
 
@@ -76,6 +79,17 @@ object VolunteerText {
         if (keyA.length < 2 || keyB.length < 2) return false
         return keyA == keyB || keyA.contains(keyB) || keyB.contains(keyA)
     }
+
+    /** 두 기관 이름 묶음이 서로 다른 지점이다 ("돌봄센터 13호점" ≠ "돌봄센터(15호점)"). 한쪽이라도 지점 번호가 없으면 false */
+    fun differentBranch(a: Collection<String>, b: Collection<String>): Boolean {
+        val branchesA = a.flatMap { name -> BRANCH.findAll(name).map { it.groupValues[1] } }.toSet()
+        val branchesB = b.flatMap { name -> BRANCH.findAll(name).map { it.groupValues[1] } }.toSet()
+        return branchesA.isNotEmpty() && branchesB.isNotEmpty() && branchesA.intersect(branchesB).isEmpty()
+    }
+
+    /** 주소·장소 글에서 처음 나오는 도로명 주소 (도로명 + 건물번호, 띄어쓰기 없이). 없으면 null */
+    fun addressKey(text: String?): String? =
+        text?.let(ROAD_ADDRESS::find)?.let { "${it.groupValues[1]}${it.groupValues[2]}".filterNot(Char::isWhitespace) }
 
     /**
      * AI 요약 재사용 키. 회차마다 바뀌는 날짜·시각·요일을 지운 본문으로 만든다.
