@@ -3,6 +3,7 @@ package duit.server.domain.volunteer.service
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
 import duit.server.domain.job.entity.WorkRegion
+import duit.server.domain.volunteer.dto.source.VolunteerDetail
 import duit.server.domain.volunteer.dto.source.VolunteerDetailResult
 import duit.server.domain.volunteer.dto.source.VolunteerListing
 import duit.server.domain.volunteer.entity.VolunteerCategory
@@ -49,6 +50,12 @@ class VolunteerSyncIntegrationTest : IntegrationTestSupport() {
 
     private fun programOf(source: VolunteerSource, id: String): VolunteerProgram =
         programRepository.findWithOrganizationById(posting(source, id).program.id!!)!!
+
+    private fun readFirstDetail(vmsId: String, detail: VolunteerDetail) {
+        writer.applyDetail(posting(VolunteerSource.VMS, vmsId).id!!, VolunteerDetailResult.Found(detail), now)
+        entityManager.flush()
+        entityManager.clear()
+    }
 
     private fun sync(vararg listings: VolunteerListing) {
         listings.groupBy { it.source }.values.forEach { writer.applyListings(it, now) }
@@ -174,6 +181,51 @@ class VolunteerSyncIntegrationTest : IntegrationTestSupport() {
             assertThat(program.sources).containsExactlyInAnyOrder(VolunteerSource.V1365, VolunteerSource.VMS)
             assertThat(program.alertedAt).isEqualTo(now.minusHours(1))
             assertThat(programRepository.findById(vmsProgramId)).isEmpty
+        }
+
+        @Test
+        fun `목록만 보고 묶인 VMS 공고가 상세에서 다른 지역이면 떼어 낸다`() {
+            sync(v1365("1", title = "아동 돌봄 보조", organization = "행복지역아동센터", region = WorkRegion.GYEONGGI, sigungu = "부천시"))
+            sync(vms("500", title = "아동 돌봄 보조", organization = "행복지역아동센터", region = WorkRegion.SEOUL))
+            val programId = posting(VolunteerSource.V1365, "1").program.id!!
+            assertThat(posting(VolunteerSource.VMS, "500").program.id).isEqualTo(programId)
+
+            readFirstDetail("500", detail(region = WorkRegion.BUSAN, sigungu = "강서구", address = "부산 강서구 명지국제5로 60"))
+
+            assertThat(posting(VolunteerSource.VMS, "500").program.id).isNotEqualTo(programId)
+            assertThat(programOf(VolunteerSource.V1365, "1").sources).containsExactly(VolunteerSource.V1365)
+            assertThat(programOf(VolunteerSource.VMS, "500").sources).containsExactly(VolunteerSource.VMS)
+        }
+
+        @Test
+        fun `회차 공고는 상세를 다 읽어 모두 다른 곳으로 나와야 함께 떼어 낸다`() {
+            sync(v1365("1", title = "아동 돌봄 보조", organization = "행복지역아동센터", region = WorkRegion.GYEONGGI, sigungu = "부천시"))
+            sync(
+                vms("500", title = "아동 돌봄 보조 (오전)", organization = "행복지역아동센터", region = WorkRegion.SEOUL),
+                vms("501", title = "아동 돌봄 보조 (오후)", organization = "행복지역아동센터", region = WorkRegion.SEOUL),
+            )
+            val programId = posting(VolunteerSource.V1365, "1").program.id!!
+            val busan = detail(region = WorkRegion.BUSAN, sigungu = "강서구", address = "부산 강서구 명지국제5로 60")
+
+            readFirstDetail("500", busan)
+            assertThat(posting(VolunteerSource.VMS, "500").program.id).isEqualTo(programId)
+
+            readFirstDetail("501", busan)
+            val moved = posting(VolunteerSource.VMS, "500").program.id
+            assertThat(moved).isNotEqualTo(programId)
+            assertThat(posting(VolunteerSource.VMS, "501").program.id).isEqualTo(moved)
+            assertThat(programOf(VolunteerSource.V1365, "1").sources).containsExactly(VolunteerSource.V1365)
+        }
+
+        @Test
+        fun `키 규칙이 바뀌면 목록 값이 같아도 키를 고쳐 다음 회차가 같은 카드를 찾는다`() {
+            sync(v1365("1"))
+            entityManager.createNativeQuery("UPDATE volunteer_postings SET series_key = 'V1365|옛키|옛제목'").executeUpdate()
+
+            sync(v1365("1"), v1365("2"))
+
+            assertThat(posting(VolunteerSource.V1365, "1").seriesKey).isNotEqualTo("V1365|옛키|옛제목")
+            assertThat(posting(VolunteerSource.V1365, "2").program.id).isEqualTo(posting(VolunteerSource.V1365, "1").program.id)
         }
 
         @Test
