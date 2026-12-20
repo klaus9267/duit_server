@@ -11,12 +11,10 @@ import duit.server.domain.volunteer.entity.VolunteerProgram
 import duit.server.domain.volunteer.entity.VolunteerSource
 import duit.server.domain.volunteer.entity.VolunteerStatus
 import duit.server.domain.volunteer.entity.VolunteerSyncTask
-import duit.server.domain.volunteer.repository.VolunteerBookmarkRepository
 import duit.server.domain.volunteer.repository.VolunteerPostingRepository
 import duit.server.domain.volunteer.repository.VolunteerProgramRepository
 import duit.server.domain.volunteer.service.classify.VolunteerText
 import jakarta.annotation.PreDestroy
-import jakarta.persistence.EntityManager
 import jakarta.persistence.EntityNotFoundException
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -34,13 +32,12 @@ import java.util.concurrent.Executors
 class VolunteerAdminService(
     private val programRepository: VolunteerProgramRepository,
     private val postingRepository: VolunteerPostingRepository,
-    private val bookmarkRepository: VolunteerBookmarkRepository,
     private val organizations: VolunteerOrganizations,
     private val aggregator: VolunteerProgramAggregator,
     private val states: VolunteerSyncStates,
     private val quota: ExternalApiQuota,
     private val syncService: VolunteerSyncService,
-    private val entityManager: EntityManager,
+    private val merger: VolunteerProgramMerger,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -101,29 +98,8 @@ class VolunteerAdminService(
     @Transactional
     fun merge(sourceId: Long, targetId: Long): VolunteerAdminProgramResponse {
         require(sourceId != targetId) { "같은 카드끼리는 합칠 수 없습니다" }
-        val source = program(sourceId)
-        val target = program(targetId)
-        check(source.event == null || target.event == null) { "두 카드 모두 DU-IT 행사가 있어 합칠 수 없습니다" }
-
-        val sourceOrganizationId = source.organization.id!!
-        source.event?.let { event ->
-            source.detachEvent()
-            entityManager.flush()
-            target.attachEvent(event)
-        }
-        postingRepository.findAllByProgramIdIn(listOf(sourceId)).forEach { it.moveTo(target) }
-        entityManager.flush()
-
-        // 아래 일괄 수정은 영속성 컨텍스트를 비운다 — 이 뒤로는 카드를 다시 읽는다
-        bookmarkRepository.deleteAllByIdInBatch(bookmarkRepository.findOverlappingIds(sourceId, targetId))
-        bookmarkRepository.moveAll(source, target)
-        programRepository.deleteById(sourceId)
-        entityManager.flush()
-
-        aggregator.refresh(listOf(targetId))
-        val merged = program(targetId)
-        organizations.refreshCounts(listOf(merged.organization.id!!, sourceOrganizationId))
-        return VolunteerAdminProgramResponse.from(merged)
+        merger.merge(program(sourceId), program(targetId))
+        return VolunteerAdminProgramResponse.from(program(targetId))
     }
 
     /** 공고 한 건을 새 카드로 떼어 낸다 (잘못 묶인 경우). 같은 회차 키의 다음 공고는 새 카드로 간다 */

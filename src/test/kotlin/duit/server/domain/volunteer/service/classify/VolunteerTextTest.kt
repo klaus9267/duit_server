@@ -53,6 +53,24 @@ class VolunteerTextTest {
         }
 
         @Test
+        fun `지점 번호가 서로 다르면 다른 지점`() {
+            assertThat(VolunteerText.differentBranch(listOf("천안시다함께돌봄센터13호점"), listOf("천안시다함께돌봄센터(15호점)"))).isTrue()
+            assertThat(VolunteerText.differentBranch(listOf("마포구4호점우리동네키움센터"), listOf("(사)행복창조 마포구4호점우리동네키움센터"))).isFalse()
+            assertThat(VolunteerText.differentBranch(listOf("다함께돌봄센터"), listOf("강서구다함께돌봄센터 5호점"))).isFalse()
+        }
+
+        @Test
+        fun `도로명 주소 키는 도로명과 건물번호`() {
+            assertThat(VolunteerText.addressKey("대구광역시 서구 달서로 224-5, 3층 사랑의빵나눔터")).isEqualTo("달서로224-5")
+            assertThat(VolunteerText.addressKey("대구 서구 달서로 224-5 (비산동) 3층")).isEqualTo("달서로224-5")
+            assertThat(VolunteerText.addressKey("경기도 수원시 장안구 정자천로134번길 34 (정자동)")).isEqualTo("정자천로134번길34")
+            assertThat(VolunteerText.addressKey("대구제2빙상장(대구 동구 이노밸리로 36길 7)")).isEqualTo("이노밸리로36길7")
+            assertThat(VolunteerText.addressKey("사랑의빵나눔터 지도보기")).isNull()
+            assertThat(VolunteerText.addressKey("세종대로 3층")).isNull()
+            assertThat(VolunteerText.addressKey(null)).isNull()
+        }
+
+        @Test
         fun `회차 키는 출처·기관·제목 키를 잇는다`() {
             assertThat(VolunteerText.seriesKey(VolunteerSource.VMS, "서울대학교병원", "[12월] 외래 안내 봉사"))
                 .isEqualTo("VMS|서울대병원|외래안내")
