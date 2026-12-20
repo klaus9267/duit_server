@@ -25,6 +25,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Import
+import org.springframework.test.annotation.DirtiesContext
 import org.springframework.test.context.TestPropertySource
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -55,6 +56,8 @@ import org.springframework.transaction.support.TransactionTemplate
     ]
 )
 @Import(ScriptedLlmConfig::class)
+// 이 클래스만 쓰는 설정이라 끝나면 컨텍스트를 닫아 메모리를 돌려준다
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @DisplayName("AI 비서 컨텍스트 창")
 class AssistantContextBudgetIntegrationTest : IntegrationTestSupport() {
 

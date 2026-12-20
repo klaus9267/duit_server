@@ -114,6 +114,8 @@ tasks.named('test') {
     // 운영 JVM 처럼(-Duser.timezone=Asia/Seoul) 처음부터 한국 시간으로 띄운다.
     // UTC 러너에서 TimeZoneConfig 가 뜨기 전에 만든 테스트 값과 뜬 뒤의 값이 0~9시 사이에 날짜가 갈린다.
     systemProperty 'user.timezone', 'Asia/Seoul'
+    // 설정이 다른 스프링 컨텍스트(테스트 컨테이너 MySQL, AI 비서 등)가 캐시에 여럿 남는다. 기본 512MB 로는 큰 업로드 테스트에서 힙이 모자란다
+    maxHeapSize = '1g'
     // 스크립트 엔진(QuickJS→WASM→JVM 바이트코드)은 거대한 생성 코드라 계측을 붙이면 수십 배 느려져 시간 제한 테스트가 깨진다
     jacoco {
         excludes = ['io.roastedroot.*', 'run.endive.*']
