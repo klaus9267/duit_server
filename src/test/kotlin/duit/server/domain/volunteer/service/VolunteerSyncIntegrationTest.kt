@@ -2,7 +2,6 @@ package duit.server.domain.volunteer.service
 
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
-import duit.server.domain.event.entity.EventType
 import duit.server.domain.volunteer.dto.source.VolunteerDetailResult
 import duit.server.domain.volunteer.dto.source.VolunteerListing
 import duit.server.domain.volunteer.entity.VolunteerCategory
@@ -259,7 +258,7 @@ class VolunteerSyncIntegrationTest : IntegrationTestSupport() {
             TestFixtures.event(
                 title = title,
                 uri = uri,
-                eventType = EventType.VOLUNTEER,
+                eventType = "VOLUNTEER",
                 status = EventStatus.RECRUITING,
                 statusGroup = EventStatusGroup.ACTIVE,
                 recruitmentStartAt = now.minusDays(1),

@@ -3,7 +3,6 @@ package duit.server.domain.event.controller
 import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
-import duit.server.domain.event.entity.EventType
 import duit.server.domain.host.entity.Host
 import duit.server.domain.user.entity.User
 import duit.server.support.IntegrationTestSupport
@@ -49,7 +48,7 @@ class EventWithoutPeriodIntegrationTest : IntegrationTestSupport() {
             recruitmentStartAt = now.minusDays(3),
             recruitmentEndAt = now.plusDays(10),
             status = EventStatus.RECRUITING,
-            eventType = EventType.CONTEST,
+            eventType = "CONTEST",
         )
         conference = persistEvent(
             title = "행사기간있음 학술대회",
@@ -57,7 +56,7 @@ class EventWithoutPeriodIntegrationTest : IntegrationTestSupport() {
             endAt = now.plusDays(21),
             recruitmentEndAt = now.plusDays(5),
             status = EventStatus.RECRUITING,
-            eventType = EventType.CONFERENCE,
+            eventType = "CONFERENCE",
         )
         entityManager.flush()
         entityManager.clear()
@@ -70,7 +69,7 @@ class EventWithoutPeriodIntegrationTest : IntegrationTestSupport() {
         recruitmentStartAt: LocalDateTime? = null,
         recruitmentEndAt: LocalDateTime?,
         status: EventStatus,
-        eventType: EventType,
+        eventType: String,
     ): Event = TestFixtures.event(
         title = title,
         startAt = startAt,
@@ -221,26 +220,26 @@ class EventWithoutPeriodIntegrationTest : IntegrationTestSupport() {
                 startAt = null, endAt = null,
                 recruitmentStartAt = LocalDateTime.of(2031, 10, 20, 9, 0),
                 recruitmentEndAt = LocalDateTime.of(2031, 11, 5, 23, 59),
-                status = EventStatus.RECRUITING, eventType = EventType.CONTEST,
+                status = EventStatus.RECRUITING, eventType = "CONTEST",
             )
             val novemberEvent = persistEvent(
                 title = "11/10 학술대회",
                 startAt = LocalDateTime.of(2031, 11, 10, 9, 0), endAt = null,
                 recruitmentEndAt = null,
-                status = EventStatus.EVENT_WAITING, eventType = EventType.CONFERENCE,
+                status = EventStatus.EVENT_WAITING, eventType = "CONFERENCE",
             )
             val deadlineOnly = persistEvent(
                 title = "11/20 마감",
                 startAt = null, endAt = null,
                 recruitmentEndAt = LocalDateTime.of(2031, 11, 20, 18, 0),
-                status = EventStatus.RECRUITING, eventType = EventType.SUPPORTERS,
+                status = EventStatus.RECRUITING, eventType = "SUPPORTERS",
             )
             val december = persistEvent(
                 title = "12월 모집",
                 startAt = null, endAt = null,
                 recruitmentStartAt = LocalDateTime.of(2031, 12, 1, 9, 0),
                 recruitmentEndAt = LocalDateTime.of(2031, 12, 10, 18, 0),
-                status = EventStatus.RECRUITMENT_WAITING, eventType = EventType.CONTEST,
+                status = EventStatus.RECRUITMENT_WAITING, eventType = "CONTEST",
             )
             listOf(octoberToNovember, novemberEvent, deadlineOnly, december).forEach {
                 entityManager.persist(TestFixtures.bookmark(user = admin, event = it))

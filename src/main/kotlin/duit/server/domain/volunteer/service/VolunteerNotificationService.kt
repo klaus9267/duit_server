@@ -54,6 +54,7 @@ class VolunteerNotificationService(
     private val alarmRepository: AlarmRepository,
     private val pushSender: SubscriptionPushSender,
     private val quietHours: PushQuietHours,
+    private val subscriptionLabels: SubscriptionLabels,
 ) {
     /** 처음 알림을 켤 때: 이미 있는 카드는 새 카드가 아니므로 알린 것으로만 둔다 */
     @Transactional
@@ -123,7 +124,7 @@ class VolunteerNotificationService(
                             user = subscription.user,
                             volunteerProgram = program,
                             type = subscription.type.toAlarmType(),
-                            subscriptionLabel = SubscriptionLabels.of(subscription),
+                            subscriptionLabel = subscriptionLabels.of(subscription),
                         )
                         reopened -> previous.maxBy { it.createdAt }.apply { raiseAgain(now) }
                         else -> null

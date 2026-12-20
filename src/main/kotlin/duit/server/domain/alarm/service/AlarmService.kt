@@ -12,6 +12,8 @@ import duit.server.domain.common.dto.pagination.PageInfo
 import duit.server.domain.common.dto.pagination.PageResponse
 import duit.server.domain.event.entity.Event
 import duit.server.domain.event.repository.EventRepository
+import duit.server.domain.eventtype.service.EventTypeCatalog
+import duit.server.domain.eventtype.service.EventTypeSnapshot
 import duit.server.infrastructure.external.firebase.FCMService
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.data.domain.PageRequest
@@ -27,6 +29,7 @@ class AlarmService(
     private val alarmRepository: AlarmRepository,
     private val bookmarkRepository: BookmarkRepository,
     private val securityUtil: SecurityUtil,
+    private val eventTypeCatalog: EventTypeCatalog,
 ) {
 
     /**
@@ -42,7 +45,8 @@ class AlarmService(
         } else {
             alarmRepository.findByUserIdAndEventIsNotNull(currentUserId, param.toPageable())
         }
-        val alarmResponses = alarms.content.map { AlarmResponse.from(it) }
+        val types = eventTypesOf(alarms.content)
+        val alarmResponses = alarms.content.map { AlarmResponse.from(it, types) }
 
         return PageResponse(
             content = alarmResponses,
@@ -62,11 +66,16 @@ class AlarmService(
             param.isRead != null -> alarmRepository.findByUserIdAndIsReadAndVolunteerProgramIsNull(currentUserId, param.isRead, pageable)
             else -> alarmRepository.findByUserIdAndVolunteerProgramIsNull(currentUserId, pageable)
         }
+        val types = eventTypesOf(alarms.content)
         return PageResponse(
-            content = alarms.content.map { AlarmResponseV2.from(it) },
+            content = alarms.content.map { AlarmResponseV2.from(it, types) },
             pageInfo = PageInfo.from(alarms),
         )
     }
+
+    /** 알람의 행사 유형 이름을 한 번에 찾는다 */
+    private fun eventTypesOf(alarms: List<Alarm>): EventTypeSnapshot =
+        eventTypeCatalog.snapshotContaining(alarms.mapNotNullTo(HashSet()) { it.event?.eventType })
 
     /**
      * 단일 알람 읽음 처리

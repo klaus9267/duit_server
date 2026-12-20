@@ -2,6 +2,7 @@ package duit.server.domain.alarm.dto
 
 import duit.server.domain.alarm.entity.Alarm
 import duit.server.domain.alarm.entity.AlarmType
+import duit.server.domain.eventtype.service.EventTypeSnapshot
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.LocalDateTime
 
@@ -35,10 +36,10 @@ data class AlarmResponseV2(
     val createdAt: LocalDateTime,
 ) {
     companion object {
-        fun from(alarm: Alarm): AlarmResponseV2 = AlarmResponseV2(
+        fun from(alarm: Alarm, types: EventTypeSnapshot): AlarmResponseV2 = AlarmResponseV2(
             id = alarm.id!!,
             type = alarm.type,
-            target = AlarmTargetResponseFactory.from(alarm),
+            target = AlarmTargetResponseFactory.from(alarm, types),
             isRead = alarm.isRead,
             subscriptionLabel = alarm.subscriptionLabel,
             createdAt = alarm.createdAt,

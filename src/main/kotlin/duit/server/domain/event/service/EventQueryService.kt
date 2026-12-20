@@ -6,7 +6,9 @@ import duit.server.domain.common.dto.pagination.EventCursor
 import duit.server.domain.common.dto.pagination.encode
 import duit.server.domain.event.dto.EventCursorPaginationParam
 import duit.server.domain.event.dto.EventResponseV2
+import duit.server.domain.event.entity.Event
 import duit.server.domain.event.repository.EventRepository
+import duit.server.domain.eventtype.service.EventTypeCatalog
 import jakarta.persistence.EntityNotFoundException
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Service
@@ -30,14 +32,15 @@ import java.time.YearMonth
 @Service
 @Transactional(readOnly = true)
 class EventQueryService(
-    private val eventRepository: EventRepository
+    private val eventRepository: EventRepository,
+    private val eventTypeCatalog: EventTypeCatalog,
 ) {
 
     /**
      * 캐시 가능한 행사 목록 조회 (북마크 정보 미포함)
      *
      * cacheResolver = "eventCacheResolver" 로 필드별 TTL 선택
-     * key = param.cacheKey 로 field/status/types/size/cursor 조합 식별
+     * key = param.cacheKey 로 field/status/types/size/cursor 조합 식별. 유형 필터는 EventService 가 코드로 바꿔 넘긴다
      */
     @Cacheable(cacheResolver = "eventCacheResolver", key = "#param.cacheKey()")
     fun findEvents(param: EventCursorPaginationParam): CursorPageResponse<EventResponseV2> = findPage(param, null)
@@ -48,7 +51,7 @@ class EventQueryService(
 
     /** 행사 상세 — 행사·주최·조회수를 SQL 1개로 (performance D-026) */
     fun findEventDetail(eventId: Long): EventResponseV2 =
-        eventRepository.findWithHostById(eventId)?.let { EventResponseV2.from(it) }
+        eventRepository.findWithHostById(eventId)?.let { toResponses(listOf(it)).single() }
             ?: throw EntityNotFoundException("Event을(를) 찾을 수 없습니다: $eventId")
 
     /**
@@ -57,7 +60,7 @@ class EventQueryService(
      */
     @Cacheable(cacheNames = [CALENDAR_CACHE], key = "#month.toString()")
     fun findCalendarEvents(month: YearMonth): List<EventResponseV2> =
-        eventRepository.findCalendarEvents(month).map { EventResponseV2.from(it) }
+        toResponses(eventRepository.findCalendarEvents(month))
 
     private fun findPage(param: EventCursorPaginationParam, currentUserId: Long?): CursorPageResponse<EventResponseV2> {
         param.cursor?.let { EventCursor.decode(it, param.field) }
@@ -72,13 +75,20 @@ class EventQueryService(
         } else null
 
         return CursorPageResponse(
-            content = actualEvents.map { EventResponseV2.from(it) },
+            content = toResponses(actualEvents),
             pageInfo = CursorPageInfo(
                 hasNext = hasNext,
                 nextCursor = nextCursor,
                 pageSize = actualEvents.size
             )
         )
+    }
+
+    /** 유형 이름·옛 앱용 유형은 메모리의 유형 목록에서 찾는다 (행사마다 조회하지 않는다) */
+    private fun toResponses(events: List<Event>): List<EventResponseV2> {
+        if (events.isEmpty()) return emptyList()
+        val types = eventTypeCatalog.snapshotContaining(events.mapTo(HashSet()) { it.eventType })
+        return events.map { EventResponseV2.from(it, types) }
     }
 
     companion object {

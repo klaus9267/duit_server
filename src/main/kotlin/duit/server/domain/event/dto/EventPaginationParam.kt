@@ -2,7 +2,6 @@ package duit.server.domain.event.dto
 
 import duit.server.domain.common.dto.pagination.PaginationField
 import duit.server.domain.common.dto.pagination.PaginationParam
-import duit.server.domain.event.entity.EventType
 import io.swagger.v3.oas.annotations.media.Schema
 import org.springframework.data.domain.Sort
 
@@ -19,8 +18,11 @@ data class EventPaginationParam(
     @field:Schema(description = "정렬 필드", defaultValue = "ID")
     override val field: PaginationField = PaginationField.CREATED_AT,
 
-    @field:Schema(description = "행사 종류 null 입력 시 전체 행사 조회")
-    val type: List<EventType>?,
+    @field:Schema(description = "[Deprecated: typeCodes 사용] 옛 앱의 행사 유형 필터. 옛 앱에서 이 유형으로 보이는 행사도 함께 나온다. null 이면 전체", deprecated = true)
+    val type: List<String>?,
+
+    @field:Schema(description = "행사 유형 코드 필터 (GET /api/v1/event-types 의 code). 고른 유형만 나온다")
+    val typeCodes: List<String>? = null,
 
     @field:Schema(description = "주최")
     val hostId: Long?,
@@ -29,14 +31,16 @@ data class EventPaginationParam(
     val searchKeyword: String?
 
 ) : PaginationParam(page, size, sortDirection, field) {
+    /** [eventTypes]: [type]·[typeCodes] 를 EventTypeResolver.filter 로 바꾼 코드 (null 이면 전체) */
     fun toFilter(
         currentUserId: Long?,
+        eventTypes: Collection<String>?,
         excludePending: Boolean = true,
         isBookmarked: Boolean = false,
         includeFinished: Boolean = false
     ): EventSearchFilter {
         return EventSearchFilter(
-            eventTypes = this.type,
+            eventTypes = eventTypes?.toList(),
             hostId = this.hostId,
             excludePending = excludePending,
             isBookmarked = isBookmarked,

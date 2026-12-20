@@ -3,7 +3,7 @@ package duit.server.domain.event.repository
 import duit.server.domain.event.dto.EventSearchFilter
 import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
-import duit.server.domain.event.entity.EventType
+import duit.server.domain.eventtype.repository.EventTypeUsage
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.EntityGraph
@@ -98,7 +98,13 @@ interface EventRepository : JpaRepository<Event, Long>, EventRepositoryCustom {
     fun findAllByIdInAndThumbnailNotNull(ids: List<Long>): List<Event>
 
     /** 봉사 피드에 옮길 행사 (승인된 봉사 행사) */
-    fun findAllByEventTypeAndStatusNot(eventType: EventType, status: EventStatus): List<Event>
+    fun findAllByEventTypeAndStatusNot(eventType: String, status: EventStatus): List<Event>
+
+    /** 유형별 행사 수 (승인 대기 포함). 유형 관리 화면과 삭제 가능 여부에 쓴다 */
+    @Query("SELECT e.eventType AS code, COUNT(e) AS count FROM Event e GROUP BY e.eventType")
+    fun countGroupByEventType(): List<EventTypeUsage>
+
+    fun countByEventType(eventType: String): Long
 
     @Query(
         """

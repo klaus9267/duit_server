@@ -2,7 +2,7 @@ package duit.server.util
 
 import duit.server.domain.admin.entity.Admin
 import duit.server.domain.admin.repository.AdminRepository
-import duit.server.domain.event.entity.EventType
+import duit.server.domain.eventtype.entity.LegacyEventType
 import duit.server.domain.event.repository.EventRepository
 import duit.server.domain.user.entity.ProviderType
 import duit.server.domain.user.entity.User
@@ -36,7 +36,7 @@ class DummyDataGenerator(
         private const val HOST_COUNT = 10_000
         private const val EVENT_COUNT = 1_000_000
         private const val NULL_PROBABILITY = 0.3 // 30% null
-        private val EVENT_TYPES = EventType.values()
+        private val EVENT_TYPES = LegacyEventType.entries
         private val SAMPLE_TITLES = listOf(
             "Spring Boot 세미나", "JPA 워크숍", "Kotlin 컨퍼런스", "Docker 튜토리얼",
             "React 개발자 모임", "Vue.js 스터디", "Node.js 해커톤", "Python 강의",

@@ -3,6 +3,7 @@ package duit.server.domain.alarm.dto
 import duit.server.domain.alarm.entity.Alarm
 import duit.server.domain.alarm.entity.AlarmType
 import duit.server.domain.event.dto.EventResponse
+import duit.server.domain.eventtype.service.EventTypeSnapshot
 import java.time.LocalDateTime
 
 /**
@@ -17,13 +18,13 @@ data class AlarmResponse(
     val createdAt: LocalDateTime
 ) {
     companion object {
-        fun from(alarm: Alarm): AlarmResponse {
+        fun from(alarm: Alarm, types: EventTypeSnapshot): AlarmResponse {
             val event = alarm.event
                 ?: error("AlarmResponse(V1) 은 event 알람만 변환 가능합니다 — alarmId=${alarm.id}")
             return AlarmResponse(
                 id = alarm.id!!,
                 type = alarm.type,
-                event = EventResponse.from(event),
+                event = EventResponse.from(event, types),
                 isRead = alarm.isRead,
                 createdAt = alarm.createdAt
             )
