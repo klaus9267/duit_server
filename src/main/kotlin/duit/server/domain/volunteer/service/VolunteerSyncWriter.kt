@@ -157,7 +157,7 @@ class VolunteerSyncWriter(
     /** 분류 규칙이 바뀐 뒤([VolunteerClassifier.VERSION]) 예전 규칙으로 분류한 공고를 다시 분류한다 */
     @Transactional
     fun reclassifyOutdated(now: LocalDateTime, limit: Int = RECLASSIFY_CHUNK_SIZE): Int {
-        val postings = postingRepository.findAllByClassifierVersionLessThanOrderByIdAsc(VolunteerClassifier.VERSION, PageRequest.of(0, limit))
+        val postings = postingRepository.findOutdatedClassifications(VolunteerClassifier.VERSION, VolunteerStatus.CLOSED, PageRequest.of(0, limit))
         if (postings.isEmpty()) return 0
         val centers = centerRepository.findAllByCenterCodeIn(postings.mapNotNull { it.registrantCode }.distinct())
             .associateBy { it.centerCode }

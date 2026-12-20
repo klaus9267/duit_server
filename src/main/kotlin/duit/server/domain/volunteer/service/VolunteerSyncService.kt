@@ -109,13 +109,16 @@ class VolunteerSyncService(
             VolunteerSyncTask.VMS_LIST -> applyBatch(vmsClient.fetchOpen(now.toLocalDate()), reconcile = true)
             VolunteerSyncTask.VMS_CLOSED -> applyBatch(vmsClient.fetchClosed(closedSince(now), now.toLocalDate()), reconcile = false)
             VolunteerSyncTask.VMS_DETAIL -> readDetails(VolunteerSource.VMS) { vmsPageClient.fetchDetail(it) }
-            VolunteerSyncTask.STATUS -> "statusChanged=${writer.refreshStatuses(now)}, reclassified=${writer.reclassifyOutdated(now)}, " +
+            VolunteerSyncTask.STATUS -> "statusChanged=${writer.refreshStatuses(now)}, reclassified=${reclassifyOutdated(now)}, " +
                 "orphanSummaries=${enrichments.deleteOrphans(now.minus(ORPHAN_SUMMARY_RETENTION))}"
             VolunteerSyncTask.NOTIFY ->
                 if (states.all()[VolunteerSyncTask.NOTIFY]?.lastSucceededAt == null) "baseline=${notifications.baseline(now)}"
                 else notifications.notifyOpenedPrograms(now).toString()
         }
     }
+
+    private fun reclassifyOutdated(now: LocalDateTime): Int =
+        generateSequence { writer.reclassifyOutdated(now).takeIf { it > 0 } }.take(RECLASSIFY_CHUNKS_PER_RUN).sum()
 
     /**
      * VMS 모집완료 공고를 등록일 기준 어디부터 읽을지. 처음엔 1년치(기관별 모집 이력), 그다음은 최근 한 달만
@@ -239,6 +242,8 @@ class VolunteerSyncService(
         /** 상세 오류가 이만큼 잇달아 나면 출처 장애로 본다 */
         private const val OUTAGE_STREAK = 3
         private const val WRITE_CHUNK_SIZE = 500
+        /** 분류 규칙을 바꾼 뒤 한 번에 이만큼 조각(500건씩)을 다시 분류한다. 조각마다 트랜잭션을 나눈다 */
+        private const val RECLASSIFY_CHUNKS_PER_RUN = 10
         private const val CLOSED_HISTORY_YEARS = 1L
         private const val CLOSED_REFRESH_DAYS = 30L
     }
