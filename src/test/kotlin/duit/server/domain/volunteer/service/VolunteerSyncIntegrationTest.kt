@@ -2,6 +2,7 @@ package duit.server.domain.volunteer.service
 
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
+import duit.server.domain.job.entity.WorkRegion
 import duit.server.domain.volunteer.dto.source.VolunteerDetailResult
 import duit.server.domain.volunteer.dto.source.VolunteerListing
 import duit.server.domain.volunteer.entity.VolunteerCategory
@@ -106,6 +107,89 @@ class VolunteerSyncIntegrationTest : IntegrationTestSupport() {
             sync(vms("500", organization = "테스트대병원 자원봉사센터"))
 
             assertThat(posting(VolunteerSource.VMS, "500").program.id).isEqualTo(posting(VolunteerSource.V1365, "1").program.id)
+        }
+
+        @Test
+        fun `기관 이름이 같아도 지점 번호가 다르면 따로`() {
+            sync(v1365("1", title = "놀이 지도", organization = "천안시다함께돌봄센터13호점", region = WorkRegion.CHUNGNAM, sigungu = "천안시"))
+            sync(vms("500", title = "놀이 지도", organization = "천안시다함께돌봄센터(15호점)", region = WorkRegion.CHUNGNAM))
+
+            assertThat(posting(VolunteerSource.VMS, "500").program.id).isNotEqualTo(posting(VolunteerSource.V1365, "1").program.id)
+        }
+
+        @Test
+        fun `VMS 목록의 지역은 믿지 않고, 상세로 안 지역이 다르면 기관 이름이 같아도 따로`() {
+            sync(v1365("1", title = "경로식당 배식", organization = "청주시노인종합복지관", region = WorkRegion.CHUNGBUK, sigungu = "청주시"))
+            sync(vms("500", title = "경로식당 배식", organization = "청주시노인종합복지관", region = WorkRegion.SEOUL))
+            assertThat(posting(VolunteerSource.VMS, "500").program.id).isEqualTo(posting(VolunteerSource.V1365, "1").program.id)
+
+            sync(vms("600", title = "아동 돌봄 보조", organization = "강서구다함께돌봄센터 5호점", region = WorkRegion.BUSAN))
+            writer.applyDetail(
+                posting(VolunteerSource.VMS, "600").id!!,
+                VolunteerDetailResult.Found(detail(region = WorkRegion.BUSAN, sigungu = "강서구", address = "부산 강서구 명지국제5로 60")),
+                now,
+            )
+            entityManager.flush()
+            entityManager.clear()
+            sync(v1365("2", title = "아동 돌봄 보조", organization = "다함께돌봄센터(복사골문화센터)", region = WorkRegion.GYEONGGI, sigungu = "부천시"))
+
+            assertThat(posting(VolunteerSource.V1365, "2").program.id).isNotEqualTo(posting(VolunteerSource.VMS, "600").program.id)
+        }
+
+        @Test
+        fun `기관 이름이 다르면 시군구만 같아서는 묶지 않고 도로명 주소가 같아야 묶는다`() {
+            sync(vms("500", title = "어린이집 자원봉사(12/24)", organization = "진주시티프라디움어린이집", region = WorkRegion.GYEONGNAM))
+            writer.applyDetail(
+                posting(VolunteerSource.VMS, "500").id!!,
+                VolunteerDetailResult.Found(detail(region = WorkRegion.GYEONGNAM, sigungu = "진주시", address = "경남 진주시 충의로 20")),
+                now,
+            )
+            entityManager.flush()
+            entityManager.clear()
+            sync(
+                v1365("1", title = "어린이집 자원봉사(12/24)", organization = "키즈아일랜드어린이집", region = WorkRegion.GYEONGNAM, sigungu = "진주시", place = "경남 진주시 진주대로 1000"),
+                v1365("2", title = "어린이집 자원봉사(12/24)", organization = "프라디움 어린이집 운영위원회", region = WorkRegion.GYEONGNAM, sigungu = "진주시", place = "경상남도 진주시 충의로 20, 1층"),
+            )
+
+            val vmsProgram = posting(VolunteerSource.VMS, "500").program.id
+            assertThat(posting(VolunteerSource.V1365, "1").program.id).isNotEqualTo(vmsProgram)
+            assertThat(posting(VolunteerSource.V1365, "2").program.id).isEqualTo(vmsProgram)
+        }
+
+        @Test
+        fun `VMS 목록의 지역이 실제와 달라 못 찾은 짝은 상세를 처음 읽은 뒤 합친다`() {
+            sync(v1365("1", title = "※ 구병원과 함께하는 사랑의 빵 나눔 ※", organization = "사랑의빵나눔터"))
+            sync(vms("500", title = "※ 구병원과 함께하는 사랑의 빵 나눔 ※", organization = "사랑의연탄나눔운동", region = WorkRegion.DAEJEON))
+            val vmsProgramId = posting(VolunteerSource.VMS, "500").program.id!!
+            assertThat(vmsProgramId).isNotEqualTo(posting(VolunteerSource.V1365, "1").program.id)
+            entityManager.createNativeQuery("UPDATE volunteer_programs SET alerted_at = :at WHERE id = :id")
+                .setParameter("at", now.minusHours(1)).setParameter("id", vmsProgramId).executeUpdate()
+
+            writer.applyDetail(posting(VolunteerSource.VMS, "500").id!!, VolunteerDetailResult.Found(detail()), now)
+            entityManager.flush()
+            entityManager.clear()
+
+            val program = programOf(VolunteerSource.VMS, "500")
+            assertThat(program.id).isEqualTo(posting(VolunteerSource.V1365, "1").program.id)
+            assertThat(program.sources).containsExactlyInAnyOrder(VolunteerSource.V1365, VolunteerSource.VMS)
+            assertThat(program.alertedAt).isEqualTo(now.minusHours(1))
+            assertThat(programRepository.findById(vmsProgramId)).isEmpty
+        }
+
+        @Test
+        fun `상세를 다시 읽을 때는 짝을 다시 찾지 않는다 (관리자가 떼어 낸 공고를 도로 합치지 않는다)`() {
+            sync(v1365("1", title = "사랑의 빵 나눔", organization = "사랑의빵나눔터"))
+            sync(vms("500", title = "사랑의 빵 나눔", organization = "사랑의연탄나눔운동", region = WorkRegion.DAEJEON))
+            val postingId = posting(VolunteerSource.VMS, "500").id!!
+            writer.applyDetail(postingId, VolunteerDetailResult.Found(detail(region = WorkRegion.DAEJEON, sigungu = "유성구", address = "대전 유성구 대학로 99")), now)
+            entityManager.flush()
+            entityManager.clear()
+
+            writer.applyDetail(postingId, VolunteerDetailResult.Found(detail()), now)
+            entityManager.flush()
+            entityManager.clear()
+
+            assertThat(posting(VolunteerSource.VMS, "500").program.id).isNotEqualTo(posting(VolunteerSource.V1365, "1").program.id)
         }
     }
 
