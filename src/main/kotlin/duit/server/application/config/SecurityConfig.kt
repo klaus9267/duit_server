@@ -84,6 +84,7 @@ class SecurityConfig(
                         "/api/v1/events",
                         "/",
                         "/api/v1/events/calendar",
+                        "/api/v1/event-types",
                         "/api/v2/events",
                         "/api/v2/events/{eventId}",
                         "/api/v1/hosts",

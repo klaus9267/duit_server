@@ -1,11 +1,10 @@
 package duit.server.domain.event.dto
 
 import duit.server.domain.common.dto.pagination.PaginationField
-import duit.server.domain.event.entity.EventType
 import org.springframework.data.domain.Sort
 
 data class EventSearchFilter(
-    val eventTypes: List<EventType>? = null,
+    val eventTypes: List<String>? = null,
     val hostId: Long? = null,
     val excludePending: Boolean = true,
     val isBookmarked: Boolean = false,
@@ -16,7 +15,7 @@ data class EventSearchFilter(
     val sortDirection: Sort.Direction = Sort.Direction.ASC
 ) {
     fun eventTypesToString(): String? {
-        return eventTypes?.joinToString(",") { it.name }
+        return eventTypes?.joinToString(",")
     }
 
     fun sortFieldName(): String? {

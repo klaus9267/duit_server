@@ -49,7 +49,7 @@ import java.time.Duration
  *
  * 키 prefix 의 [CACHE_SCHEMA_VERSION]: EventResponseV2 구조가 바뀌면 올린다.
  *   blue-green 전환 중 구/신 서버가 같은 Redis 를 쓰므로, 버전이 다르면 서로의 캐시를 읽지 않아 역직렬화 오류가 나지 않는다.
- *   (v2: 행사 다중 주최 — hosts 필드 추가)
+ *   (v2: 행사 다중 주최 — hosts 필드 추가, v3: 행사 유형 테이블 — eventTypeCode·eventTypeName 추가, eventType 은 옛 앱용 기본 유형)
  */
 @Configuration
 @EnableCaching
@@ -99,7 +99,7 @@ class CacheConfig(
     }
 
     companion object {
-        const val CACHE_SCHEMA_VERSION = "v2"
+        const val CACHE_SCHEMA_VERSION = "v3"
         private val EVENT_PAGE = object : TypeReference<CursorPageResponse<EventResponseV2>>() {}
         private val EVENT_IDS = object : TypeReference<List<Long>>() {}
         private val HOST_PAGE = object : TypeReference<PageResponse<HostResponse>>() {}

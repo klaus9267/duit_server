@@ -1,12 +1,12 @@
 package duit.server.domain.alarm.service
 
+import duit.server.support.fixture.EventTypeFixtures
 import duit.server.application.security.SecurityUtil
 import duit.server.domain.alarm.entity.Alarm
 import duit.server.domain.alarm.entity.AlarmType
 import duit.server.domain.alarm.repository.AlarmRepository
 import duit.server.domain.bookmark.repository.BookmarkRepository
 import duit.server.domain.event.entity.Event
-import duit.server.domain.event.entity.EventType
 import duit.server.domain.event.repository.EventRepository
 import duit.server.domain.host.entity.Host
 import duit.server.domain.user.entity.User
@@ -50,7 +50,7 @@ class AlarmServiceUnitTest {
         alarmRepository = mockk()
         bookmarkRepository = mockk()
         securityUtil = mockk()
-        alarmService = AlarmService(fcmService, eventRepository, alarmRepository, bookmarkRepository, securityUtil)
+        alarmService = AlarmService(fcmService, eventRepository, alarmRepository, bookmarkRepository, securityUtil, EventTypeFixtures.catalog())
 
         host = Host(id = 1L, name = "테스트 주최")
         user = User(id = 1L, nickname = "테스트유저", providerId = "p1").apply {
@@ -62,7 +62,7 @@ class AlarmServiceUnitTest {
             recruitmentStartAt = LocalDateTime.now().minusDays(1),
             recruitmentEndAt = LocalDateTime.now().plusHours(12),
             uri = "https://example.com", thumbnail = null,
-            eventType = EventType.CONFERENCE, hosts = listOf(host)
+            eventType = "CONFERENCE", hosts = listOf(host)
         )
     }
 

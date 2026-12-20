@@ -10,17 +10,28 @@ import org.junit.jupiter.api.assertThrows
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-@DisplayName("EventCursorPaginationParam 날짜 범위 필터")
+@DisplayName("EventCursorPaginationParam 필터와 캐시 키")
 class EventCursorPaginationParamTest {
 
     private val nov1: LocalDate = LocalDate.of(2026, 11, 1)
     private val nov30: LocalDate = LocalDate.of(2026, 11, 30)
 
     @Test
-    @DisplayName("날짜 필터가 없으면 캐시 키가 이전과 같다")
-    fun cacheKeyWithoutDateFilterIsUnchanged() {
-        assertEquals("created_at:sg:active:all:10:first", EventCursorPaginationParam().cacheKey())
-        assertEquals("start_date:h3:sg:active:all:20:first", EventCursorPaginationParam(field = PaginationField.START_DATE, size = 20, hostId = 3).cacheKey())
+    @DisplayName("날짜·유형 필터가 없으면 기본 키다")
+    fun cacheKeyWithoutFilters() {
+        assertEquals("created_at:sg:active:*:10:first", EventCursorPaginationParam().cacheKey())
+        assertEquals("start_date:h3:sg:active:*:20:first", EventCursorPaginationParam(field = PaginationField.START_DATE, size = 20, hostId = 3).cacheKey())
+    }
+
+    @Test
+    @DisplayName("유형 필터는 정렬된 코드로 키에 들어가고, ALL 이라는 유형을 골라도 거르지 않는 요청과 키가 겹치지 않는다")
+    fun cacheKeyIncludesTypeCodes() {
+        assertEquals(
+            "created_at:sg:active:INTERNSHIP,TRAINING:10:first",
+            EventCursorPaginationParam().withResolvedTypes(setOf("TRAINING", "INTERNSHIP")).cacheKey(),
+        )
+        assertEquals("created_at:sg:active::10:first", EventCursorPaginationParam().withResolvedTypes(emptySet()).cacheKey())
+        assertNotEquals(EventCursorPaginationParam().cacheKey(), EventCursorPaginationParam().withResolvedTypes(setOf("ALL")).cacheKey())
     }
 
     @Test
@@ -29,8 +40,8 @@ class EventCursorPaginationParamTest {
         val eventFiltered = EventCursorPaginationParam(eventDateFrom = nov1, eventDateTo = nov30)
         val recruitmentFiltered = EventCursorPaginationParam(recruitmentDateFrom = nov1)
 
-        assertEquals("created_at:e2026-11-01~2026-11-30:sg:active:all:10:first", eventFiltered.cacheKey())
-        assertEquals("created_at:r2026-11-01~:sg:active:all:10:first", recruitmentFiltered.cacheKey())
+        assertEquals("created_at:e2026-11-01~2026-11-30:sg:active:*:10:first", eventFiltered.cacheKey())
+        assertEquals("created_at:r2026-11-01~:sg:active:*:10:first", recruitmentFiltered.cacheKey())
         assertNotEquals(eventFiltered.cacheKey(), EventCursorPaginationParam(eventDateFrom = nov1).cacheKey())
     }
 

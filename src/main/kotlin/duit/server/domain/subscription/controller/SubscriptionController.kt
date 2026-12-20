@@ -39,7 +39,7 @@ class SubscriptionController(
 |---|---|---|
 | EVENT_KEYWORD | keyword (1~50자) | 행사 제목·주최명에 키워드의 모든 단어가 있을 때 |
 | EVENT_HOST    | hostId | 해당 주최가 새 행사 등록/승인 시 |
-| EVENT_TYPE    | eventType | 해당 유형의 새 행사 등록/승인 시 |
+| EVENT_TYPE    | eventTypeCode (GET /api/v1/event-types 의 code. 옛 앱은 eventType) | 해당 유형의 새 행사 등록/승인 시 |
 | JOB_KEYWORD   | keyword (1~50자) | 채용공고 제목·회사명·모집직종·근무지역·검색 키워드에 키워드의 모든 단어가 있을 때 |
 | JOB_COMPANY   | companyId | 해당 회사의 새 채용공고 수집 시 |
 | VOLUNTEER_KEYWORD | keyword (1~50자), eligibility | 봉사 제목·기관명에 키워드의 모든 단어가 있는 봉사가 모집을 시작할 때 |
@@ -61,7 +61,7 @@ type 이 사용하지 않는 다른 필드는 무시된다 — 클라이언트�
 클라이언트는 응답의 type 필드로 어떤 자식인지 분기해 해당 필드 접근.
 
 **예외:**
-- 400 INVALID_REQUEST: 자기 type 의 필수 필드 누락 / 50자 초과 또는 글자·숫자 없는 keyword / 동일 (사용자, type, 대상) 중복 구독
+- 400 INVALID_REQUEST: 자기 type 의 필수 필드 누락 / 50자 초과 또는 글자·숫자 없는 keyword / 없는 행사 유형 / 동일 (사용자, type, 대상) 중복 구독
 - 404 NOT_FOUND: hostId / companyId / volunteerOrganizationId 가 존재하지 않는 경우
 - 401 UNAUTHORIZED: 인증 없음
         """,
@@ -81,7 +81,7 @@ type 이 사용하지 않는 다른 필드는 무시된다 — 클라이언트�
 **응답 (200 OK):** 배열. 각 원소는 [SubscriptionResponse] sealed interface 의 자식 (oneOf):
 - `EventKeywordSubscriptionResponse`  — { id, type, keyword, createdAt }
 - `EventHostSubscriptionResponse`     — { id, type, host: { id, name }, createdAt }
-- `EventTypeSubscriptionResponse`     — { id, type, eventType, createdAt }
+- `EventTypeSubscriptionResponse`     — { id, type, eventType(옛 앱용), eventTypeCode, eventTypeName, createdAt }
 - `JobKeywordSubscriptionResponse`    — { id, type, keyword, createdAt }
 - `JobCompanySubscriptionResponse`    — { id, type, company: { id, name }, createdAt }
 - `VolunteerKeywordSubscriptionResponse` — { id, type, keyword, eligibility, createdAt }

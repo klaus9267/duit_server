@@ -42,6 +42,7 @@ class SubscriptionNotificationService(
     private val alarmRepository: AlarmRepository,
     private val pushSender: SubscriptionPushSender,
     private val quietHours: PushQuietHours,
+    private val subscriptionLabels: SubscriptionLabels,
 ) {
 
     @Transactional
@@ -52,7 +53,7 @@ class SubscriptionNotificationService(
             .filterKeys { it !in notified }
             .values
             .map { subscriptions -> subscriptions.minWith(EVENT_REASON_ORDER) }
-            .map { subscription -> NewAlarm(subscription, Alarm(user = subscription.user, event = event, type = subscription.type.toAlarmType(), subscriptionLabel = SubscriptionLabels.of(subscription))) }
+            .map { subscription -> NewAlarm(subscription, Alarm(user = subscription.user, event = event, type = subscription.type.toAlarmType(), subscriptionLabel = subscriptionLabels.of(subscription))) }
         if (created.isEmpty()) return
 
         val pushNow = saveAndPickPushNow(created)
@@ -76,7 +77,7 @@ class SubscriptionNotificationService(
             .map { sameTarget -> sameTarget.minWith(compareBy(JOB_REASON_ORDER) { it.subscription }) }
             .map { match ->
                 val subscription = match.subscription
-                NewAlarm(subscription, Alarm(user = subscription.user, jobPosting = match.jobPosting, type = subscription.type.toAlarmType(), subscriptionLabel = SubscriptionLabels.of(subscription)))
+                NewAlarm(subscription, Alarm(user = subscription.user, jobPosting = match.jobPosting, type = subscription.type.toAlarmType(), subscriptionLabel = subscriptionLabels.of(subscription)))
             }
         if (created.isEmpty()) return
 

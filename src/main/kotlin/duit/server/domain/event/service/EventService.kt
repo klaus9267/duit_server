@@ -3,6 +3,7 @@ package duit.server.domain.event.service
 import duit.server.application.security.AdminAccess
 import duit.server.application.security.SecurityUtil
 import duit.server.domain.bookmark.service.BookmarkedEventIdsCache
+import duit.server.domain.common.dto.pagination.CursorPageInfo
 import duit.server.domain.common.dto.pagination.CursorPageResponse
 import duit.server.domain.common.dto.pagination.PageInfo
 import duit.server.domain.common.dto.pagination.PageResponse
@@ -19,11 +20,14 @@ import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
 import duit.server.domain.event.repository.EventRepository
+import duit.server.domain.eventtype.service.EventTypeCatalog
+import duit.server.domain.eventtype.service.EventTypeResolver
 import duit.server.domain.host.service.HostService
 import duit.server.domain.subscription.service.SubscriptionNotificationService
 import duit.server.infrastructure.external.discord.DiscordService
 import duit.server.infrastructure.external.file.FileStorageService
 import jakarta.persistence.EntityNotFoundException
+import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException
 import org.springframework.stereotype.Service
@@ -46,6 +50,8 @@ class EventService(
     private val bookmarkedEventIdsCache: BookmarkedEventIdsCache,
     private val adminAccess: AdminAccess,
     private val hostService: HostService,
+    private val eventTypeCatalog: EventTypeCatalog,
+    private val eventTypeResolver: EventTypeResolver,
 ) {
     @Transactional
     fun createEvent(
@@ -55,10 +61,12 @@ class EventService(
         autoApprove: Boolean,
         hostThumbnails: List<MultipartFile> = emptyList(),
     ): EventResponseV2 {
+        // 파일을 올리기 전에 확인한다: 없는 유형이면 업로드 없이 400
+        val eventType = eventTypeResolver.forNewEvent(eventRequest.eventTypeCode, eventRequest.eventType)
         val hosts = eventHostResolver.resolve(eventRequest, hostThumbnail, hostThumbnails)
         val eventThumbnailUrl = eventThumbnail?.let { fileStorageService.uploadFile(it, "events") }
 
-        val event = eventRequest.toEntity(hosts).apply {
+        val event = eventRequest.toEntity(hosts, eventType).apply {
             thumbnail = eventThumbnailUrl
 
             if (autoApprove) {
@@ -72,17 +80,18 @@ class EventService(
         }
 
         val savedEvent = eventRepository.save(event)
+        val types = eventTypeCatalog.snapshotContaining(listOf(savedEvent.eventType))
 
         if (autoApprove) {
             subscriptionNotificationService.notifyOnEventApproved(savedEvent)
         } else {
-            discordService.sendNewEventNotification(savedEvent)
+            discordService.sendNewEventNotification(savedEvent, types.nameOf(savedEvent.eventType))
         }
 
         // 캐시 무효화
         eventCacheEvictService.evictAll()
 
-        return EventResponseV2.from(savedEvent, false)
+        return EventResponseV2.from(savedEvent, types, false)
     }
 
     fun getEvent(eventId: Long): Event = eventRepository.findByIdOrThrow(eventId)
@@ -93,25 +102,29 @@ class EventService(
         includeFinished: Boolean?
     ): PageResponse<EventResponse> {
         val currentUserId = securityUtil.getCurrentUserIdOrNull()
+        val typeCodes = eventTypeResolver.filter(param.type, param.typeCodes)
 
         val filter = param.toFilter(
             currentUserId = currentUserId,
+            eventTypes = typeCodes,
             excludePending = true,
             isBookmarked = isBookmarked ?: false,
             includeFinished = includeFinished ?: false
         )
         val pageable = PageRequest.of(param.page, param.size)
-        val events = eventRepository.findWithFilter(filter, pageable)
+        // 고른 유형이 모두 없는 유형이면(지워진 유형만 고른 옛 앱) 조회할 것 없이 빈 목록
+        val events = if (typeCodes?.isEmpty() == true) Page.empty(pageable) else eventRepository.findWithFilter(filter, pageable)
+        val types = eventTypeCatalog.snapshotContaining(events.content.mapTo(HashSet()) { it.eventType })
 
         // 인증된 사용자의 경우 북마크 정보 포함
         val eventResponses = if (currentUserId != null) {
             val bookmarkedEventIds = bookmarkedEventIdsCache.get(currentUserId)
 
             events.content.map { event ->
-                EventResponse.from(event, bookmarkedEventIds.contains(event.id))
+                EventResponse.from(event, types, bookmarkedEventIds.contains(event.id))
             }
         } else {
-            events.content.map { EventResponse.from(it) }
+            events.content.map { EventResponse.from(it, types) }
         }
 
         return PageResponse(
@@ -132,10 +145,15 @@ class EventService(
         if (param.requestsPending()) adminAccess.check(allowApiKey = true)
         val currentUserId = securityUtil.getCurrentUserIdOrNull()
 
-        val page = if (isCacheable(param)) {
-            eventQueryService.findEvents(param) // Spring @Cacheable 경유
+        // 옛 앱의 types 와 새 앱의 typeCodes 를 실제 유형 코드로. 고른 유형이 모두 없으면 조회·캐시 없이 빈 목록
+        val typeCodes = eventTypeResolver.filter(param.types, param.typeCodes)
+        if (typeCodes?.isEmpty() == true) return CursorPageResponse(emptyList(), CursorPageInfo(hasNext = false, nextCursor = null, pageSize = 0))
+        val resolved = param.withResolvedTypes(typeCodes)
+
+        val page = if (isCacheable(resolved)) {
+            eventQueryService.findEvents(resolved) // Spring @Cacheable 경유
         } else {
-            eventQueryService.findEventsUncached(param, currentUserId)
+            eventQueryService.findEventsUncached(resolved, currentUserId)
         }
         return overlayBookmarks(page, currentUserId)
     }
@@ -190,8 +208,9 @@ class EventService(
         val currentUserId = securityUtil.getCurrentUserIdOrNull()
         if (request.bookmarked && currentUserId == null) throw AuthenticationCredentialsNotFoundException("인증이 필요합니다.")
 
+        val typeCodes = eventTypeResolver.filter(listOfNotNull(request.type), listOfNotNull(request.typeCode))
         val events = eventQueryService.findCalendarEvents(request.yearMonth()) // Spring @Cacheable 경유
-            .filter { request.type == null || it.eventType == request.type }
+            .filter { typeCodes == null || it.eventTypeCode in typeCodes }
         if (currentUserId == null || events.isEmpty()) return events
 
         val bookmarkedEventIds = bookmarkedEventIdsCache.get(currentUserId)
@@ -226,6 +245,8 @@ class EventService(
         require(updateRequest.hosts == null || !updateRequest.deleteHostThumbnail) {
             "hosts 사용 시 deleteHostThumbnail 은 지원하지 않습니다. 주최 로고 삭제는 PUT /api/v1/hosts/{hostId} 를 사용하세요"
         }
+        // 파일을 지우거나 올리기 전에 확인한다
+        val eventType = eventTypeResolver.forUpdate(event.eventType, updateRequest.eventTypeCode, updateRequest.eventType)
         val hosts = eventHostResolver.resolve(
             source = updateRequest,
             hostThumbnail = hostThumbnail.takeUnless { updateRequest.deleteHostThumbnail },
@@ -249,14 +270,14 @@ class EventService(
         }
 
         val previousHostIds = event.hosts.mapNotNull { it.id }
-        event.update(updateRequest, eventThumbnailUrl, hosts)
+        event.update(updateRequest, eventType, eventThumbnailUrl, hosts)
         val saved = eventRepository.save(event)
         hostService.deleteHostsWithoutEvents(previousHostIds - saved.hosts.mapNotNull { it.id }.toSet())
 
         // 캐시 무효화
         eventCacheEvictService.evictAll()
 
-        EventResponse.from(saved, false)
+        EventResponse.from(saved, eventTypeCatalog.snapshotContaining(listOf(saved.eventType)), false)
     }
 
     @Transactional

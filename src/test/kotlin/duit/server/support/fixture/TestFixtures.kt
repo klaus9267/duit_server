@@ -8,7 +8,6 @@ import duit.server.domain.bookmark.entity.Bookmark
 import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
-import duit.server.domain.event.entity.EventType
 import duit.server.domain.host.entity.Host
 import duit.server.domain.job.entity.CloseType
 import duit.server.domain.job.entity.EducationLevel
@@ -70,7 +69,7 @@ object TestFixtures {
         thumbnail: String? = null,
         status: EventStatus = EventStatus.PENDING,
         statusGroup: EventStatusGroup = EventStatusGroup.PENDING,
-        eventType: EventType = EventType.CONFERENCE,
+        eventType: String = "CONFERENCE",
         host: Host? = null,
         hosts: List<Host> = listOfNotNull(host),
     ): Event = Event(

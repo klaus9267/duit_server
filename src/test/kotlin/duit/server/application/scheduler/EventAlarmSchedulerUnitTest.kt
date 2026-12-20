@@ -5,7 +5,6 @@ import duit.server.domain.alarm.service.AlarmService
 import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
-import duit.server.domain.event.entity.EventType
 import duit.server.domain.event.repository.EventRepository
 import duit.server.domain.host.entity.Host
 import io.mockk.every
@@ -62,7 +61,7 @@ class EventAlarmSchedulerUnitTest {
         recruitmentEndAt = recruitmentEndAt,
         uri = "https://example.com",
         thumbnail = null,
-        eventType = EventType.CONFERENCE,
+        eventType = "CONFERENCE",
         status = EventStatus.RECRUITING,
         statusGroup = EventStatusGroup.ACTIVE,
         hosts = listOf(host)

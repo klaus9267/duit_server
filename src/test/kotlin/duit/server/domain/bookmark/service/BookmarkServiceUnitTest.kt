@@ -6,7 +6,6 @@ import duit.server.domain.bookmark.repository.BookmarkRepository
 import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
-import duit.server.domain.event.entity.EventType
 import duit.server.domain.event.service.EventService
 import duit.server.domain.host.entity.Host
 import duit.server.domain.user.entity.User
@@ -51,7 +50,7 @@ class BookmarkServiceUnitTest {
             id = 10L, title = "승인 행사", startAt = LocalDateTime.now().plusDays(7),
             endAt = null, recruitmentStartAt = null, recruitmentEndAt = null,
             uri = "https://example.com", thumbnail = null,
-            eventType = EventType.CONFERENCE, hosts = listOf(host),
+            eventType = "CONFERENCE", hosts = listOf(host),
             status = EventStatus.ACTIVE, statusGroup = EventStatusGroup.ACTIVE
         )
     }

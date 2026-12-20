@@ -34,7 +34,7 @@ class EventUnitTest {
         recruitmentEndAt = recruitmentEndAt,
         uri = "https://example.com",
         thumbnail = null,
-        eventType = EventType.CONFERENCE,
+        eventType = "CONFERENCE",
         hosts = listOf(host)
     )
 
@@ -353,7 +353,7 @@ class EventUnitTest {
             recruitmentEndAt = null,
             uri = "https://example.com",
             thumbnail = null,
-            eventType = EventType.CONFERENCE,
+            eventType = "CONFERENCE",
             hosts = hosts.toList()
         )
 

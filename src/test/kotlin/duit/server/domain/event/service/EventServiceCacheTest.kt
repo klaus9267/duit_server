@@ -1,5 +1,7 @@
 package duit.server.domain.event.service
 
+import duit.server.support.fixture.EventTypeFixtures
+import duit.server.domain.eventtype.service.EventTypeResolver
 import duit.server.application.security.SecurityUtil
 import duit.server.domain.bookmark.service.BookmarkedEventIdsCache
 import duit.server.domain.common.dto.pagination.CursorPageInfo
@@ -12,7 +14,6 @@ import duit.server.domain.event.dto.EventUpdateRequest
 import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
-import duit.server.domain.event.entity.EventType
 import duit.server.domain.event.repository.EventRepository
 import duit.server.domain.host.entity.Host
 import duit.server.domain.host.service.HostService
@@ -43,6 +44,7 @@ class EventServiceCacheTest {
     private lateinit var eventCacheEvictService: EventCacheEvictService
     private lateinit var bookmarkedEventIdsCache: BookmarkedEventIdsCache
     private lateinit var eventService: EventService
+    private val eventTypes = EventTypeFixtures.catalog()
 
     @BeforeEach
     fun setUp() {
@@ -57,7 +59,8 @@ class EventServiceCacheTest {
         eventService = EventService(
             eventRepository, securityUtil, discordService,
             EventHostResolver(hostService, fileStorageService), fileStorageService, eventQueryService, eventCacheEvictService,
-            mockk(relaxed = true), bookmarkedEventIdsCache, mockk(relaxed = true), hostService
+            mockk(relaxed = true), bookmarkedEventIdsCache, mockk(relaxed = true), hostService,
+            eventTypes, EventTypeResolver(eventTypes),
         )
         every { hostService.deleteHostsWithoutEvents(any()) } returns 0
     }
@@ -70,7 +73,7 @@ class EventServiceCacheTest {
         endAt = LocalDateTime.now().plusDays(8),
         recruitmentStartAt = null, recruitmentEndAt = null,
         uri = "https://example.com/$id", thumbnail = null,
-        eventType = EventType.CONFERENCE, hosts = listOf(host),
+        eventType = "CONFERENCE", hosts = listOf(host),
         status = EventStatus.RECRUITING, statusGroup = EventStatusGroup.ACTIVE
     )
 
@@ -78,7 +81,7 @@ class EventServiceCacheTest {
         val host = createHost()
         return CursorPageResponse(
             content = ids.map { id ->
-                EventResponseV2.from(createEvent(id, host), isBookmarked)
+                EventResponseV2.from(createEvent(id, host), eventTypes.snapshot(), isBookmarked)
             },
             pageInfo = CursorPageInfo(hasNext = false, nextCursor = null, pageSize = ids.size)
         )
@@ -163,8 +166,8 @@ class EventServiceCacheTest {
             val param = EventCursorPaginationParam(size = 10)
             val cached = CursorPageResponse(
                 content = listOf(
-                    EventResponseV2.from(createEvent(1L, createHost()), false),
-                    EventResponseV2.from(createEvent(2L, createHost()), false)
+                    EventResponseV2.from(createEvent(1L, createHost()), eventTypes.snapshot(), false),
+                    EventResponseV2.from(createEvent(2L, createHost()), eventTypes.snapshot(), false)
                 ),
                 pageInfo = CursorPageInfo(hasNext = true, nextCursor = "abc123", pageSize = 2)
             )
@@ -273,7 +276,7 @@ class EventServiceCacheTest {
                 title = "새 행사", startAt = LocalDateTime.now().plusDays(7),
                 endAt = LocalDateTime.now().plusDays(8),
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = 1L, hostName = null
             )
 
@@ -294,7 +297,7 @@ class EventServiceCacheTest {
                 title = "수정된 행사", startAt = LocalDateTime.now().plusDays(7),
                 endAt = LocalDateTime.now().plusDays(8),
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = 1L
             )
 

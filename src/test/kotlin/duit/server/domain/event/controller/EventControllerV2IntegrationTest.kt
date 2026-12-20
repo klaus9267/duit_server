@@ -3,7 +3,6 @@ package duit.server.domain.event.controller
 import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
-import duit.server.domain.event.entity.EventType
 import duit.server.domain.host.entity.Host
 import duit.server.domain.user.entity.ProviderType
 import duit.server.domain.user.entity.User
@@ -58,17 +57,17 @@ class EventControllerV2IntegrationTest : IntegrationTestSupport() {
 
         // 모든 EventType에 대한 이벤트 생성 (11개)
         val eventTypes = listOf(
-            EventType.CONFERENCE to "개발자 컨퍼런스",
-            EventType.SEMINAR to "기술 세미나",
-            EventType.WEBINAR to "온라인 웨비나",
-            EventType.WORKSHOP to "실무 워크샵",
-            EventType.CONTEST to "프로그래밍 공모전",
-            EventType.CONTINUING_EDUCATION to "보수교육 과정",
-            EventType.EDUCATION to "기초 교육",
-            EventType.VOLUNTEER to "IT 봉사활동",
-            EventType.TRAINING to "집중 연수",
-            EventType.SUPPORTERS to "서포터즈 활동",
-            EventType.ETC to "기타 행사"
+            "CONFERENCE" to "개발자 컨퍼런스",
+            "SEMINAR" to "기술 세미나",
+            "WEBINAR" to "온라인 웨비나",
+            "WORKSHOP" to "실무 워크샵",
+            "CONTEST" to "프로그래밍 공모전",
+            "CONTINUING_EDUCATION" to "보수교육 과정",
+            "EDUCATION" to "기초 교육",
+            "VOLUNTEER" to "IT 봉사활동",
+            "TRAINING" to "집중 연수",
+            "SUPPORTERS" to "서포터즈 활동",
+            "ETC" to "기타 행사"
         )
 
         val eventStatuses = listOf(
@@ -124,7 +123,7 @@ class EventControllerV2IntegrationTest : IntegrationTestSupport() {
                 recruitmentEndAt = now.plusDays((statusIndex + 15).toLong()),
                 uri = "https://example.com/status${statusIndex + 1}",
                 host = host1,
-                eventType = EventType.SEMINAR,
+                eventType = "SEMINAR",
                 status = status,
                 statusGroup = statusGroup,
             )

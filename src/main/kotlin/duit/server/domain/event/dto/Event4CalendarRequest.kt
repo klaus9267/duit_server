@@ -1,6 +1,5 @@
 package duit.server.domain.event.dto
 
-import duit.server.domain.event.entity.EventType
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Max
@@ -18,8 +17,11 @@ data class Event4CalendarRequest(
     @field:Max(value = 2100, message = "연도는 2100 이하여야 합니다")
     val year: Int,
 
-    @get:Parameter(description = "행사 유형 필터. 생략하면 전체")
-    val type: EventType? = null,
+    @get:Parameter(description = "[Deprecated: typeCode 사용] 옛 앱의 행사 유형 필터. 옛 앱에서 이 유형으로 보이는 행사도 함께 나온다. 생략하면 전체", deprecated = true)
+    val type: String? = null,
+
+    @get:Parameter(description = "행사 유형 코드 필터 (GET /api/v1/event-types 의 code). 생략하면 전체")
+    val typeCode: String? = null,
 
     @get:Parameter(
         description = """북마크한 행사만 조회 (기본값: true)

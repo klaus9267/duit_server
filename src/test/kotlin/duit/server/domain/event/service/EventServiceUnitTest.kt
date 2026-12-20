@@ -1,5 +1,7 @@
 package duit.server.domain.event.service
 
+import duit.server.support.fixture.EventTypeFixtures
+import duit.server.domain.eventtype.service.EventTypeResolver
 import duit.server.application.security.SecurityUtil
 import duit.server.domain.bookmark.service.BookmarkedEventIdsCache
 import duit.server.domain.event.dto.*
@@ -7,7 +9,6 @@ import duit.server.domain.common.dto.pagination.PaginationField
 import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
-import duit.server.domain.event.entity.EventType
 import duit.server.domain.event.repository.EventRepository
 import duit.server.domain.host.entity.Host
 import duit.server.domain.host.service.HostService
@@ -51,7 +52,7 @@ class EventServiceUnitTest {
         recruitmentEndAt: LocalDateTime? = null,
         uri: String = "https://example.com",
         thumbnail: String? = null,
-        eventType: EventType = EventType.CONFERENCE,
+        eventType: String = "CONFERENCE",
         status: EventStatus = EventStatus.RECRUITMENT_WAITING,
         statusGroup: EventStatusGroup = EventStatusGroup.ACTIVE,
     ) = Event(
@@ -62,6 +63,7 @@ class EventServiceUnitTest {
     )
 
     private val bookmarkedEventIdsCache = mockk<BookmarkedEventIdsCache>()
+    private val eventTypes = EventTypeFixtures.catalog()
 
     private fun createEventService(
         eventRepository: EventRepository,
@@ -72,7 +74,11 @@ class EventServiceUnitTest {
         eventQueryService: EventQueryService = mockk(relaxed = true),
         eventCacheEvictService: EventCacheEvictService = mockk(relaxed = true),
         subscriptionNotificationService: SubscriptionNotificationService = mockk(relaxed = true),
-    ) = EventService(eventRepository, securityUtil, discordService, EventHostResolver(hostService, fileStorageService), fileStorageService, eventQueryService, eventCacheEvictService, subscriptionNotificationService, bookmarkedEventIdsCache, mockk(relaxed = true), hostService)
+    ) = EventService(
+        eventRepository, securityUtil, discordService, EventHostResolver(hostService, fileStorageService), fileStorageService,
+        eventQueryService, eventCacheEvictService, subscriptionNotificationService, bookmarkedEventIdsCache, mockk(relaxed = true), hostService,
+        eventTypes, EventTypeResolver(eventTypes),
+    )
 
     @Nested
     @DisplayName("createEvent")
@@ -102,7 +108,7 @@ class EventServiceUnitTest {
             val eventRequest = EventCreateRequest(
                 title = "테스트 행사", startAt = savedEvent.startAt, endAt = savedEvent.endAt,
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = 1L, hostName = null
             )
 
@@ -112,7 +118,7 @@ class EventServiceUnitTest {
             val result = eventService.createEvent(eventRequest, null, null, true)
 
             verify(exactly = 1) { hostService.getHost(1L) }
-            verify(exactly = 0) { discordService.sendNewEventNotification(any()) }
+            verify(exactly = 0) { discordService.sendNewEventNotification(any(), any()) }
             assertEquals(1L, result.id)
         }
 
@@ -124,7 +130,7 @@ class EventServiceUnitTest {
             val eventRequest = EventCreateRequest(
                 title = "테스트 행사", startAt = savedEvent.startAt, endAt = savedEvent.endAt,
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = null, hostName = "신규 주최"
             )
 
@@ -144,7 +150,7 @@ class EventServiceUnitTest {
             val request = EventCreateRequest(
                 title = "테스트 행사", startAt = LocalDateTime.now().plusDays(7), endAt = null,
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = 9L, hostName = "정리된 주최"
             )
             val eventSlot = slot<Event>()
@@ -166,7 +172,7 @@ class EventServiceUnitTest {
             val request = EventCreateRequest(
                 title = "테스트 행사", startAt = LocalDateTime.now().plusDays(7), endAt = null,
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = 1L, hostName = "다른 이름"
             )
             val eventSlot = slot<Event>()
@@ -187,7 +193,7 @@ class EventServiceUnitTest {
                 title = "테스트 행사", startAt = LocalDateTime.now().plusDays(7),
                 endAt = LocalDateTime.now().plusDays(8),
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = null, hostName = null
             )
 
@@ -205,7 +211,7 @@ class EventServiceUnitTest {
             val eventRequest = EventCreateRequest(
                 title = "테스트 행사", startAt = savedEvent.startAt, endAt = savedEvent.endAt,
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = 1L, hostName = null
             )
             val eventSlot = slot<Event>()
@@ -218,7 +224,7 @@ class EventServiceUnitTest {
             val captured = eventSlot.captured
             assertEquals(EventStatus.RECRUITMENT_WAITING, captured.status)
             assertEquals(EventStatusGroup.ACTIVE, captured.statusGroup)
-            verify(exactly = 0) { discordService.sendNewEventNotification(any()) }
+            verify(exactly = 0) { discordService.sendNewEventNotification(any(), any()) }
         }
 
         @Test
@@ -232,21 +238,21 @@ class EventServiceUnitTest {
             val eventRequest = EventCreateRequest(
                 title = "테스트 행사", startAt = savedEvent.startAt, endAt = savedEvent.endAt,
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = 1L, hostName = null
             )
             val eventSlot = slot<Event>()
 
             every { hostService.getHost(1L) } returns host
             every { eventRepository.save(capture(eventSlot)) } returns savedEvent
-            every { discordService.sendNewEventNotification(any()) } returns Unit
+            every { discordService.sendNewEventNotification(any(), any()) } returns Unit
 
             eventService.createEvent(eventRequest, null, null, false)
 
             val captured = eventSlot.captured
             assertEquals(EventStatus.PENDING, captured.status)
             assertEquals(EventStatusGroup.PENDING, captured.statusGroup)
-            verify(exactly = 1) { discordService.sendNewEventNotification(any()) }
+            verify(exactly = 1) { discordService.sendNewEventNotification(any(), any()) }
         }
 
         @Test
@@ -257,7 +263,7 @@ class EventServiceUnitTest {
             val eventRequest = EventCreateRequest(
                 title = "테스트 행사", startAt = savedEvent.startAt, endAt = savedEvent.endAt,
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = 1L, hostName = null
             )
             val eventThumbnail = mockk<MultipartFile>()
@@ -279,7 +285,7 @@ class EventServiceUnitTest {
             val eventRequest = EventCreateRequest(
                 title = "테스트 행사", startAt = savedEvent.startAt, endAt = savedEvent.endAt,
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = 1L, hostName = null
             )
 
@@ -299,7 +305,7 @@ class EventServiceUnitTest {
             val eventRequest = EventCreateRequest(
                 title = "테스트 행사", startAt = savedEvent.startAt, endAt = savedEvent.endAt,
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = null, hostName = "신규 주최"
             )
             val hostThumbnail = mockk<MultipartFile>()
@@ -336,7 +342,7 @@ class EventServiceUnitTest {
             // 행사 조회의 DB 부분은 EventQueryService 가 맡는다 (D-027) — 실제 객체로 두고 저장소만 목으로 바꿔 함께 검증한다
             eventService = createEventService(
                 eventRepository, securityUtil, discordService, hostService, fileStorageService,
-                eventQueryService = EventQueryService(eventRepository),
+                eventQueryService = EventQueryService(eventRepository, eventTypes),
             )
         }
 
@@ -449,7 +455,7 @@ class EventServiceUnitTest {
             // 행사 조회의 DB 부분은 EventQueryService 가 맡는다 (D-027) — 실제 객체로 두고 저장소만 목으로 바꿔 함께 검증한다
             eventService = createEventService(
                 eventRepository, securityUtil, discordService, hostService, fileStorageService,
-                eventQueryService = EventQueryService(eventRepository),
+                eventQueryService = EventQueryService(eventRepository, eventTypes),
             )
         }
 
@@ -515,7 +521,7 @@ class EventServiceUnitTest {
                 title = "수정된 행사", startAt = LocalDateTime.now().plusDays(7),
                 endAt = LocalDateTime.now().plusDays(8),
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = 1L, deleteEventThumbnail = true
             )
 
@@ -539,7 +545,7 @@ class EventServiceUnitTest {
                 title = "수정된 행사", startAt = LocalDateTime.now().plusDays(7),
                 endAt = LocalDateTime.now().plusDays(8),
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = 1L, deleteEventThumbnail = false
             )
             val newThumbnail = mockk<MultipartFile>()
@@ -565,7 +571,7 @@ class EventServiceUnitTest {
                 title = "수정된 행사", startAt = LocalDateTime.now().plusDays(7),
                 endAt = LocalDateTime.now().plusDays(8),
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = 1L, deleteEventThumbnail = false
             )
 
@@ -588,7 +594,7 @@ class EventServiceUnitTest {
                 title = "수정된 행사", startAt = LocalDateTime.now().plusDays(7),
                 endAt = LocalDateTime.now().plusDays(8),
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = 2L, hostName = null
             )
 
@@ -611,7 +617,7 @@ class EventServiceUnitTest {
                 title = "수정된 행사", startAt = LocalDateTime.now().plusDays(7),
                 endAt = LocalDateTime.now().plusDays(8),
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = null, hostName = "신규 주최", deleteHostThumbnail = true
             )
 
@@ -634,7 +640,7 @@ class EventServiceUnitTest {
                 title = "수정된 행사", startAt = LocalDateTime.now().plusDays(7),
                 endAt = LocalDateTime.now().plusDays(8),
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = null, hostName = "신규 주최"
             )
             val hostThumbnail = mockk<MultipartFile>()
@@ -659,7 +665,7 @@ class EventServiceUnitTest {
                 title = "수정된 행사", startAt = LocalDateTime.now().plusDays(7),
                 endAt = LocalDateTime.now().plusDays(8),
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = null, hostName = "신규 주최", deleteHostThumbnail = false
             )
 
@@ -683,7 +689,7 @@ class EventServiceUnitTest {
                 title = "수정된 행사", startAt = LocalDateTime.now().plusDays(7),
                 endAt = LocalDateTime.now().plusDays(8),
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hosts = listOf(EventHostRequest(hostId = 2L), EventHostRequest(hostId = 1L))
             )
 
@@ -709,7 +715,7 @@ class EventServiceUnitTest {
                 title = "수정된 행사", startAt = LocalDateTime.now().plusDays(7),
                 endAt = LocalDateTime.now().plusDays(8),
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hosts = listOf(EventHostRequest(hostId = 2L))
             )
 
@@ -732,7 +738,7 @@ class EventServiceUnitTest {
                 title = "수정된 행사", startAt = LocalDateTime.now().plusDays(7),
                 endAt = LocalDateTime.now().plusDays(8),
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hosts = listOf(EventHostRequest(hostId = 2L), EventHostRequest(hostId = 1L))
             )
 
@@ -754,7 +760,7 @@ class EventServiceUnitTest {
                 title = "수정된 행사", startAt = LocalDateTime.now().plusDays(7),
                 endAt = LocalDateTime.now().plusDays(8),
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hosts = listOf(EventHostRequest(hostId = 1L)), deleteHostThumbnail = true
             )
 
@@ -774,7 +780,7 @@ class EventServiceUnitTest {
                 title = "수정된 행사", startAt = LocalDateTime.now().plusDays(7),
                 endAt = LocalDateTime.now().plusDays(8),
                 recruitmentStartAt = null, recruitmentEndAt = null,
-                uri = "https://example.com", eventType = EventType.CONFERENCE,
+                uri = "https://example.com", eventType = "CONFERENCE",
                 hostId = null, hostName = null
             )
 
@@ -911,8 +917,8 @@ class EventServiceUnitTest {
         private val february = YearMonth.of(2026, 2)
         private val host = createHost()
         private val events = listOf(
-            createEvent(id = 1L, host = host, startAt = LocalDateTime.of(2026, 2, 15, 9, 0), eventType = EventType.CONFERENCE),
-            createEvent(id = 2L, host = host, startAt = LocalDateTime.of(2026, 2, 20, 10, 0), eventType = EventType.SEMINAR),
+            createEvent(id = 1L, host = host, startAt = LocalDateTime.of(2026, 2, 15, 9, 0), eventType = "CONFERENCE"),
+            createEvent(id = 2L, host = host, startAt = LocalDateTime.of(2026, 2, 20, 10, 0), eventType = "SEMINAR"),
         )
 
         @BeforeEach
@@ -921,7 +927,7 @@ class EventServiceUnitTest {
             securityUtil = mockk()
             eventService = createEventService(
                 eventRepository, securityUtil, mockk(), mockk(), mockk(),
-                eventQueryService = EventQueryService(eventRepository),
+                eventQueryService = EventQueryService(eventRepository, eventTypes),
             )
         }
 
@@ -945,7 +951,7 @@ class EventServiceUnitTest {
             every { eventRepository.findCalendarEvents(february) } returns events
             every { bookmarkedEventIdsCache.get(100L) } returns setOf(1L, 2L)
 
-            val result = eventService.getEvents4Calendar(Event4CalendarRequest(month = 2, year = 2026, type = EventType.CONFERENCE))
+            val result = eventService.getEvents4Calendar(Event4CalendarRequest(month = 2, year = 2026, type = "CONFERENCE"))
 
             assertEquals(listOf(1L), result.map { it.id })
             assertTrue(result[0].isBookmarked)

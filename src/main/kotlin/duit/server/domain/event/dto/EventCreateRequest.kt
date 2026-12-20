@@ -1,12 +1,10 @@
 package duit.server.domain.event.dto
 
 import duit.server.domain.event.entity.Event
-import duit.server.domain.event.entity.EventType
 import duit.server.domain.host.entity.Host
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
-import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Size
 import java.time.LocalDateTime
 
@@ -35,9 +33,18 @@ data class EventCreateRequest(
     @field:Schema(description = "행사 상세 정보 URL", example = "https://example.com/event/123")
     val uri: String,
 
-    @field:NotNull(message = "행사 종류는 필수입니다")
-    @field:Schema(description = "행사 종류", example = "CONFERENCE")
-    val eventType: EventType,
+    @field:Schema(
+        description = "행사 유형 코드 (GET /api/v1/event-types 의 code). eventType 보다 먼저 쓴다. 둘 중 하나는 필수",
+        example = "CONFERENCE"
+    )
+    val eventTypeCode: String? = null,
+
+    @field:Schema(
+        description = "[Deprecated: eventTypeCode 사용] 유형 11개가 앱에 박혀 있던 옛 클라이언트의 행사 유형. eventTypeCode 가 없을 때만 읽는다",
+        example = "CONFERENCE",
+        deprecated = true
+    )
+    val eventType: String? = null,
 
     @field:Valid
     @field:Size(min = 1, max = MAX_EVENT_HOSTS, message = "주최는 1개 이상 {max}개 이하로 입력해야 합니다")
@@ -51,7 +58,8 @@ data class EventCreateRequest(
     @field:Schema(description = "[Deprecated: hosts 사용] 주최 기관명 (신규 기관 생성 시). hostId 와 함께 보내면 hostId 의 기관이 없을 때 이 이름으로 찾거나 만든다", example = "단국대학교 IT 대학", deprecated = true)
     override val hostName: String? = null
 ) : EventHostSource, EventScheduleSource {
-    fun toEntity(hosts: List<Host>): Event = Event(
+    /** [eventType] 은 [eventTypeCode]·[EventCreateRequest.eventType] 을 EventTypeResolver 로 확인한 코드 */
+    fun toEntity(hosts: List<Host>, eventType: String): Event = Event(
         title = title,
         startAt = startAt,
         endAt = endAt,

@@ -1,7 +1,6 @@
 package duit.server.domain.subscription.dto
 
 import com.fasterxml.jackson.annotation.JsonInclude
-import duit.server.domain.event.entity.EventType
 import duit.server.domain.job.entity.WorkRegion
 import duit.server.domain.subscription.entity.SubscriptionType
 import duit.server.domain.volunteer.entity.VolunteerEligibility
@@ -80,8 +79,18 @@ data class EventTypeSubscriptionResponse(
     @field:Schema(description = "구독 ID", example = "4")
     override val id: Long,
 
-    @field:Schema(description = "구독한 행사 유형", example = "CONFERENCE")
-    val eventType: EventType,
+    @field:Schema(
+        description = "[Deprecated: eventTypeCode·eventTypeName 사용] 옛 앱용 유형 (기본 유형 11개). 관리자가 추가한 유형은 대신 보일 기본 유형이다",
+        example = "CONFERENCE",
+        deprecated = true
+    )
+    val eventType: String,
+
+    @field:Schema(description = "구독한 행사 유형 코드", example = "CONFERENCE")
+    val eventTypeCode: String,
+
+    @field:Schema(description = "구독한 행사 유형 이름", example = "컨퍼런스/학술대회")
+    val eventTypeName: String,
 
     @field:Schema(description = "생성 시각")
     override val createdAt: LocalDateTime,
