@@ -126,3 +126,22 @@ api:
   juso:
     search-key: ${JUSO_SEARCH_KEY:}
     coord-key: ${JUSO_COORD_KEY:}
+
+# AI 비서 (rules/assistant.md). 키가 없거나 enabled=false 면 상태 API 가 "지금은 처리할 수 없어요" 로 답하고 질문을 받지 않는다
+assistant:
+  enabled: ${ASSISTANT_ENABLED:false}
+  llm:
+    base-url: ${OPENGATEWAY_BASE_URL:https://apis.opengateway.ai/v1}
+    api-key: ${OPENGATEWAY_API_KEY:}
+    model: ${ASSISTANT_MODEL:deepseek/deepseek-v4.1-flash-eco}
+    # 기본 모델이 실패하면 게이트웨이가 차례로 시도할 모델 (쉼표로 구분, 최대 2개)
+    fallback-models: ${ASSISTANT_FALLBACK_MODELS:}
+    reasoning-effort: ${ASSISTANT_REASONING_EFFORT:high}
+    # 게이트웨이에 보낼 가명 사용자 ID 를 만드는 비밀 값. 비어 있으면 사용자 구분 값을 보내지 않는다
+    user-id-salt: ${ASSISTANT_USER_ID_SALT:}
+  limits:
+    daily-messages-per-user: ${ASSISTANT_DAILY_MESSAGES:30}
+    new-user-daily-messages: ${ASSISTANT_NEW_USER_DAILY_MESSAGES:10}
+    daily-cost-per-user-usd: ${ASSISTANT_DAILY_COST_PER_USER_USD:0.05}
+    global-daily-cost-usd: ${ASSISTANT_GLOBAL_DAILY_COST_USD:0.60}
+    global-monthly-cost-usd: ${ASSISTANT_GLOBAL_MONTHLY_COST_USD:10.00}

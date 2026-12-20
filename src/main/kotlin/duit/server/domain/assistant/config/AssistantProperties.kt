@@ -21,7 +21,22 @@ data class AssistantProperties(
     val limits: Limits = Limits(),
     val script: Script = Script(),
     val run: Run = Run(),
+    val links: Links = Links(),
 ) {
+    /** 값이 서로 어긋나면(압축 기준이 창보다 크다 등) 서버를 띄우지 않는다. 운영 중에 창을 넘는 요청이 나가는 것보다 낫다 */
+    init {
+        val budget = context.promptBudget(llm.maxCompletionTokens)
+        require(budget > 0) { "assistant.context.window-tokens 는 최대 출력과 여유를 더한 값보다 커야 합니다" }
+        require(context.compactTriggerTokens < budget) { "assistant.context.compact-trigger-tokens 는 프롬프트 예산($budget)보다 작아야 합니다" }
+        require(context.retainRecentTokens < context.compactTriggerTokens) { "assistant.context.retain-recent-tokens 는 압축 기준보다 작아야 합니다" }
+        require(context.maxToolResultTokens in 200..budget / 4) { "assistant.context.max-tool-result-tokens 는 프롬프트 예산의 1/4 이하여야 합니다" }
+        val compactionRequest = context.compactionChunkTokens + context.summaryMaxTokens * 2 + llm.maintenanceMaxCompletionTokens + COMPACTION_PROMPT_RESERVE
+        require(compactionRequest <= context.windowTokens) { "압축 요청($compactionRequest 토큰)이 창을 넘을 수 있습니다. compaction-chunk-tokens 를 줄이세요" }
+        require(limits.maxModelCallsPerTurn in 2..20) { "assistant.limits.max-model-calls-per-turn 은 2~20 이어야 합니다" }
+        require(limits.maxInputChars in 100..20_000) { "assistant.limits.max-input-chars 는 100~20000 이어야 합니다" }
+        require(run.heartbeatInterval.multipliedBy(3) <= run.staleTurnAfter) { "assistant.run.stale-turn-after 는 하트비트 간격의 3배 이상이어야 합니다" }
+    }
+
     data class Persona(
         val name: String = "듀잇 AI",
     )
@@ -68,8 +83,11 @@ data class AssistantProperties(
         val compactionChunkTokens: Int = 90_000,
         /** 도구 결과 하나가 프롬프트에서 차지할 수 있는 최대 분량 */
         val maxToolResultTokens: Int = 6_000,
-        /** 이전 차례의 생각(reasoning_content)을 프롬프트에 다시 넣을지. 도구를 쓰는 생각 모드는 넣어야 400 이 나지 않는다 */
-        val keepPastReasoning: Boolean = true,
+        /**
+         * 지난 질문들의 생각(reasoning_content)도 프롬프트에 다시 넣을지. 같은 질문 안 도구 호출 사이의 생각은 늘 돌려준다.
+         * 꺼 두어도 공급자가 생각을 요구하며 거절(400)하면 서버가 알아서 켜고 다시 보낸다
+         */
+        val keepPastReasoning: Boolean = false,
     ) {
         /** 프롬프트가 넘으면 안 되는 크기 */
         fun promptBudget(maxCompletionTokens: Int): Int = windowTokens - maxCompletionTokens - safetyMarginTokens
@@ -96,13 +114,30 @@ data class AssistantProperties(
         val maxHostCalls: Int = 40,
     )
 
+    data class Links(
+        /** 위젯 항목의 웹 주소 (앱은 항목 종류와 ID 로 자기 화면을 연다) */
+        val webBaseUrl: String = "https://www.dutyit.net",
+    )
+
     data class Run(
         /** 동시에 돌릴 수 있는 차례 수 (서버 한 대) */
         val maxConcurrentTurns: Int = 12,
         /** 클라이언트 연결(SSE) 유지 시간 */
         val streamTimeout: Duration = Duration.ofMinutes(6),
         val heartbeatInterval: Duration = Duration.ofSeconds(15),
-        /** 이보다 오래 RUNNING 인 차례는 서버가 죽은 것으로 보고 중단 처리한다 */
-        val staleTurnAfter: Duration = Duration.ofMinutes(10),
+        /**
+         * 도는 차례는 [heartbeatInterval] 마다 잠금을 늦춘다. 이만큼 늦추지 못한 잠금은 서버가 죽은 것으로 보고 다음 질문이 가져간다
+         * (배포·장애 뒤 사용자가 오래 "아직 답하는 중" 에 갇히지 않게 짧게 둔다)
+         */
+        val staleTurnAfter: Duration = Duration.ofSeconds(90),
+        /** 서버가 내려갈 때 도는 차례를 마무리할 시간. 넘으면 끊고 받은 데까지 저장한다 */
+        val shutdownGrace: Duration = Duration.ofSeconds(20),
+        /** 끝난 차례를 다시 붙을 수 있게 메모리에 두는 시간 */
+        val replayRetention: Duration = Duration.ofMinutes(5),
     )
+
+    companion object {
+        /** 압축 요청에서 대화 조각 말고 들어가는 것 (지시문·알고 있는 기억 40개·이전 요약 머리말) */
+        private const val COMPACTION_PROMPT_RESERVE = 16_000
+    }
 }
