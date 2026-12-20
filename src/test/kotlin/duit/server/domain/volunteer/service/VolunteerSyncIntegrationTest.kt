@@ -11,6 +11,7 @@ import duit.server.domain.volunteer.entity.VolunteerSource
 import duit.server.domain.volunteer.entity.VolunteerStatus
 import duit.server.domain.volunteer.repository.VolunteerPostingRepository
 import duit.server.domain.volunteer.repository.VolunteerProgramRepository
+import duit.server.domain.volunteer.service.classify.VolunteerClassifier
 import duit.server.domain.volunteer.support.VolunteerFixtures.TODAY
 import duit.server.domain.volunteer.support.VolunteerFixtures.detail
 import duit.server.domain.volunteer.support.VolunteerFixtures.v1365
@@ -248,6 +249,35 @@ class VolunteerSyncIntegrationTest : IntegrationTestSupport() {
             val posting = posting(VolunteerSource.V1365, "1")
             assertThat(posting.detailFailures).isEqualTo(3)
             assertThat(posting.detailDueAt).isNull()
+        }
+    }
+
+    @Nested
+    @DisplayName("다시 분류")
+    inner class Reclassify {
+        @Test
+        fun `분류 규칙이 바뀌면 예전 규칙으로 분류한 공고를 마감 전 공고부터 다시 분류하고 카드에 반영한다`() {
+            sync(
+                v1365("1", title = "[1월] 사랑의 빵 나눔", organization = "사랑의빵나눔터"),
+                v1365("2", title = "※ 구병원과 함께하는 사랑의 빵 나눔 ※", organization = "사랑의빵나눔터"),
+            )
+            entityManager.createNativeQuery("UPDATE volunteer_postings SET classifier_version = 1, category = 'MEDICAL_SITE'").executeUpdate()
+            entityManager.createNativeQuery("UPDATE volunteer_postings SET status = 'CLOSED' WHERE source_id = '1'").executeUpdate()
+            entityManager.createNativeQuery("UPDATE volunteer_programs SET category = 'MEDICAL_SITE'").executeUpdate()
+            entityManager.flush()
+            entityManager.clear()
+
+            assertThat(writer.reclassifyOutdated(now, limit = 1)).isEqualTo(1)
+            entityManager.flush()
+            entityManager.clear()
+
+            assertThat(posting(VolunteerSource.V1365, "2").classifierVersion).isEqualTo(VolunteerClassifier.VERSION)
+            assertThat(posting(VolunteerSource.V1365, "2").category).isEqualTo(VolunteerCategory.OTHER)
+            assertThat(programOf(VolunteerSource.V1365, "2").category).isEqualTo(VolunteerCategory.OTHER)
+            assertThat(posting(VolunteerSource.V1365, "1").classifierVersion).isLessThan(VolunteerClassifier.VERSION)
+
+            assertThat(writer.reclassifyOutdated(now)).isEqualTo(1)
+            assertThat(writer.reclassifyOutdated(now)).isZero()
         }
     }
 

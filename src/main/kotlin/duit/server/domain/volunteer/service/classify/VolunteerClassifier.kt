@@ -10,10 +10,13 @@ import duit.server.domain.volunteer.entity.VolunteerTraits
  *  - 본문의 "담당 간호사", "간호사 스테이션" 같은 직원 언급은 간호 인력 모집이 아니다 ([STAFF]).
  *  - "만 19세 이상" 같은 나이 조건은 학생 불가가 아니다. 학생 전용은 "대학생만", "재학생 한정" 처럼 봉사자를 제한하는 표현만 본다.
  *  - "학생 대상 학습지도"처럼 학생이 도움받는 쪽이면 학생 전용이 아니다.
+ *  - 의료 현장은 기관 이름을 먼저 본다. 요양원·주간보호 같은 돌봄 기관은 병원 건물에 있거나 봉사 분야를 보건·의료로 골라도 돌봄이다.
+ *    제목의 후원 기관("OO병원과 함께하는")·병원 동행, 장소의 길 안내("OO병원역", "보건소 옆"), 병원 건물을 빌린 급식·나눔 활동은 의료 현장이 아니다.
+ *    1365 봉사 분야 "보건ㆍ의료" 는 요양원·주간보호가 주로 고르는 값이라 의료 현장 근거로 쓰지 않는다 (VMS "의료지원" 만 쓴다).
  * 규칙을 바꾸면 [VERSION] 을 올린다 — 수집이 저장된 공고를 다시 분류한다.
  */
 object VolunteerClassifier {
-    const val VERSION = 1
+    const val VERSION = 2
 
     private val NURSE_TITLE = Regex("""간호사|간호\s?(대\s?)?학생|간호\s?대학생|간호학과|간호\s?전공|간호조무사|의료인|보건\s?계열""")
     private val NURSE_BODY = Regex(
@@ -34,31 +37,44 @@ object VolunteerClassifier {
         """간호사\s?(면허|자격|우대|선생님|봉사자|모집|분|가능|환영)|의료인|의료진\s?(및|과|,)?\s?(자원\s?)?봉사자|간호\s?인력"""
     )
     private val CLINICAL_ORGANIZATION = Regex(
-        """병원|의료원|의원(?![가-힣])|보건소|보건지소|보건진료소|건강생활지원센터|치매안심센터|정신건강|호스피스|완화의료|암센터|재활원|의료재단|의학원|혈액원|건강관리협회|가족보건의원|의사회|간호협회"""
+        """병원|의료원|의원(?![가-힣])|보건소|보건지소|보건진료소|건강생활지원센터|치매안심센터|정신건강|호스피스|완화의료|암센터|국립재활원|의료재단|의학원|혈액원|건강관리협회|가족보건의원|의사회|간호협회"""
     )
-    private val CLINICAL_FIELD = Regex("""보건\s?[ㆍ·.]?\s?의료|의료\s?지원""")
-    private val CARE_ORGANIZATION = Regex("""요양원|요양센터|요양시설|노인전문|주간보호|주야간보호|단기보호|너싱홈|실버케어|장애인|재활|발달장애|정신요양|양로""")
-    private val CARE_TASK = Regex("""식사\s?보조|식이\s?보조|목욕|이동\s?(보조|지원)|이송|휠체어|말벗|산책|활동\s?보조|체위|기저귀|일상\s?생활\s?보조|돌봄""")
+    private val CLINICAL_FIELD = Regex("""의료\s?지원""")
+    private val CARE_FACILITY = Regex("""요양원|요양센터|요양시설|주간보호|주야간보호|단기보호|너싱홈|실버케어|실버홈|데이케어|재가복지|노인복지센터|공동생활가정|양로""")
+    private val CARE_ORGANIZATION = Regex("""${CARE_FACILITY.pattern}|노인전문|장애인|재활|발달장애|정신요양""")
+    private val CARE_TASK = Regex("""식사\s?보조|식이\s?보조|목욕|이동\s?(보조|지원)|이송|휠체어|말벗|산책|활동\s?보조|체위|기저귀|일상\s?생활\s?보조|돌봄|병원\s?동행|외출\s?동행""")
     private val CAMPAIGN = Regex(
         """헌혈|금연|절주|건강\s?(캠페인|홍보|증진)|치매\s?(예방|인식|파트너)|감염\s?예방|손\s?씻기|마약\s?예방|생명\s?(존중|나눔)|장기\s?기증|자살\s?예방|심폐\s?소생술\s?홍보|건강\s?체조"""
     )
     private val NOT_VOLUNTEER_ROLE = Regex("""자원봉사\s?학교|교육생|청소년\s?(대상|교육)""")
     private val NOT_CLINICAL_PLACE = Regex("""운전\s?면허|동물\s?병원|인형\s?병원|나무\s?병원|컴퓨터\s?병원""")
+    private val PARTNER = Regex("""[^\s\[\]()<>]+\s?[과와]\s?함께(하는|한|해요)?""")
+    private val ESCORT = Regex("""병원\s?동행""")
+    private val LANDMARK = Regex(
+        """[가-힣A-Za-z0-9]*(병원|의료원|의원|보건소|보건지소)(역|\s?(앞|옆|뒤|뒷쪽|뒤쪽|건너편|맞은\s?편|오른쪽|왼쪽|근처|인근|부근|사거리|삼거리|정류장|정류소|방향))"""
+    )
+    private val NON_CLINICAL_ACTIVITY = Regex("""무료\s?급식|급식소|경로식당|장난감|제빵|빵\s?나눔|연탄|김장|도시락|밑반찬|아름다운\s?가게|어린이집|지역아동센터|놀이터""")
 
     fun classify(input: VolunteerClassificationInput): VolunteerClassification {
         val title = input.title
         val body = listOfNotNull(input.content, input.requirements, input.targetGroup).joinToString("\n")
         val text = NEGATION.replace("$title\n$body", " ")
         val staffless = NEGATION.replace(STAFF.replace(body, " "), " ")
-        val organizationText = NOT_CLINICAL_PLACE.replace("${input.organizationName} ${input.place.orEmpty()}", " ")
+        val organization = NOT_CLINICAL_PLACE.replace(input.organizationName, " ")
+        val place = NOT_CLINICAL_PLACE.replace(LANDMARK.replace(input.place.orEmpty(), " "), " ")
+        val siteTitle = NOT_CLINICAL_PLACE.replace(ESCORT.replace(PARTNER.replace(title, " "), " "), " ")
+        val nonClinicalActivity = NON_CLINICAL_ACTIVITY.containsMatchIn(title)
 
         val nurseTarget = NURSE_TITLE.find(title) ?: NURSE_BODY.find(staffless)
         val handsOnTitle = HANDS_ON.find(title)
         val handsOnAny = HANDS_ON.find(text)
-        val clinical = CLINICAL_ORGANIZATION.find(organizationText) ?: CLINICAL_ORGANIZATION.find(title)
-            ?: input.serviceField?.let(CLINICAL_FIELD::find)
-        val clinicalCenter = input.medicalCenter
-        val care = CARE_ORGANIZATION.find(organizationText) ?: CARE_TASK.find(title)
+        val clinicalOrganization = CLINICAL_ORGANIZATION.find(organization)
+        val careOrganization = CARE_ORGANIZATION.find(organization)
+        val clinicalTitle = CLINICAL_ORGANIZATION.find(siteTitle)?.takeUnless { nonClinicalActivity }
+        val careTitle = CARE_FACILITY.find(title)
+        val clinicalPlace = CLINICAL_ORGANIZATION.find(place)?.takeUnless { nonClinicalActivity }
+        val clinicalField = input.serviceField?.let(CLINICAL_FIELD::find)?.takeUnless { nonClinicalActivity }
+        val care = CARE_ORGANIZATION.find(place) ?: CARE_TASK.find(title)
         val otherProfession = OTHER_PROFESSION.containsMatchIn(title) && nurseTarget == null
         val campaign = CAMPAIGN.find(title)
 
@@ -66,8 +82,13 @@ object VolunteerClassifier {
             campaign != null && handsOnTitle == null -> VolunteerCategory.HEALTH_CAMPAIGN to campaign.value
             !otherProfession && !NOT_VOLUNTEER_ROLE.containsMatchIn(title) && (nurseTarget ?: handsOnTitle) != null ->
                 VolunteerCategory.NURSING to (nurseTarget ?: handsOnTitle)!!.value
-            clinical != null -> VolunteerCategory.MEDICAL_SITE to clinical.value
-            clinicalCenter -> VolunteerCategory.MEDICAL_SITE to "보건의료 센터"
+            clinicalOrganization != null -> VolunteerCategory.MEDICAL_SITE to clinicalOrganization.value
+            careOrganization != null -> VolunteerCategory.CARE to careOrganization.value
+            clinicalTitle != null -> VolunteerCategory.MEDICAL_SITE to clinicalTitle.value
+            careTitle != null -> VolunteerCategory.CARE to careTitle.value
+            clinicalPlace != null -> VolunteerCategory.MEDICAL_SITE to clinicalPlace.value
+            input.medicalCenter && !nonClinicalActivity -> VolunteerCategory.MEDICAL_SITE to "보건의료 센터"
+            clinicalField != null -> VolunteerCategory.MEDICAL_SITE to clinicalField.value
             care != null -> VolunteerCategory.CARE to care.value
             else -> VolunteerCategory.OTHER to null
         }
