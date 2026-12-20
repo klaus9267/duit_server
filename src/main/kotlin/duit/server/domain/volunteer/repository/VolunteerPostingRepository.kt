@@ -111,8 +111,16 @@ interface VolunteerPostingRepository : JpaRepository<VolunteerPosting, Long> {
 
     fun countBySourceAndStatusNot(source: VolunteerSource, status: VolunteerStatus): Long
 
-    /** 분류 규칙이 바뀐 뒤 다시 분류할 공고 */
-    fun findAllByClassifierVersionLessThanOrderByIdAsc(version: Int, pageable: Pageable): List<VolunteerPosting>
+    /** 분류 규칙이 바뀐 뒤 다시 분류할 공고. 피드에 보이는 마감 전 공고부터 */
+    @Query(
+        "SELECT p FROM VolunteerPosting p WHERE p.classifierVersion < :version " +
+            "ORDER BY CASE WHEN p.status = :closed THEN 1 ELSE 0 END, p.id"
+    )
+    fun findOutdatedClassifications(
+        @Param("version") version: Int,
+        @Param("closed") closed: VolunteerStatus,
+        pageable: Pageable,
+    ): List<VolunteerPosting>
 }
 
 interface SeriesProgramId {

@@ -236,7 +236,7 @@ class Event(...) {
 | SubscriptionType | EVENT_KEYWORD, EVENT_HOST, EVENT_TYPE, JOB_KEYWORD, JOB_COMPANY, VOLUNTEER_KEYWORD, VOLUNTEER_ORGANIZATION, VOLUNTEER_REGION | Subscription.type — `SubscriptionType.toAlarmType()` 로 AlarmType 1:1 매핑. `isVolunteer` 면 옛 앱 목록에서 숨긴다 |
 | VolunteerSource | V1365, VMS, DUIT | VolunteerPosting.source, 카드의 `source_mask` 비트 |
 | VolunteerStatus | UPCOMING, OPEN, CLOSED | VolunteerPosting/Program.status |
-| VolunteerCategory | NURSING, MEDICAL_SITE, HEALTH_CAMPAIGN, CARE, OTHER | 규칙 분류 (`VolunteerClassifier`). 피드 기본 = 앞의 셋, 상세 읽기 = 앞의 넷 |
+| VolunteerCategory | NURSING, MEDICAL_SITE, HEALTH_CAMPAIGN, CARE, OTHER | 규칙 분류 (`VolunteerClassifier`). 피드 기본 = 앞의 셋, 상세 읽기 = 앞의 넷. MEDICAL_SITE 는 봉사 장소가 병원·보건 기관일 때만 (기관 이름 > 돌봄 기관 > 제목 > 장소 순, 후원 기관·길 안내·건물만 빌린 급식·나눔은 아님) |
 | VolunteerEligibility | ALL, NURSING_STUDENT, NURSE | 피드 필터, 봉사 구독 |
 | VolunteerLocationPrecision | EXACT, DISTRICT | 카드 좌표의 정밀도 (공고 좌표, 시군구 중심) |
 | TimeSlot | MORNING, AFTERNOON, EVENING | 카드 `time_slots` 비트 |
@@ -365,4 +365,5 @@ fun getEvent(@PathVariable id: Long): EventResponseV2 = eventService.getEventDet
 - 카드 묶기(`VolunteerProgramMatcher`): DU-IT 행사 링크 → 같은 출처 회차(series_key) → 다른 출처 같은 제목(기관이 같고 날짜 45일 안, 또는 시군구·날짜가 가깝고 제목 8자 이상) → 같은 제목의 DU-IT 행사 → 새 카드. 애매하면 묶지 않는다 (관리자 API 로 합친다)
 - 목록에서 빠진 공고는 목록을 빠짐없이 읽었을 때만 마감한다. 읽은 수가 지금 모집 중의 절반도 안 되면 마감하지 않고 Discord 로 알린다
 - 기관 수·카드 수 같은 집계는 일괄 UPDATE 로 바꾼다. 같은 트랜잭션에서 엔티티를 다시 쓰면 `@DynamicUpdate` 로 바뀐 칸만 쓴다
-- 분류 규칙을 바꾸면 `VolunteerClassifier.VERSION` 을 올린다. STATUS 작업이 예전 버전으로 분류한 공고를 500건씩 다시 분류한다
+- 분류 규칙을 바꾸면 `VolunteerClassifier.VERSION` 을 올린다. STATUS 작업(10분마다)이 예전 버전으로 분류한 공고를 마감 전 공고부터 500건씩, 한 번에 10조각까지 다시 분류한다
+- 규칙을 바꾸기 전에 운영 공고를 내보내 새 규칙으로 다시 분류해 보고, 분류가 바뀌는 공고를 모두 확인한다 (2026-12-20 v2: 활성 10,810건 중 397건)
