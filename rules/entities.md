@@ -134,9 +134,9 @@ class Event(...) {
 | AdminTrustedDevice | admin_trusted_devices | O (created만) | trusts() | ManyToOne(Admin, `ON DELETE CASCADE`). 인증 코드를 확인한 브라우저. `token_hash`(UNIQUE, 기기 토큰 SHA-256)만 둔다. `expires_at` 은 확인 시점 + 30일로 고정 |
 | AdminLoginFailure | admin_login_failures | X (`created_at` 직접 지정) | 없음 | ManyToOne(Admin, `ON DELETE CASCADE`). 관리자 비밀번호 실패 한 번 = 한 행 (`ip_address` = 그 요청의 접속 주소). `idx_admin_login_failures_admin_created` = 관리자별 최근 1시간 실패 수 (V17, 2026-12-20). 지우는 작업은 없다 |
 | LocationUsageLog | location_usage_logs | X (`used_at` 직접 지정) | 없음 | ManyToOne(User), `@OnDelete(CASCADE)` — 회원 삭제 시 DB 가 함께 지운다 |
-| VolunteerOrganization | volunteer_organizations | O (created, updated) | locate() | 봉사 기관(카드의 기관). `organization_key`(UNIQUE) = 법인 접두어·대학교 표기를 맞춘 이름 키(`VolunteerText.organizationKey`). `open_program_count`·`program_count` 는 `VolunteerOrganizationRepository.refreshCounts` 일괄 UPDATE 로만 바꾼다 (`@DynamicUpdate` 라 엔티티 저장이 덮어쓰지 않는다) |
+| VolunteerOrganization | volunteer_organizations | O (created, updated) | locate() | 봉사 기관(카드의 기관). `organization_key`(UNIQUE) = 법인 접두어·대학교 표기를 맞춘 이름 키(`VolunteerText.organizationKey`). 앞 괄호("(사)")는 지우고 뒤 괄호(지점·시설 이름, "다함께돌봄센터(범어)")는 남긴다. `open_program_count`·`program_count` 는 `VolunteerOrganizationRepository.refreshCounts` 일괄 UPDATE 로만 바꾼다 (`@DynamicUpdate` 라 엔티티 저장이 덮어쓰지 않는다) |
 | VolunteerProgram | volunteer_programs | O (created, updated) | refresh(facts), hide(), overrideCategory(), attachEvent()/detachEvent(), markAlerted() | 피드 카드 = 같은 봉사의 공고(회차·출처) + DU-IT 행사. 값은 모두 `VolunteerProgramAggregator` 가 공고에서 계산한 사본(피드 조회가 조인 없이 한 테이블). ManyToOne(VolunteerOrganization), OneToOne(Event?, `event_id` UNIQUE, `ON DELETE SET NULL`). `listed` = 숨김 아님 ∧ 모집 중·예정 ∧ 청소년 전용 아님. `recruit_end_date` 는 모르면 9999-12-31(정렬용). `weekdays`(7자리 0/1, 월~일)·`time_slots`(3자리, 오전·오후·저녁)는 아는 회차만 합친다 |
-| VolunteerPosting | volunteer_postings | O (created, updated) | applyListing(), applyDetail(), classify(), close(), refreshStatus(), locate(), scheduleDetail()/failDetail(), moveTo() | 출처 공고 한 건 (1365 프로그램, VMS 모집글). `uk_volunteer_postings_source`(source, source_id). 목록 값 해시(`list_hash`)가 같으면 건너뛴다. `series_key` = 출처·기관·회차 표현을 지운 제목(같은 봉사의 회차), `title_key` = 출처 간 중복 찾기, `content_key` = AI 정리 재사용 키(본문 SHA-256). 담당자 이름·이메일은 저장하지 않고 본문 이메일은 `[이메일]` 로 가린다 |
+| VolunteerPosting | volunteer_postings | O (created, updated) | applyListing(), rekey(), applyDetail(), classify(), close(), refreshStatus(), locate(), scheduleDetail()/failDetail(), moveTo() | 출처 공고 한 건 (1365 프로그램, VMS 모집글). `uk_volunteer_postings_source`(source, source_id). 목록 값 해시(`list_hash`)가 같으면 건너뛰되, 키 규칙이 바뀌어 `series_key`·`title_key` 가 달라졌으면 키만 고친다(`rekey()`). `series_key` = 출처·기관·회차 표현을 지운 제목(같은 봉사의 회차), `title_key` = 출처 간 중복 찾기, `content_key` = AI 정리 재사용 키(본문 SHA-256). 담당자 이름·이메일은 저장하지 않고 본문 이메일은 `[이메일]` 로 가린다 |
 | VolunteerCenter | volunteer_centers | O (created, updated) | update() | VMS 기관(센터) 목록. 주소로 VMS 공고의 시군구를, 종류로 보건의료 기관을 안다. 연락처는 기관 대표 번호만 |
 | VolunteerEnrichment | volunteer_enrichments | O (created, updated) | replace() | AI 정리(요약·자격 판단). `content_key` UNIQUE 하나에 하나 — 같은 본문의 회차가 결과를 나눠 쓴다. 서버는 AI 를 부르지 않고 서퍼 워커가 넣는다 |
 | VolunteerBookmark | volunteer_bookmarks | O (created만) | 없음 | ManyToOne(User, VolunteerProgram, 둘 다 `ON DELETE CASCADE`). UNIQUE(user_id, program_id) |
@@ -363,8 +363,10 @@ fun getEvent(@PathVariable id: Long): EventResponseV2 = eventService.getEventDet
 - 출처 API·페이지는 수집(`VolunteerSyncService`)만 부른다. 피드·상세 요청은 DB 만 읽는다 (봇이 외부 호출이나 AI 비용을 일으키지 않는다)
 - 카드 값은 공고에서 다시 계산하는 사본이다. 공고·행사·AI 정리를 바꾼 쪽이 `VolunteerProgramAggregator.refresh(programIds)` 를 부른다. 카드를 직접 고치지 않는다 (관리자 숨김·분류 고정만 예외, 그 뒤에도 refresh)
 - 카드 묶기(`VolunteerProgramMatcher`): DU-IT 행사 링크 → 같은 출처 회차(series_key) → 다른 출처 같은 제목(기관이 같고 지점 번호가 다르지 않고 지역이 어긋나지 않고 날짜 45일 안, 또는 기관이 달라도 도로명 주소·지역이 같고 날짜가 가깝다) → 같은 제목의 DU-IT 행사 → 새 카드. 애매하면 묶지 않는다 (관리자 API 로 합친다)
-  - VMS 목록의 지역(areaName)은 실제와 자주 달라 상세를 읽은 뒤에만 쓴다. 목록만으로 못 찾은 짝은 상세를 처음 읽을 때 다시 찾아 합친다 (`crossSourceProgramFor` → `VolunteerProgramMerger`). 상세를 다시 읽을 때는 찾지 않는다 (관리자가 떼어 낸 공고를 도로 합치지 않는다)
-  - 카드 합치기는 `VolunteerProgramMerger` 하나로 한다 (관리자 합치기와 자동 합치기). 이미 알린 카드를 합치면 합친 카드도 알린 것으로 둔다
+  - VMS 목록의 지역(areaName)은 실제와 자주 달라 상세를 읽은 뒤에만 쓴다. 상세를 처음 읽으면 카드를 다시 본다 (`VolunteerSyncWriter.regroup`). 상세를 다시 읽을 때는 보지 않는다 (관리자가 고친 카드를 되돌리지 않는다). 관리자가 손댄 카드(행사·숨김·분류 고정)는 그대로 둔다
+    - 목록만 보고 다른 출처 공고와 묶였는데 이 공고의 회차(같은 출처·series_key) 중 어느 것도 그 공고와 같은 곳이 아니면 회차째 떼어 낸다 (`misplacedPostings`). 회차 중 상세를 아직 안 읽은 것이 있으면 기다린다
+    - 그 출처 공고만 있는 카드면 다른 출처 짝을 다시 찾아 합친다 (`crossSourceProgramFor`)
+  - 카드 합치기·떼어 내기는 `VolunteerProgramRegrouper` 하나로 한다 (관리자 API 와 자동). 이미 알린 카드를 합치면 합친 카드도 알린 것으로 둔다
 - 목록에서 빠진 공고는 목록을 빠짐없이 읽었을 때만 마감한다. 읽은 수가 지금 모집 중의 절반도 안 되면 마감하지 않고 Discord 로 알린다
 - 기관 수·카드 수 같은 집계는 일괄 UPDATE 로 바꾼다. 같은 트랜잭션에서 엔티티를 다시 쓰면 `@DynamicUpdate` 로 바뀐 칸만 쓴다
 - 분류 규칙을 바꾸면 `VolunteerClassifier.VERSION` 을 올린다. STATUS 작업(10분마다)이 예전 버전으로 분류한 공고를 마감 전 공고부터 500건씩, 한 번에 10조각까지 다시 분류한다

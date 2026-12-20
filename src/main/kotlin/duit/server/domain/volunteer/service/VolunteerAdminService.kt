@@ -37,7 +37,7 @@ class VolunteerAdminService(
     private val states: VolunteerSyncStates,
     private val quota: ExternalApiQuota,
     private val syncService: VolunteerSyncService,
-    private val merger: VolunteerProgramMerger,
+    private val regrouper: VolunteerProgramRegrouper,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -98,7 +98,7 @@ class VolunteerAdminService(
     @Transactional
     fun merge(sourceId: Long, targetId: Long): VolunteerAdminProgramResponse {
         require(sourceId != targetId) { "같은 카드끼리는 합칠 수 없습니다" }
-        merger.merge(program(sourceId), program(targetId))
+        regrouper.merge(program(sourceId), program(targetId))
         return VolunteerAdminProgramResponse.from(program(targetId))
     }
 
@@ -109,18 +109,7 @@ class VolunteerAdminService(
         val previous = posting.program
         val siblings = postingRepository.findAllByProgramIdOrderByRecruitEndDateAscIdAsc(previous.id!!)
         check(siblings.size > 1 || previous.event != null) { "카드에 이 공고 하나뿐입니다" }
-        val detached = programRepository.save(
-            VolunteerProgram(
-                organization = organizations.resolve(posting.organizationName),
-                title = posting.title,
-                category = posting.category,
-                status = posting.status,
-                firstPostedAt = posting.postedAt,
-                lastPostedAt = posting.postedAt,
-            )
-        )
-        posting.moveTo(detached)
-        aggregator.refresh(listOf(previous.id!!, detached.id!!))
+        val detached = regrouper.split(listOf(posting))
         return VolunteerAdminProgramResponse.from(detached)
     }
 

@@ -53,6 +53,16 @@ class VolunteerTextTest {
         }
 
         @Test
+        fun `앞 괄호(법인 표시)는 지우고 뒤 괄호(지점·시설 이름)는 남긴다`() {
+            assertThat(VolunteerText.organizationKey("(사)행복창조 마포구4호점우리동네키움센터")).isEqualTo("행복창조마포구4호점우리동네키움센터")
+            assertThat(VolunteerText.organizationKey("천안시다함께돌봄센터(15호점)")).isEqualTo(VolunteerText.organizationKey("천안시다함께돌봄센터15호점"))
+            assertThat(VolunteerText.organizationKey("다함께돌봄센터(범어)")).isNotEqualTo(VolunteerText.organizationKey("다함께돌봄센터(복사골문화센터)"))
+            assertThat(VolunteerText.organizationKey("[구세군자선냄비본부]")).isEqualTo("구세군자선냄비본부")
+            assertThat(VolunteerText.sameOrganization("청주시 도서관평생학습본부(청주가로수도서관)", "청주가로수도서관")).isTrue()
+            assertThat(VolunteerText.sameOrganization("다함께돌봄센터(복사골문화센터)", "강서구다함께돌봄센터 5호점")).isFalse()
+        }
+
+        @Test
         fun `지점 번호가 서로 다르면 다른 지점`() {
             assertThat(VolunteerText.differentBranch(listOf("천안시다함께돌봄센터13호점"), listOf("천안시다함께돌봄센터(15호점)"))).isTrue()
             assertThat(VolunteerText.differentBranch(listOf("마포구4호점우리동네키움센터"), listOf("(사)행복창조 마포구4호점우리동네키움센터"))).isFalse()

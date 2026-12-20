@@ -240,6 +240,17 @@ class VolunteerPosting(
      * 목록 값을 옮긴다. 상세를 읽은 뒤에는 상세가 더 정확한 값(기관명, 주소, 지역)을 두고, 목록에만 있거나 더 자주 바뀌는 값만 바꾼다.
      * @return 상태가 바뀌었으면 true
      */
+    /**
+     * 목록 값은 그대로인데 키 만드는 규칙이 바뀌었으면 키만 고친다 (다음 공고가 이 회차 카드를 찾도록).
+     * @return 키가 바뀌었으면 true
+     */
+    fun rekey(seriesKey: String, titleKey: String): Boolean {
+        if (this.seriesKey == seriesKey && this.titleKey == titleKey) return false
+        this.seriesKey = seriesKey
+        this.titleKey = titleKey
+        return true
+    }
+
     fun applyListing(listing: VolunteerListing, seriesKey: String, titleKey: String, today: LocalDate, now: LocalDateTime): Boolean {
         require(listing.source == source && listing.sourceId == sourceId) { "다른 공고의 목록 값입니다: ${listing.source}/${listing.sourceId}" }
         title = listing.title.take(TITLE_LENGTH)
