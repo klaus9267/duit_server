@@ -194,7 +194,10 @@
 - env: `ASSISTANT_ENABLED`, `OPENGATEWAY_API_KEY`, `OPENGATEWAY_BASE_URL`, `ASSISTANT_MODEL`, `ASSISTANT_FALLBACK_MODELS`, `ASSISTANT_REASONING_EFFORT`,
   `ASSISTANT_USER_ID_SALT`, `ASSISTANT_DAILY_MESSAGES`, `ASSISTANT_NEW_USER_DAILY_MESSAGES`, `ASSISTANT_DAILY_COST_PER_USER_USD`,
   `ASSISTANT_GLOBAL_DAILY_COST_USD`, `ASSISTANT_GLOBAL_MONTHLY_COST_USD`
-- 켜는 순서: V21 배포 → 키·솔트 넣고 `ASSISTANT_ENABLED=true` → 관리자 `GET usage` 로 비용 확인
+- 운영 컨테이너는 `docker/docker-compose.yml` 이 적은 env 만 받는다. 위 변수는 app-blue·app-green 에 application.yml 과 같은 기본값(`${이름:-기본값}`)으로 넘긴다.
+  빈 값을 넘기면 기본값 대신 빈 문자열이 묶여 서버가 뜨지 않으므로 기본값을 꼭 같이 적는다 — `AssistantDeployConfigTest`
+- 켜는 순서: V21 배포(비서는 꺼진 채로 뜬다) → 서버 `.env` 에 키·솔트 넣고 `ASSISTANT_ENABLED=true` → 재배포 → 관리자 `GET usage` 로 비용 확인
+- 급히 끌 때: 관리자 일시 정지(재배포 없이 바로) 또는 `.env` 에서 `ASSISTANT_ENABLED=false` 후 재배포. 앱에는 "지금은 처리할 수 없어요" 로 보인다
 - 블루·그린 전환: 내려가는 서버는 도는 차례에 20초를 주고, 넘으면 받은 데까지 저장하고 INTERRUPTED 로 끝낸다. 다음 질문이 남은 RUNNING 을 정리한다
 - 멈춤은 그 서버의 차례만 된다 (차례 채널이 메모리에 있다). 다른 서버의 차례는 `cancelled: false`
 - `AssistantMaintenanceScheduler`(prod, 매일 04:47 KST): 만료된 버튼 삭제
@@ -211,6 +214,7 @@
 | `WidgetValidatorTest`, `WidgetExpressionsTest`, `SvgSanitizerTest` | 위젯 검증·식·SVG (239개) |
 | `QuickJsScriptSandboxTest` | 샌드박스 한도·탈출 차단 |
 | `OpenGatewayClientTest` | 스트림 파싱·재시도·오류 분류 |
+| `AssistantDeployConfigTest` | 운영 compose 가 비서 env 를 블루·그린 모두에 같은 기본값으로 넘기고, 그 값으로 설정이 묶이는지 |
 
 ## 앞으로
 
