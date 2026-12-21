@@ -23,5 +23,12 @@ enum class ErrorCode(
     
     // 데이터베이스 관련 에러
     DATA_ACCESS_ERROR("데이터베이스 오류가 발생했습니다", HttpStatus.INTERNAL_SERVER_ERROR),
-    DATA_INTEGRITY_VIOLATION("데이터 제약 조건 위반입니다", HttpStatus.CONFLICT)
+    DATA_INTEGRITY_VIOLATION("데이터 제약 조건 위반입니다", HttpStatus.CONFLICT),
+
+    // AI 비서 (사용자에게 그대로 보이는 말이라 부드럽게 쓴다. 비용·공급자 같은 내부 사정은 드러내지 않는다)
+    ASSISTANT_UNAVAILABLE("앗.. 지금은 요청을 처리할 수 없어요. 잠시 후 다시 시도해 주세요.", HttpStatus.SERVICE_UNAVAILABLE),
+    ASSISTANT_PAUSED("앗.. AI 비서가 잠시 쉬고 있어요. 조금 뒤에 다시 찾아 주세요.", HttpStatus.SERVICE_UNAVAILABLE),
+    ASSISTANT_OVERLOADED("앗.. 지금 질문이 몰려 바로 답할 수 없어요. 잠시 후 다시 보내 주세요.", HttpStatus.SERVICE_UNAVAILABLE),
+    ASSISTANT_DAILY_LIMIT("오늘 AI 비서와 나눌 수 있는 대화를 모두 썼어요. 내일 다시 만나요!", HttpStatus.TOO_MANY_REQUESTS),
+    ASSISTANT_BUSY("앞의 질문에 아직 답하고 있어요. 답이 끝나면 다시 보내 주세요.", HttpStatus.CONFLICT),
 }

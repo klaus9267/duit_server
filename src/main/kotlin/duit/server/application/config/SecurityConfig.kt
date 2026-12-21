@@ -1,6 +1,7 @@
 package duit.server.application.config
 
 import duit.server.application.security.JwtAuthenticationEntryPoint
+import jakarta.servlet.DispatcherType
 import duit.server.application.security.JwtAuthenticationFilter
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -48,6 +49,8 @@ class SecurityConfig(
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests { auth ->
                 auth
+                    // SSE(AI 비서) 응답이 끝날 때의 비동기 재진입. 원래 요청에서 이미 인증·인가를 마쳤다
+                    .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                     // 공개 경로 - 인증 불필요
                     .requestMatchers(
                         "/h2-console/**",

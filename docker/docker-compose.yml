@@ -3,6 +3,8 @@ services:
   app-blue:
     image: ${IMAGE_REGISTRY}/${IMAGE_NAME}:${BLUE_VERSION:-latest}
     container_name: duit-server-blue
+    # 내려갈 때 AI 비서 차례가 정리·저장될 시간(assistant.run.shutdown-grace 20초 + 저장)을 준다. 기본 10초면 저장 전에 강제 종료된다
+    stop_grace_period: 45s
     profiles: ["blue", "app", "full"]
     ports:
       - "127.0.0.1:8080:8080"
@@ -50,6 +52,19 @@ services:
       JWT_ADMIN_VALIDITY: ${JWT_ADMIN_VALIDITY:-43200000}
       JUSO_SEARCH_KEY: ${JUSO_SEARCH_KEY:-}
       JUSO_COORD_KEY: ${JUSO_COORD_KEY:-}
+      # AI 비서 (rules/assistant.md). 키·솔트를 넣고 ASSISTANT_ENABLED=true 로 켠다. 기본값은 application.yml 과 같다 — AssistantDeployConfigTest
+      ASSISTANT_ENABLED: ${ASSISTANT_ENABLED:-false}
+      OPENGATEWAY_API_KEY: ${OPENGATEWAY_API_KEY:-}
+      OPENGATEWAY_BASE_URL: ${OPENGATEWAY_BASE_URL:-https://apis.opengateway.ai/v1}
+      ASSISTANT_MODEL: ${ASSISTANT_MODEL:-deepseek/deepseek-v4.1-flash-eco}
+      ASSISTANT_FALLBACK_MODELS: ${ASSISTANT_FALLBACK_MODELS:-}
+      ASSISTANT_REASONING_EFFORT: ${ASSISTANT_REASONING_EFFORT:-high}
+      ASSISTANT_USER_ID_SALT: ${ASSISTANT_USER_ID_SALT:-}
+      ASSISTANT_DAILY_MESSAGES: ${ASSISTANT_DAILY_MESSAGES:-30}
+      ASSISTANT_NEW_USER_DAILY_MESSAGES: ${ASSISTANT_NEW_USER_DAILY_MESSAGES:-10}
+      ASSISTANT_DAILY_COST_PER_USER_USD: ${ASSISTANT_DAILY_COST_PER_USER_USD:-0.05}
+      ASSISTANT_GLOBAL_DAILY_COST_USD: ${ASSISTANT_GLOBAL_DAILY_COST_USD:-0.60}
+      ASSISTANT_GLOBAL_MONTHLY_COST_USD: ${ASSISTANT_GLOBAL_MONTHLY_COST_USD:-10.00}
     restart: unless-stopped
     networks:
       - duit-network-prod
@@ -64,6 +79,8 @@ services:
   app-green:
     image: ${IMAGE_REGISTRY}/${IMAGE_NAME}:${GREEN_VERSION:-latest}
     container_name: duit-server-green
+    # 내려갈 때 AI 비서 차례가 정리·저장될 시간(assistant.run.shutdown-grace 20초 + 저장)을 준다. 기본 10초면 저장 전에 강제 종료된다
+    stop_grace_period: 45s
     profiles: ["green", "app", "full"]
     ports:
       - "127.0.0.1:8082:8080"
@@ -111,6 +128,19 @@ services:
       JWT_ADMIN_VALIDITY: ${JWT_ADMIN_VALIDITY:-43200000}
       JUSO_SEARCH_KEY: ${JUSO_SEARCH_KEY:-}
       JUSO_COORD_KEY: ${JUSO_COORD_KEY:-}
+      # AI 비서 (rules/assistant.md). 키·솔트를 넣고 ASSISTANT_ENABLED=true 로 켠다. 기본값은 application.yml 과 같다 — AssistantDeployConfigTest
+      ASSISTANT_ENABLED: ${ASSISTANT_ENABLED:-false}
+      OPENGATEWAY_API_KEY: ${OPENGATEWAY_API_KEY:-}
+      OPENGATEWAY_BASE_URL: ${OPENGATEWAY_BASE_URL:-https://apis.opengateway.ai/v1}
+      ASSISTANT_MODEL: ${ASSISTANT_MODEL:-deepseek/deepseek-v4.1-flash-eco}
+      ASSISTANT_FALLBACK_MODELS: ${ASSISTANT_FALLBACK_MODELS:-}
+      ASSISTANT_REASONING_EFFORT: ${ASSISTANT_REASONING_EFFORT:-high}
+      ASSISTANT_USER_ID_SALT: ${ASSISTANT_USER_ID_SALT:-}
+      ASSISTANT_DAILY_MESSAGES: ${ASSISTANT_DAILY_MESSAGES:-30}
+      ASSISTANT_NEW_USER_DAILY_MESSAGES: ${ASSISTANT_NEW_USER_DAILY_MESSAGES:-10}
+      ASSISTANT_DAILY_COST_PER_USER_USD: ${ASSISTANT_DAILY_COST_PER_USER_USD:-0.05}
+      ASSISTANT_GLOBAL_DAILY_COST_USD: ${ASSISTANT_GLOBAL_DAILY_COST_USD:-0.60}
+      ASSISTANT_GLOBAL_MONTHLY_COST_USD: ${ASSISTANT_GLOBAL_MONTHLY_COST_USD:-10.00}
     restart: unless-stopped
     networks:
       - duit-network-prod

@@ -1,6 +1,7 @@
 package duit.server.application.exception
 
 import duit.server.application.common.ErrorCode
+import duit.server.domain.assistant.service.AssistantException
 import duit.server.domain.common.dto.ErrorResponse
 import duit.server.domain.common.dto.FieldError
 import duit.server.infrastructure.external.discord.DiscordService
@@ -37,6 +38,25 @@ class GlobalExceptionHandler(
 
     private val log = LoggerFactory.getLogger(GlobalExceptionHandler::class.java)
     
+    /** AI 비서의 정해진 거절 (한도·점검). 서버 오류가 아니므로 알림을 보내지 않는다 */
+    @ExceptionHandler(AssistantException::class)
+    fun handleAssistantException(
+        ex: AssistantException,
+        request: HttpServletRequest
+    ): ResponseEntity<ErrorResponse> {
+        log.info("AI 비서 요청 거절: {} - {}", request.requestURI, ex.errorCode.name)
+        val builder = ResponseEntity.status(ex.errorCode.httpStatus)
+        ex.retryAfterSeconds?.let { builder.header("Retry-After", it.toString()) }
+        return builder.body(
+            ErrorResponse(
+                code = ex.errorCode.name,
+                message = ex.message ?: ex.errorCode.message,
+                timestamp = LocalDateTime.now(),
+                path = request.requestURI,
+            )
+        )
+    }
+
     @ExceptionHandler(EntityNotFoundException::class)
     fun handleEntityNotFoundException(
         ex: EntityNotFoundException,

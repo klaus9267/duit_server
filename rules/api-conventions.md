@@ -38,6 +38,8 @@ api/v{version}/{resource}
 | ViewController | `api/v1/views` | v1 | 1 | 없음 (공개) |
 | EventTypeController | `api/v1/event-types` | v1 | 1 | 없음 (공개) |
 | AdminEventTypeController | `api/v1/admin/event-types` | v1 | 5 | 관리자·API 키 |
+| AssistantController | `api/v1/assistant` | v1 | 13 | 전부 (질문·다시 붙기는 SSE) |
+| AdminAssistantController | `api/v1/admin/assistant` | v1 | 2 | 관리자·API 키 |
 
 ---
 
@@ -373,6 +375,9 @@ fun createEvent(
 | CONFLICT | 409 | 리소스 충돌 | IllegalStateException |
 | VALIDATION_FAILED | 400 | 검증 실패 | MethodArgumentNotValidException |
 | DATA_INTEGRITY_VIOLATION | 409 | 제약 조건 위반 | DataIntegrityViolationException |
+| ASSISTANT_UNAVAILABLE · ASSISTANT_PAUSED · ASSISTANT_OVERLOADED | 503 | "앗.. 지금은 요청을 처리할 수 없어요…" 등 사용자에게 그대로 보일 문구 (+ `Retry-After`) | AssistantException (Discord 알림 없음) |
+| ASSISTANT_DAILY_LIMIT | 429 | 오늘 대화를 모두 씀 | AssistantException |
+| ASSISTANT_BUSY | 409 | 앞 질문에 답하는 중 | AssistantException |
 
 ---
 
@@ -486,3 +491,11 @@ fun createEvent(
 - 서퍼 AI 정리: `GET /api/v1/admin/volunteers/enrichments/pending?promptVersion&limit` → 같은 본문(`contentKey`)은 한 번만. `PUT /api/v1/admin/volunteers/enrichments` 로 결과를 넣으면 그 본문을 쓰는 카드의 요약·자격 칩이 바뀐다. 지금 공고에 없는 contentKey 는 저장하지 않고 돌려준다
 - 서퍼 중복 확인: `GET /api/v1/admin/volunteers/matches?url|title&hostName` — 1365·VMS 공고 링크나 제목으로 피드의 카드를 찾는다. 있어도 행사는 올려도 된다 (다음 수집이 같은 카드에 묶는다)
 - 운영: `GET .../sync-status`(작업별 마지막 실행·오류, 오늘 API 사용량, 출처별 공고 수), `POST .../sync/{task}`(뒤에서 실행, 202), `PATCH .../programs/{id}/hidden`, `PATCH .../programs/{id}/category`(null 이면 고정 해제), `POST .../programs/{id}/merge`, `POST .../postings/{id}/detach`
+
+### AI 비서 (2026-12-20~)
+- 상세 계약(SSE 이벤트·위젯·버튼·화면 문맥·오류 코드)은 `rules/assistant.md`
+- `POST /api/v1/assistant/messages` 와 `GET .../turns/{turnId}/stream` 은 `text/event-stream`. **받을 수 없어도 200** 이고 `error` 이벤트 하나(`{code, message, retryAfterSeconds}`)로 알린다 — 앱은 `message` 를 그대로 보여 준다. 응답 헤더 `Cache-Control: no-cache`, `X-Accel-Buffering: no`
+- SSE 의 비동기 디스패치는 `SecurityConfig` 에서 `DispatcherType.ASYNC` 를 열어 둔다 (인증은 첫 요청에서 끝났다)
+- 같은 `clientMessageId` 로 다시 보내면 새로 묻지 않고 그 차례에 붙는다. 남의 차례·기억·버튼은 모두 404 (있는지도 알려 주지 않는다)
+- 버튼 실행 `POST /api/v1/assistant/actions/{actionId}` 는 한 번만 성공한다 (`alreadyHandled`)
+- 관리자: `GET /api/v1/admin/assistant/usage?from&to`(최대 92일), `PUT /api/v1/admin/assistant/control` `{paused, pauseMessage, clearProviderBlock}` — 멈추면 사용자에게 `pauseMessage` 가 보인다
