@@ -198,7 +198,8 @@
   빈 값을 넘기면 기본값 대신 빈 문자열이 묶여 서버가 뜨지 않으므로 기본값을 꼭 같이 적는다 — `AssistantDeployConfigTest`
 - 켜는 순서: V21 배포(비서는 꺼진 채로 뜬다) → 서버 `.env` 에 키·솔트 넣고 `ASSISTANT_ENABLED=true` → 재배포 → 관리자 `GET usage` 로 비용 확인
 - 급히 끌 때: 관리자 일시 정지(재배포 없이 바로) 또는 `.env` 에서 `ASSISTANT_ENABLED=false` 후 재배포. 앱에는 "지금은 처리할 수 없어요" 로 보인다
-- 블루·그린 전환: 내려가는 서버는 도는 차례에 20초를 주고, 넘으면 받은 데까지 저장하고 INTERRUPTED 로 끝낸다. 다음 질문이 남은 RUNNING 을 정리한다
+- 블루·그린 전환: 내려가는 서버는 종료가 시작될 때(ContextClosedEvent, 웹 서버가 SSE 를 기다리기 전) 도는 차례에 20초를 주고, 넘으면 받은 데까지 저장하고 INTERRUPTED 로 끝낸다.
+  compose 의 `stop_grace_period: 45s` 가 그 시간을 보장한다(기본 10초면 저장 전에 강제 종료). 그래도 남은 RUNNING 은 다음 질문이 정리한다
 - 멈춤은 그 서버의 차례만 된다 (차례 채널이 메모리에 있다). 다른 서버의 차례는 `cancelled: false`
 - `AssistantMaintenanceScheduler`(prod, 매일 04:47 KST): 만료된 버튼 삭제
 - 알림: 공급자 차단·요청 형식 오류를 Discord 오류 채널로 (10분에 한 번)

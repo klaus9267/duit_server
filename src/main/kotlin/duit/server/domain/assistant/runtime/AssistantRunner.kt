@@ -41,6 +41,8 @@ import duit.server.infrastructure.external.llm.ToolChoice
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.DisposableBean
 import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.context.event.ContextClosedEvent
+import org.springframework.context.event.EventListener
 import org.springframework.core.task.TaskExecutor
 import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionTemplate
@@ -522,10 +524,18 @@ class AssistantRunner(
         }
     }
 
+    /**
+     * 서버가 내려가기 시작했다. 웹 서버의 우아한 종료는 열린 SSE 가 닫히길 기다리므로(최대 30초), 그보다 먼저 차례에 마감을 건다.
+     * 그래야 차례가 끝나며 SSE 가 닫히고, 컨테이너가 강제 종료되기 전에 저장까지 마친다
+     */
+    @EventListener(ContextClosedEvent::class)
+    fun beginDrain() {
+        if (drainDeadlineNanos == Long.MAX_VALUE) drainDeadlineNanos = System.nanoTime() + properties.run.shutdownGrace.toNanos()
+    }
+
     /** 서버가 내려간다: 도는 차례에 시간을 조금 주고, 넘으면 끊어 받은 데까지 저장한다 */
     override fun destroy() {
-        val grace = properties.run.shutdownGrace
-        drainDeadlineNanos = System.nanoTime() + grace.toNanos()
+        beginDrain()
         val waitUntil = drainDeadlineNanos + SHUTDOWN_SAVE_NANOS
         while (active.get() > 0 && System.nanoTime() < waitUntil) Thread.sleep(SHUTDOWN_POLL_MILLIS)
         if (active.get() > 0) log.warn("AI 비서 차례 {}개를 마무리하지 못하고 내려갑니다", active.get())

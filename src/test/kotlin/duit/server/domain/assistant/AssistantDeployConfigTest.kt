@@ -50,6 +50,22 @@ class AssistantDeployConfigTest {
     }
 
     @Test
+    @DisplayName("블루·그린 컨테이너는 비서 차례가 정리·저장될 시간보다 오래 기다린 뒤 강제 종료한다")
+    fun stopGracePeriodCoversTurnDrain() {
+        val drain = AssistantProperties().run.shutdownGrace.plusSeconds(SAVE_AND_MARGIN_SECONDS)
+
+        assertAll(APP_SERVICES.map { service ->
+            Executable {
+                val period = composeService(service)["stop_grace_period"]?.toString()
+                assertNotNull(period, "$service 에 stop_grace_period 가 없다 (docker 기본 10초면 저장 전에 강제 종료된다)")
+                val seconds = SECONDS.matchEntire(period.orEmpty())?.groupValues?.get(1)?.toLong()
+                assertNotNull(seconds, "$service.stop_grace_period 는 초 단위로 적는다: $period")
+                assertTrue(seconds!! >= drain.seconds, "$service.stop_grace_period($period) 가 ${drain.seconds}초보다 짧다")
+            }
+        })
+    }
+
+    @Test
     @DisplayName(".env 에 아무것도 없을 때 compose 가 넘기는 값으로 운영 설정이 묶이고 비서는 꺼져 있다")
     fun bindsWithComposeDefaults() {
         val properties = bind(composeRendered("app-blue"))
@@ -109,12 +125,14 @@ class AssistantDeployConfigTest {
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun composeEnvironment(service: String): Map<String, String> {
+    private fun composeService(service: String): Map<String, Any?> {
         val compose = Yaml().load<Map<String, Any?>>(composeYaml.readText())
-        val services = compose["services"] as Map<String, Map<String, Any?>>
-        val environment = services.getValue(service)["environment"] as Map<String, Any?>
-        return environment.mapValues { (_, value) -> value?.toString().orEmpty() }
+        return (compose["services"] as Map<String, Map<String, Any?>>).getValue(service)
     }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun composeEnvironment(service: String): Map<String, String> =
+        (composeService(service)["environment"] as Map<String, Any?>).mapValues { (_, value) -> value?.toString().orEmpty() }
 
     /** .env 가 비었을 때 compose 가 컨테이너에 넣는 값 (`${이름:-기본값}` → 기본값) */
     private fun composeRendered(service: String): Map<String, String> =
@@ -133,5 +151,9 @@ class AssistantDeployConfigTest {
         private val APP_SERVICES = listOf("app-blue", "app-green")
         private val PLACEHOLDER = Regex("""\$\{([A-Z0-9_]+):(.*)}""")
         private val COMPOSE_DEFAULT = Regex("""\$\{[A-Z0-9_]+:-(.*)}""")
+        private val SECONDS = Regex("""(\d+)s""")
+
+        /** AssistantRunner 의 저장 시간(4초)과 나머지 빈 정리에 줄 여유 */
+        private const val SAVE_AND_MARGIN_SECONDS = 10L
     }
 }
