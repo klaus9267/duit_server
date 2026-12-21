@@ -9,14 +9,42 @@
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
  **마지막 작업일**: 2026-12-22
- **진행 중인 작업**: AI 비서 서버(`domain.assistant`, V21)를 2026-12-22 01:43 KST 운영에 켠 채로 배포했다(#229 → #230). 운영 `.env` 에 키·솔트·`ASSISTANT_ENABLED=true` 를 먼저 넣고 CD 한 번으로 올렸다. 자세한 것은 아래 2026-12-20 AI 비서 항목의 "운영 배포". 다음: 앱·웹 화면(SSE·위젯 렌더러, `rules/assistant.md` 의 클라이언트 계약), 첫 주 비용 확인(관리자 `GET usage`). 그 전: 행사 유형 테이블(V18~V20)은 2026-12-20 09:27 KST 운영 배포를 마쳤다(#220). 서퍼가 11:31 에 인턴십·수련 유형을 만들고 진행 중 행사 34건의 유형을 고쳤다. 웹·앱 반영은 아래 2026-12-20 행사 유형 항목의 "운영 반영". 그 전: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 — #213 으로 2026-12-20 04:29 KST main 에 바로 내보냄. 운영 모니터링 설정(포트·promtail)은 아래 2026-12-20 항목의 "운영 반영". 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
+ **진행 중인 작업**: AI 비서 위젯 입력·실시간 알림(V22, 브랜치 `claude/assistant-live-sync`) — 퀴즈 답·입력칸 값을 위젯마다 저장해 다른 기기에 바로 알리고, 다음 질문 앞에 `[위젯 입력]` 으로 붙인다. 아래 2026-12-22 항목. 그 전: AI 비서 서버(`domain.assistant`, V21)를 2026-12-22 01:43 KST 운영에 켠 채로 배포했다(#229 → #230). 운영 `.env` 에 키·솔트·`ASSISTANT_ENABLED=true` 를 먼저 넣고 CD 한 번으로 올렸다. 자세한 것은 아래 2026-12-20 AI 비서 항목의 "운영 배포". 다음: 앱·웹 화면(SSE·위젯 렌더러, `rules/assistant.md` 의 클라이언트 계약), 첫 주 비용 확인(관리자 `GET usage`). 그 전: 행사 유형 테이블(V18~V20)은 2026-12-20 09:27 KST 운영 배포를 마쳤다(#220). 서퍼가 11:31 에 인턴십·수련 유형을 만들고 진행 중 행사 34건의 유형을 고쳤다. 웹·앱 반영은 아래 2026-12-20 행사 유형 항목의 "운영 반영". 그 전: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 — #213 으로 2026-12-20 04:29 KST main 에 바로 내보냄. 운영 모니터링 설정(포트·promtail)은 아래 2026-12-20 항목의 "운영 반영". 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
  **브랜치**: dev
  **신규 의존성**: quickjs4j-core 0.2.0 (AI 비서 스크립트 샌드박스, QuickJS→WASM→JVM 바이트코드, 네이티브 없음). 이전: jsoup 1.24.1 (VMS 모집글 페이지 읽기)
  **신규 env**: AI 비서 `ASSISTANT_ENABLED`, `OPENGATEWAY_API_KEY`, `ASSISTANT_USER_ID_SALT` (+ 선택 `OPENGATEWAY_BASE_URL`, `ASSISTANT_MODEL`, `ASSISTANT_FALLBACK_MODELS`, `ASSISTANT_REASONING_EFFORT`, `ASSISTANT_DAILY_MESSAGES`, `ASSISTANT_NEW_USER_DAILY_MESSAGES`, `ASSISTANT_DAILY_COST_PER_USER_USD`, `ASSISTANT_GLOBAL_DAILY_COST_USD`, `ASSISTANT_GLOBAL_MONTHLY_COST_USD`). 이전: `V1365_SERVICE_KEY`, `VMS_SERVICE_KEY` (공공데이터포털 일반 인증키 Decoding. 비어 있으면 그 출처 수집을 건너뛴다. 지금은 개발 계정 키 하나를 둘 다에 쓴다). 이전: `JUSO_SEARCH_KEY`·`JUSO_COORD_KEY` (#196)
- **신규 마이그레이션**: V21 AI 비서 (`assistant_*` 7개 새 테이블, 기존 테이블 변경 없음). 이전: V18 `event_types` (기본 유형 11개) + `events.event_type` ENUM→VARCHAR(30) NOT NULL·외래키, `subscriptions.event_type` 외래키. V17 `admin_login_failures` (관리자 비밀번호 실패). V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+ **신규 마이그레이션**: V22 AI 비서 위젯 입력 (`assistant_widget_inputs` 새 테이블, `assistant_turns.widget_note` NULL 열). 이전: V21 AI 비서 (`assistant_*` 7개 새 테이블, 기존 테이블 변경 없음). 이전: V18 `event_types` (기본 유형 11개) + `events.event_type` ENUM→VARCHAR(30) NOT NULL·외래키, `subscriptions.event_type` 외래키. V17 `admin_login_failures` (관리자 비밀번호 실패). V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+
+## 2026-12-22 (AI 비서 위젯 입력 저장·다른 기기 실시간 알림)
+
+**분류**: feat
+
+### 작업 내용
+- 앱에서 퀴즈를 풀고 "내가 틀린 거 해석 좀" 하고 물었더니 비서가 채점 결과를 볼 수 없다고 답했다. 고른 답이 앱에만 있었다
+- 위젯 입력: `PUT api/v1/assistant/turns/{turnId}/widgets/{widgetId}/inputs` 로 위젯 하나의 값(`state` 와 퀴즈 경로별 `answers`·`index`·`finished`)을 통째로 저장한다. 값이 바뀌면 `revision` +1. 기록 API 의 차례마다 `widgetInputs`
+- 비서: 질문을 받을 때 그 뒤로 바뀐 위젯 값을 `[위젯 입력]` 글로 질문 앞에 붙인다 (`WidgetInputs.describe`: 입력칸 이름·단위·선택지 이름, 퀴즈 푼 수·맞힌 수·틀린 문제의 고른 답과 정답, 화면의 계산 결과). 시스템 지시에 `[위젯 입력]` 을 앱이 붙인 정보로 읽으라고 더했다
+- 실시간 알림: `GET api/v1/assistant/events`(SSE). 대화 화면을 연 기기들이 `hello` 뒤에 `turn`(어느 기기에서든 새 질문) · `widget_inputs`(위젯 값 바뀜)를 받는다. `AssistantLiveHub` 가 사용자별 연결(6개까지)을 들고 15초마다 ping 한다
+- V22: `assistant_widget_inputs`(UNIQUE turn_id·widget_id, 회원·차례 삭제 시 함께 삭제), `assistant_turns.widget_note`
+
+### 기술적 결정
+- **위젯 하나 = 한 행, 통째로 바꾸기**: 부분 병합 대신 마지막 저장이 이긴다. 고칠 때 행을 잠가(`findForUpdate`) revision 이 하나씩 오르고, 기기는 가진 것보다 큰 revision 만 받는다. 첫 저장이 겹치면 UNIQUE 위반 뒤 새 트랜잭션에서 고친다
+- **처음 저장할 때만 위젯을 확인**: 그 차례의 조각에 그 위젯이 있는지 본다(모델 메시지는 읽지 않는 `findPartsViews`). 다른 서버가 돌리는 차례(배포 중)는 확인할 수 없어 받아 둔다
+- **캐시를 깨지 않는 [위젯 입력]**: 글을 그 차례의 `widget_note` 에 저장하고 지난 차례를 다시 만들 때 똑같이 쓴다. 차례가 대화에 남게 끝날 때만 `reported_revision` 을 올린다 — 실패한 차례에 붙인 값은 다음 질문에 다시 붙는다. 최근 위젯 5개·3,000자까지 (넘친 위젯은 다음 질문에)
+- **알림은 보내기만**: 이 서버에 붙은 연결에만 간다. 배포로 끊기면 앱이 다시 붙어 `hello` 뒤 기록 API 로 맞춘다 (서버가 여러 대가 되면 Redis pub/sub). 알림은 커밋 뒤에 보낸다
+- **새 env 없음**: `assistant.run.live-timeout`(30분)·`max-live-connections-per-user`(6)는 코드 기본값만 둔다 (compose 목록과 맞출 것이 없다)
+
+### 검증
+- `AssistantWidgetInputIntegrationTest`(5): 퀴즈 답 저장 → 기록·다른 기기 알림 → 다음 질문의 `[위젯 입력]`(틀린 문제·고른 답·정답) → 그다음 질문에서 지난 질문은 같은 글, 새 질문엔 없음 / 다시 고치면 revision 2·같은 값은 알림 없음 / 실패한 차례면 다시 붙음 / 남의 차례·없는 위젯·틀린 값·너무 큰 값·로그인 없음 거절 / 실시간 SSE 가 hello 먼저, 남의 알림은 안 옴
+- `WidgetInputsTest`(9): 형식 검사, 퀴즈(문자·숫자 답, 탭·카드 속 경로, 경로가 틀리면 하나뿐인 퀴즈), 계산기 결과, 체크리스트·스위치·글(형식 토큰 지움), 자르기
+- 일부러 고장 내 확인: 알린 표시를 안 하면 / 실패한 차례도 표시하면 / 새 질문을 알리지 않으면 각각 테스트가 실패한다
+- 전체 `gradle test` 1,677개 통과(건너뜀 38개는 Docker 가 필요한 마이그레이션 테스트). `AssistantWidgetInputMigrationTest`(V22)는 CI(MySQL)에서 돈다
+
+### 남은 일
+- 앱: 위젯 값 조용히 보내기(0.7초 뒤, 위젯마다 하나씩, 실패하면 다시), 기록·알림의 값 그리기, 실시간 연결(화면을 연 동안, 백그라운드면 닫기) — 앱 브랜치 `claude/angry-swirles-cdb2e0`
+- 배포: `dev` PR → 릴리스. V22 는 새 테이블과 NULL 열뿐이라 블루·그린 전환 중 이전 서버에 영향 없음
 
 ## 2026-12-20 (AI 비서 서버)
 

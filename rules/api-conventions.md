@@ -38,7 +38,7 @@ api/v{version}/{resource}
 | ViewController | `api/v1/views` | v1 | 1 | 없음 (공개) |
 | EventTypeController | `api/v1/event-types` | v1 | 1 | 없음 (공개) |
 | AdminEventTypeController | `api/v1/admin/event-types` | v1 | 5 | 관리자·API 키 |
-| AssistantController | `api/v1/assistant` | v1 | 13 | 전부 (질문·다시 붙기는 SSE) |
+| AssistantController | `api/v1/assistant` | v1 | 15 | 전부 (질문·다시 붙기·실시간 알림은 SSE) |
 | AdminAssistantController | `api/v1/admin/assistant` | v1 | 2 | 관리자·API 키 |
 
 ---
@@ -498,4 +498,6 @@ fun createEvent(
 - SSE 의 비동기 디스패치는 `SecurityConfig` 에서 `DispatcherType.ASYNC` 를 열어 둔다 (인증은 첫 요청에서 끝났다)
 - 같은 `clientMessageId` 로 다시 보내면 새로 묻지 않고 그 차례에 붙는다. 남의 차례·기억·버튼은 모두 404 (있는지도 알려 주지 않는다)
 - 버튼 실행 `POST /api/v1/assistant/actions/{actionId}` 는 한 번만 성공한다 (`alreadyHandled`)
+- 위젯 입력 `PUT /api/v1/assistant/turns/{turnId}/widgets/{widgetId}/inputs` 는 위젯 하나의 값을 통째로 바꾸고 `{turnId, widgetId, revision, updatedAt}` 를 돌려준다 (200). 같은 값이면 revision 그대로
+- 실시간 알림 `GET /api/v1/assistant/events` 는 `text/event-stream` (`hello` → `turn`·`widget_inputs`, 15초 ping, 30분 뒤 닫힘). 헤더는 위 SSE 와 같다
 - 관리자: `GET /api/v1/admin/assistant/usage?from&to`(최대 92일), `PUT /api/v1/admin/assistant/control` `{paused, pauseMessage, clearProviderBlock}` — 멈추면 사용자에게 `pauseMessage` 가 보인다
