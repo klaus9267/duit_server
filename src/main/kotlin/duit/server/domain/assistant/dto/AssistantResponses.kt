@@ -70,6 +70,26 @@ data class AssistantTurnResponse(
     val feedback: AssistantFeedback? = null,
     val createdAt: LocalDateTime?,
     val completedAt: LocalDateTime?,
+    @field:Schema(description = "위젯 id 별로 사용자가 넣은 값 (퀴즈 답·입력칸). 넣은 것이 없으면 빈 객체")
+    val widgetInputs: Map<String, AssistantWidgetInputsState> = emptyMap(),
+)
+
+@Schema(description = "사용자가 위젯 하나에 넣은 값")
+data class AssistantWidgetInputsState(
+    @field:Schema(description = "{\"state\":{이름:값}, \"quizzes\":{노드 경로:{answers, index, finished}}} (rules/assistant.md \"위젯 입력\")")
+    val inputs: JsonNode,
+    @field:Schema(description = "고칠 때마다 1씩 는다. 기기는 가진 것보다 큰 revision 만 받아들인다")
+    val revision: Int,
+    val updatedAt: LocalDateTime?,
+)
+
+@Schema(description = "위젯 입력을 저장했다")
+data class AssistantWidgetInputsResponse(
+    val turnId: Long,
+    val widgetId: String,
+    @field:Schema(description = "저장된 값의 번호 (같은 값을 다시 보내면 그대로)")
+    val revision: Int,
+    val updatedAt: LocalDateTime?,
 )
 
 @Schema(description = "대화 기록 (오래된 것부터). 더 앞선 기록은 before=nextBefore 로 받는다")

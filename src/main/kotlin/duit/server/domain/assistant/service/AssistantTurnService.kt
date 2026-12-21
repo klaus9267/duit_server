@@ -14,6 +14,7 @@ import duit.server.domain.assistant.dto.AssistantScreenContext
 import duit.server.domain.assistant.dto.AssistantStatusResponse
 import duit.server.domain.assistant.dto.AssistantSuggestion
 import duit.server.domain.assistant.dto.AssistantTurnResponse
+import duit.server.domain.assistant.dto.AssistantWidgetInputsState
 import duit.server.domain.assistant.entity.AssistantTurn
 import duit.server.domain.assistant.entity.AssistantTurnStatus
 import duit.server.domain.assistant.entity.TurnUsage
@@ -28,6 +29,7 @@ import duit.server.domain.assistant.runtime.TurnJob
 import duit.server.domain.assistant.ui.EntityKind
 import duit.server.domain.user.repository.UserRepository
 import jakarta.persistence.EntityNotFoundException
+import org.slf4j.LoggerFactory
 import org.springframework.core.task.TaskRejectedException
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
@@ -52,11 +54,14 @@ class AssistantTurnService(
     private val runner: AssistantRunner,
     private val hub: TurnHub,
     private val liveHub: AssistantLiveHub,
+    private val widgetInputService: AssistantWidgetInputService,
     private val objectMapper: ObjectMapper,
     private val transactionTemplate: TransactionTemplate,
     private val properties: AssistantProperties,
     private val clock: AssistantClock,
 ) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
     /** @throws AssistantException 받을 수 없다 (한도·점검·바쁨) */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     fun start(scope: AssistantUserScope, request: AssistantMessageRequest): TurnChannel {
@@ -81,6 +86,13 @@ class AssistantTurnService(
         var submitted = false
         try {
             reservedDate = usageService.reserve(userId)
+            // 지난 답의 위젯에 넣은 값 중 비서가 아직 모르는 것 (만들지 못해도 질문은 받는다)
+            val note = try {
+                widgetInputService.pendingNote(userId)
+            } catch (e: Exception) {
+                log.warn("AI 비서 위젯 입력을 붙이지 못했습니다: user={}", userId, e)
+                WidgetNote.NONE
+            }
             val now = clock.now()
             turn = transactionTemplate.execute {
                 // 서버가 죽어 RUNNING 으로 남은 차례를 정리한다 (잠금을 잡았으니 지금 도는 차례는 없다)
@@ -91,6 +103,7 @@ class AssistantTurnService(
                         clientMessageId = clientMessageId,
                         userText = text,
                         contextJson = screen?.toJson(objectMapper),
+                        widgetNote = note.text,
                     )
                 )
             }!!
@@ -99,7 +112,7 @@ class AssistantTurnService(
             channel = TurnChannel(turnId, userId, clientMessageId, sentAt, token, objectMapper)
             hub.register(channel)
             try {
-                runner.submit(TurnJob(scope, turnId, text, screen, sentAt, reservedDate, channel))
+                runner.submit(TurnJob(scope, turnId, text, screen, sentAt, reservedDate, channel, note.text, note.reported))
             } catch (e: TaskRejectedException) {
                 throw AssistantException(ErrorCode.ASSISTANT_OVERLOADED)
             }
@@ -147,7 +160,9 @@ class AssistantTurnService(
         require(size in 1..MAX_HISTORY_PAGE) { "size 는 1~${MAX_HISTORY_PAGE} 사이여야 합니다" }
         val page = transactionTemplate.execute { turnRepository.findHistory(userId, beforeTurnId, PageRequest.of(0, size + 1)) }.orEmpty()
         val hasMore = page.size > size
-        val items = page.take(size).reversed().map { toResponse(userId, it) }
+        val turns = page.take(size).reversed()
+        val inputs = widgetInputService.forTurns(userId, turns.mapNotNull { it.id })
+        val items = turns.map { toResponse(userId, it, inputs[it.id].orEmpty()) }
         return AssistantHistoryResponse(items, hasMore, if (hasMore) items.firstOrNull()?.turnId else null)
     }
 
@@ -212,7 +227,7 @@ class AssistantTurnService(
         return channel
     }
 
-    private fun toResponse(userId: Long, turn: AssistantTurn): AssistantTurnResponse {
+    private fun toResponse(userId: Long, turn: AssistantTurn, widgetInputs: Map<String, AssistantWidgetInputsState>): AssistantTurnResponse {
         val screen = AssistantScreenContext.fromJson(turn.contextJson, objectMapper)
         val live = turn.takeIf { it.status == AssistantTurnStatus.RUNNING }?.let { hub.find(userId, it.id!!) }
         val parts = live?.parts()?.let { TurnParts.toJson(it, objectMapper) }
@@ -229,6 +244,7 @@ class AssistantTurnService(
             feedback = turn.feedback,
             createdAt = turn.createdAt,
             completedAt = turn.completedAt,
+            widgetInputs = widgetInputs,
         )
     }
 

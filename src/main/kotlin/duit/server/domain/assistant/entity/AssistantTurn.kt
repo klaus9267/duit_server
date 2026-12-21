@@ -59,6 +59,10 @@ class AssistantTurn(
     @Column(name = "context_json", columnDefinition = "TEXT", updatable = false)
     val contextJson: String? = null,
 
+    /** 질문 앞에 붙인 [위젯 입력]: 그 전에 사용자가 위젯에 넣은 값. 지난 차례를 다시 만들 때 똑같이 쓴다 */
+    @Column(name = "widget_note", columnDefinition = "TEXT", updatable = false)
+    val widgetNote: String? = null,
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     var status: AssistantTurnStatus = AssistantTurnStatus.RUNNING,
