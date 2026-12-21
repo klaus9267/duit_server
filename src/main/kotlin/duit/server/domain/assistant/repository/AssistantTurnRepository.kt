@@ -60,6 +60,13 @@ interface AssistantTurnRepository : JpaRepository<AssistantTurn, Long> {
 
     @Query("SELECT COUNT(t) FROM AssistantTurn t WHERE t.user.id = :userId")
     fun countOwned(@Param("userId") userId: Long): Long
+
+    /** 가장 최근 차례의 번호와 상태 (본문은 읽지 않는다) */
+    @Query(
+        "SELECT new duit.server.domain.assistant.repository.TurnSize(t.id, t.status, t.tokenEstimate) FROM AssistantTurn t " +
+            "WHERE t.user.id = :userId ORDER BY t.id DESC"
+    )
+    fun findLatestSizes(@Param("userId") userId: Long, pageable: Pageable): List<TurnSize>
 }
 
 data class TurnSize(

@@ -1,6 +1,7 @@
 package duit.server.domain.assistant.service
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.node.ObjectNode
 import duit.server.application.common.ErrorCode
 import duit.server.domain.assistant.config.AssistantProperties
 import duit.server.domain.assistant.dto.AssistantCancelResponse
@@ -19,6 +20,7 @@ import duit.server.domain.assistant.entity.TurnUsage
 import duit.server.domain.assistant.guard.AssistantInputSanitizer
 import duit.server.domain.assistant.repository.AssistantMemoryRepository
 import duit.server.domain.assistant.repository.AssistantTurnRepository
+import duit.server.domain.assistant.runtime.AssistantLiveHub
 import duit.server.domain.assistant.runtime.AssistantRunner
 import duit.server.domain.assistant.runtime.TurnChannel
 import duit.server.domain.assistant.runtime.TurnHub
@@ -49,6 +51,7 @@ class AssistantTurnService(
     private val userRepository: UserRepository,
     private val runner: AssistantRunner,
     private val hub: TurnHub,
+    private val liveHub: AssistantLiveHub,
     private val objectMapper: ObjectMapper,
     private val transactionTemplate: TransactionTemplate,
     private val properties: AssistantProperties,
@@ -101,6 +104,8 @@ class AssistantTurnService(
                 throw AssistantException(ErrorCode.ASSISTANT_OVERLOADED)
             }
             submitted = true
+            // 대화 화면을 연 다른 기기도 이 질문과 답을 바로 따라간다
+            liveHub.publish(userId, "turn", turnEvent(turn, screen))
             return channel
         } finally {
             if (!submitted) {
@@ -144,6 +149,17 @@ class AssistantTurnService(
         val hasMore = page.size > size
         val items = page.take(size).reversed().map { toResponse(userId, it) }
         return AssistantHistoryResponse(items, hasMore, if (hasMore) items.firstOrNull()?.turnId else null)
+    }
+
+    /** 실시간 알림에 붙자마자 보내는 hello: 가장 최근 차례와 답하는 중인 차례 (앱이 놓친 것을 기록 API 로 따라잡는다) */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun liveHello(userId: Long): ObjectNode {
+        val latest = transactionTemplate.execute { turnRepository.findLatestSizes(userId, PageRequest.of(0, 1)).firstOrNull() }
+        return objectMapper.createObjectNode().apply {
+            latest?.let { put("latestTurnId", it.id) } ?: putNull("latestTurnId")
+            latest?.takeIf { it.status == AssistantTurnStatus.RUNNING }?.let { put("runningTurnId", it.id) } ?: putNull("runningTurnId")
+            put("heartbeatSeconds", properties.run.heartbeatInterval.seconds)
+        }
     }
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -214,6 +230,17 @@ class AssistantTurnService(
             createdAt = turn.createdAt,
             completedAt = turn.completedAt,
         )
+    }
+
+    /** 다른 기기에 알릴 새 질문 (기록의 한 항목과 같은 이름으로) */
+    private fun turnEvent(turn: AssistantTurn, screen: AssistantScreenContext?): ObjectNode = objectMapper.createObjectNode().apply {
+        put("turnId", turn.id!!)
+        put("clientMessageId", turn.clientMessageId)
+        put("userText", turn.userText)
+        screen?.screen?.name?.let { put("screen", it) }
+        screen?.ref?.key?.let { put("ref", it) }
+        put("status", AssistantTurnStatus.RUNNING.name)
+        put("createdAt", (turn.createdAt ?: clock.now()).toString())
     }
 
     private fun suggestions(screen: AssistantScreenContext?, hasMemories: Boolean): List<AssistantSuggestion> {

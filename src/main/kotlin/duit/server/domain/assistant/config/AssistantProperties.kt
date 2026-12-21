@@ -134,6 +134,10 @@ data class AssistantProperties(
         val shutdownGrace: Duration = Duration.ofSeconds(20),
         /** 끝난 차례를 다시 붙을 수 있게 메모리에 두는 시간 */
         val replayRetention: Duration = Duration.ofMinutes(5),
+        /** 실시간 알림 연결(대화 화면을 연 기기)을 한 번에 유지하는 시간. 지나면 닫고 앱이 다시 붙는다 */
+        val liveTimeout: Duration = Duration.ofMinutes(30),
+        /** 한 사용자가 동시에 붙일 수 있는 실시간 알림 연결 수. 넘으면 가장 오래된 연결을 닫는다 */
+        val maxLiveConnectionsPerUser: Int = 6,
     )
 
     companion object {
