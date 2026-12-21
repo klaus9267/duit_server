@@ -163,6 +163,42 @@ class DiscordService(
         }
     }
 
+    /**
+     * AI 비서 운영 알림 (공급자 예산 초과·잔액 부족·인증 실패 등). 오류 모니터링 웹훅으로 보낸다.
+     * 사용자 정보나 대화 내용은 넣지 않는다.
+     */
+    fun sendAssistantAlert(title: String, detail: String) {
+        if (discordErrorWebhookUrl.isNullOrBlank()) {
+            logger.warn("Discord error webhook URL is not configured. Skipping assistant alert: {}", title)
+            return
+        }
+        CompletableFuture.runAsync {
+            try {
+                val now = LocalDateTime.now(ZoneId.of("Asia/Seoul"))
+                restClient.post()
+                    .uri(discordErrorWebhookUrl)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(
+                        DiscordWebhookMessage(
+                            username = "DU-IT AI 비서",
+                            embeds = listOf(
+                                DiscordEmbed(
+                                    title = "🤖 $title",
+                                    description = detail.take(1500),
+                                    color = 0xFF8C00,
+                                    timestamp = now.atZone(ZoneId.of("Asia/Seoul")).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+                                )
+                            )
+                        )
+                    )
+                    .retrieve()
+                    .toBodilessEntity()
+            } catch (e: Exception) {
+                logger.error("Failed to send assistant alert to Discord", e)
+            }
+        }
+    }
+
     /** 관리자 로그인 알림. 웹훅이 없으면 건너뛴다. 로그인 응답을 기다리게 하지 않도록 비동기로 보낸다 */
     fun sendAdminLoginNotification(notice: AdminLoginNotice) {
         if (discordAdminLoginWebhookUrl.isNullOrBlank()) {

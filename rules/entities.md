@@ -143,6 +143,13 @@ class Event(...) {
 | VolunteerSyncState | volunteer_sync_states | X | start()/succeed()/fail(), isDue(), lastRunFailed | 수집 작업(`VolunteerSyncTask`)별 마지막 실행. PK = task. 성공은 "출처를 빠짐없이 읽었다" 는 뜻(알림 기준선·VMS 모집완료 이력 범위가 쓴다). 실패하면 30분 뒤(주기가 더 짧으면 주기대로) 다시 |
 | SchedulerLease | scheduler_leases | X | 없음 | 여러 서버 중 한 곳만 도는 작업의 DB 임대 (`SchedulerLeaseService`). 잡고 놓기는 각각 짧은 트랜잭션 |
 | ExternalApiDailyUsage | external_api_daily_usages | X | 없음 | 외부 API 일일 호출 수 (`ExternalApiQuota`). UNIQUE(api, usage_date), 한도 초과 응답이면 `blocked_until` |
+| AssistantThread | assistant_threads | O (created, updated) | 없음 (요약 접기·잠금은 저장소 조건부 UPDATE) | AI 비서 대화 (사용자당 한 행, `uk_assistant_threads_user`). ManyToOne(User, `ON DELETE CASCADE`). `summary`·`summary_through_turn_id` = 요약에 접힌 대화, `active_run_token`·`active_run_started_at` = 사용자당 한 차례 잠금 (90초 동안 늦추지 않으면 버려진 잠금). 자세한 규칙은 `rules/assistant.md` |
+| AssistantTurn | assistant_turns | O (created만, `completed_at`) | finish(), rate() | 질문 하나와 그 응답. ManyToOne(User, `ON DELETE CASCADE`). `uk_assistant_turns_user_client_message`(user_id, client_message_id) = 재전송 멱등. `messages_json` = 다음 프롬프트에 다시 넣을 모델 형식 메시지(생각 포함, 클라이언트에 주지 않음), `parts_json` = 화면 조각(글·위젯·확인·안내). 사용량(`prompt_tokens`·`cost_micros` 등)을 차례마다 남긴다 |
+| AssistantMemory | assistant_memories | O (created, updated) | revise() | 비서가 기억하는 사실 한 줄 (사용자당 40개, 300자). ManyToOne(User, `ON DELETE CASCADE`). `category`(PROFILE·PREFERENCE·GOAL·SITUATION·INSTRUCTION), `source`(USER·AGENT·COMPACTION) |
+| AssistantDailyUsage | assistant_daily_usages | X | 없음 | 사용자별 하루(한국 날짜) 질문 수·비용. UNIQUE(user_id, usage_date). 질문 전에 조건부 UPDATE 로 한 건 예약, 보여 준 것 없이 실패하면 돌려준다 |
+| AssistantDailyBudget | assistant_daily_budgets | X | 없음 | 서비스 전체 하루 비용 (PK = usage_date). 하루·한 달 상한을 넘으면 질문을 받지 않는다 |
+| AssistantAction | assistant_actions | O (created만, `completed_at`) | isExpired() | 위젯·확인 버튼이 서버에서 할 일 (북마크·구독). PK = 추측할 수 없는 임의 ID(24자). ManyToOne(User, `ON DELETE CASCADE`). PENDING → DONE/FAILED 한 번만 (`completePending` 조건부 UPDATE). 14일 뒤 만료, 만료 하루 뒤 스케줄러가 지운다 |
+| AssistantControl | assistant_controls | O (`updated_at`) | 없음 | 운영 스위치 한 행(`name = 'global'`, V21 이 넣는다). `paused`·`pause_message` = 관리자 중지, `provider_blocked_until` = 공급자 예산 초과·잔액 부족으로 잠시 쉼 |
 
 ### JobPosting (채용공고)
 

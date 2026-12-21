@@ -103,3 +103,8 @@ firebase:
 api:
   work24:
     auth-key: test-key
+# AI 비서: 테스트는 공급자를 부르지 않는다 (가짜 LlmClient 로 바꾸는 테스트만 켠다)
+assistant:
+  enabled: false
+  llm:
+    api-key: ""

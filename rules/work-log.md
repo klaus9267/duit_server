@@ -8,15 +8,48 @@
 
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
- **마지막 작업일**: 2026-12-20
- **진행 중인 작업**: 행사 유형 테이블(V18~V20)은 2026-12-20 09:27 KST 운영 배포를 마쳤다(#220). 서퍼가 11:31 에 인턴십·수련 유형을 만들고 진행 중 행사 34건의 유형을 고쳤다. 웹·앱 반영은 아래 2026-12-20 행사 유형 항목의 "운영 반영". 그 전: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 — #213 으로 2026-12-20 04:29 KST main 에 바로 내보냄. 운영 모니터링 설정(포트·promtail)은 아래 2026-12-20 항목의 "운영 반영". 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
+ **마지막 작업일**: 2026-12-21
+ **진행 중인 작업**: AI 비서 서버(`domain.assistant`, V21)를 `claude/affectionate-gauss-zos7s0` 브랜치에 만들고 `dev` 로 PR 을 올렸다 — 아직 배포 전, `ASSISTANT_ENABLED` 기본 false. 배포 준비로 compose 에 비서 env(application.yml 과 같은 기본값)와 `stop_grace_period: 45s` 를 넣었다(`AssistantDeployConfigTest`). 다음: 배포 뒤 서버 `.env` 에 키·솔트 넣고 켜기, 앱·웹 화면(SSE·위젯 렌더러, `rules/assistant.md` 의 클라이언트 계약), 운영 키·솔트 등록 후 켜기. 그 전: 행사 유형 테이블(V18~V20)은 2026-12-20 09:27 KST 운영 배포를 마쳤다(#220). 서퍼가 11:31 에 인턴십·수련 유형을 만들고 진행 중 행사 34건의 유형을 고쳤다. 웹·앱 반영은 아래 2026-12-20 행사 유형 항목의 "운영 반영". 그 전: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 — #213 으로 2026-12-20 04:29 KST main 에 바로 내보냄. 운영 모니터링 설정(포트·promtail)은 아래 2026-12-20 항목의 "운영 반영". 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
  **브랜치**: dev
- **신규 의존성**: jsoup 1.24.1 (VMS 모집글 페이지 읽기)
- **신규 env**: `V1365_SERVICE_KEY`, `VMS_SERVICE_KEY` (공공데이터포털 일반 인증키 Decoding. 비어 있으면 그 출처 수집을 건너뛴다. 지금은 개발 계정 키 하나를 둘 다에 쓴다). 이전: `JUSO_SEARCH_KEY`·`JUSO_COORD_KEY` (#196)
- **신규 마이그레이션**: V18 `event_types` (기본 유형 11개) + `events.event_type` ENUM→VARCHAR(30) NOT NULL·외래키, `subscriptions.event_type` 외래키. V17 `admin_login_failures` (관리자 비밀번호 실패). V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+ **신규 의존성**: quickjs4j-core 0.2.0 (AI 비서 스크립트 샌드박스, QuickJS→WASM→JVM 바이트코드, 네이티브 없음). 이전: jsoup 1.24.1 (VMS 모집글 페이지 읽기)
+ **신규 env**: AI 비서 `ASSISTANT_ENABLED`, `OPENGATEWAY_API_KEY`, `ASSISTANT_USER_ID_SALT` (+ 선택 `OPENGATEWAY_BASE_URL`, `ASSISTANT_MODEL`, `ASSISTANT_FALLBACK_MODELS`, `ASSISTANT_REASONING_EFFORT`, `ASSISTANT_DAILY_MESSAGES`, `ASSISTANT_NEW_USER_DAILY_MESSAGES`, `ASSISTANT_DAILY_COST_PER_USER_USD`, `ASSISTANT_GLOBAL_DAILY_COST_USD`, `ASSISTANT_GLOBAL_MONTHLY_COST_USD`). 이전: `V1365_SERVICE_KEY`, `VMS_SERVICE_KEY` (공공데이터포털 일반 인증키 Decoding. 비어 있으면 그 출처 수집을 건너뛴다. 지금은 개발 계정 키 하나를 둘 다에 쓴다). 이전: `JUSO_SEARCH_KEY`·`JUSO_COORD_KEY` (#196)
+ **신규 마이그레이션**: V21 AI 비서 (`assistant_*` 7개 새 테이블, 기존 테이블 변경 없음). 이전: V18 `event_types` (기본 유형 11개) + `events.event_type` ENUM→VARCHAR(30) NOT NULL·외래키, `subscriptions.event_type` 외래키. V17 `admin_login_failures` (관리자 비밀번호 실패). V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+
+## 2026-12-20 (AI 비서 서버)
+
+**분류**: feat
+
+### 작업 내용
+- 앱 어느 화면에서나 부르는 AI 비서 (`domain.assistant`, 구조·계약은 `rules/assistant.md`). 사용자당 대화 하나(초기화 없음), 기억, 오래된 대화 자동 요약, 하루 한도
+- 모델: OpenGateway `deepseek/deepseek-v4.1-flash-eco` 스트리밍(생각 high), `infrastructure/external/llm`(OpenAI 호환 클라이언트, 재시도·오류 분류·취소)
+- 도구 20개: 채용·병원·행사·봉사 찾기/상세, 내 북마크·구독·캘린더, 북마크·구독 바꾸기(해제·해지는 확인 버튼), 기억, 대화 검색, 위젯, 스크립트
+- 생성형 위젯: 모델이 만든 JSON 을 `WidgetValidator` 가 검증·정규화하고 항목 값은 DB 로 채운다. 계산기·퀴즈(채점·오답 다시 풀기)·차트·표·SVG 그림·버튼(앱 화면 열기, 질문 보내기, 북마크·알림 구독)
+- 스크립트: QuickJS(WASM) 샌드박스에서 읽기 도구를 묶어 계산 (3초·48MB·호스트 호출 40번)
+- SSE: `POST api/v1/assistant/messages`, 다시 붙기·멈추기·기록·피드백·기억 관리·버튼 실행·상태(화면별 추천 질문). 관리자 사용량·중지 API
+- V21: `assistant_threads`·`assistant_turns`·`assistant_memories`·`assistant_daily_usages`·`assistant_daily_budgets`·`assistant_actions`·`assistant_controls`
+- `AssistantMaintenanceScheduler`(prod): 만료된 버튼 삭제
+
+### 기술적 결정
+- **격리는 구조로**: 도구 인자에 사용자 칸이 없고, 도구는 질문한 사용자의 일반 권한(`AssistantUserScope.run`)으로만 돈다. 비서 테이블은 저장소마다 userId 조건. 사용자의 것을 바꾸는 버튼은 서버가 만든 일회성 ID. 프롬프트 주입으로도 다른 사용자에 닿을 길이 없다
+- **256K 아래**: 프롬프트 예산 = 창 − 최대 출력 − 여유 12K. 160K 를 넘으면 뒤에서 압축, 시작 때 넘으면 먼저 압축, 호출 전 넘으면 도구 결과 줄이기 → 모두 접기 → 답만 받기. 그래도 넘치면 경고만 남기고 보낸다 (오류보다 답). 압축 요청도 조각으로 나눠 창 안에 두고, 모델이 실패하면 기계적 요약으로 접는다
+- **비용**: 시스템 지시·도구 정의를 모든 사용자에게 같은 앞부분으로 두어 공급자 캐시를 맞춘다. 지난 질문의 생각은 다시 보내지 않는다. 사용자 하루 30회(가입일 10회)·$0.05, 서비스 하루 $0.60·한 달 $10. 공급자 잔액·예산 오류면 30분 쉬고 Discord 로 알린다
+- **친절한 거절**: 한도·점검·공급자 문제는 SSE `error` 이벤트(200)로 "앗.. 지금은 요청을 처리할 수 없어요" 같은 문구를 그대로 보여 준다. 보여 준 것 없이 실패한 질문은 한도에서 돌려준다
+- **비밀 지키기**: 출력 검사(카나리, 지시문 조각 일치, 모델·공급자 이름, 자기소개)를 48자 늦춰 스트림에 건다. 글에서 이미지·외부 링크·HTML 을 지운다 (유출용 링크 차단)
+- **블루·그린**: 차례 잠금은 하트비트로 늦추고 90초면 버려진 것으로 본다. 내려가는 서버는 20초 동안 마무리한다. 멈추기는 그 서버의 차례만 된다 (한계로 남김)
+
+### 검증
+- `AssistantConversationIntegrationTest`(16): 실제 빈 + 가짜 모델로 답·도구·위젯(항목 채우기, 북마크 버튼 한 번만)·스크립트(쓰기 도구 막힘)·멱등, 격리(서비스·도구·HTTP 로 남의 차례·기억·버튼 404, 주입 질문에도 남의 내용이 프롬프트에 안 들어감), 점검·한도·공급자 차단·환불, 바쁨·멈춤(본 데까지 남김), 시스템 지시 유출 차단, 압축·대체 요약, SSE·상태·관리자 API
+- `AssistantContextBudgetIntegrationTest`(3): 창 40K 로 줄여 14차례 대화·큰 도구 결과 7번·긴 요약에서 모든 요청이 창 안 (최대 프롬프트 약 28K/예산 34K)
+- `AssistantToolIsolationTest`(4), 위젯 239개, 샌드박스 35개, 출력 검사·글 다듬기·채널 단위 테스트
+- 전체 `gradle test` 통과: 1,659개 (건너뜀 2개는 기존 행사 목록 테스트). MySQL(Testcontainers)에서 `AssistantMigrationTest`(V21 테이블·연쇄 삭제)와 `VolunteerFeedMigrationTest`(V13~V21 위에서 모든 엔티티 `ddl-auto: validate`, enum 칸 길이) 통과
+- 테스트 JVM 힙을 1GB 로 늘림 (`build.gradle`). 기본 512MB 에서는 비서 테스트가 더해지며 기존 `FileStorageServiceTest` 가 OOM 으로 죽었다
+
+### 남은 일
+- 앱·웹: SSE 클라이언트, 위젯 렌더러(식 계산기는 `expression-cases.json` 으로 맞춤), 화면 문맥 전달, 기억 관리 화면
+- 운영: OpenGateway 키·`ASSISTANT_USER_ID_SALT` 등록 → `ASSISTANT_ENABLED=true` → 관리자 사용량 API 로 첫 주 비용 확인
 
 ## 2026-12-20 (봉사 기관 키에 지점 괄호 남기기, 상세를 처음 읽으면 잘못 묶인 카드 떼어 내기)
 
@@ -35,6 +68,12 @@
 - 운영 공고로 다시 돌려 봄: 새 기관 키로도 다른 출처 묶기 결과(잘못 묶임 2장, 놓친 짝 5쌍 — 위에서 정리한 것)는 그대로고 새로 틀리는 것이 없다
 - `VolunteerSyncIntegrationTest`: 목록만 보고 묶인 VMS 공고가 상세에서 다른 지역이면 떼어 냄, 회차는 모두 다른 곳으로 나와야 함께 떼어 냄, 키 규칙이 바뀌면 목록 값이 같아도 키를 고쳐 다음 회차가 같은 카드를 찾음. `VolunteerTextTest`: 앞·뒤 괄호
 - 전체 `./gradlew test` 통과
+
+### 운영 배포
+- #226 → 릴리스 #227 (CD 한 번에 성공, 12:22 KST)
+- VMS·1365 목록 수집을 바로 돌려 키를 고침: 천안 다함께돌봄센터 16·19호점(모집 중)·15호점 카드가 각자 기관으로, 부천 복사골문화센터 카드(5359)가 "다함께돌봄센터(힐스테이트소사역)" 에서 제 기관으로 옮겨졌다. 마감된 공고는 목록에 다시 안 나와 옛 키로 남는다 (피드에는 안 보임)
+- 처음 바로 돌린 VMS 목록 수집이 STATUS(분류 v2 마감 공고 다시 분류, 500건 단위)와 겹쳐 `refreshCounts` 에서 MySQL 교착으로 실패했다. 트랜잭션은 통째로 되돌려졌고 STATUS 가 끝난 뒤 다시 돌려 성공. 예약 작업은 스레드 하나에서 차례로 돌아 겹치지 않는다. 바로 돌리기(`POST sync/{task}`)는 STATUS 가 쉬는 동안에 한다
+- 분류 v2: 모집 중 10,810건 모두 다시 분류됨. 피드의 병원·보건 현장 카드 400 → 336, 빵 나눔 카드(406)는 기타. 마감 공고는 STATUS 마다 5,000건씩 이어서 다시 분류한다
 
 ## 2026-12-20 (봉사 카드 묶기: 상세를 읽은 뒤 짝 다시 찾기, 지점·지역·주소로 가리기)
 
