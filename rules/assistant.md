@@ -13,7 +13,8 @@
 | 컨텍스트 | 요청(프롬프트 + 최대 출력) ≤ 256K. 프롬프트 예산 = 256,000 − 16,384 − 12,000(여유) = 227,616 |
 | 하루 한도 | 사용자 30회 (가입한 날 10회), 사용자 하루 $0.05, 서비스 하루 $0.60 · 한 달 $10 |
 | 스트림 | `POST api/v1/assistant/messages` → `text/event-stream` |
-| 테이블 | V21: `assistant_threads`, `assistant_turns`, `assistant_memories`, `assistant_daily_usages`, `assistant_daily_budgets`, `assistant_actions`, `assistant_controls` |
+| 실시간 | `GET api/v1/assistant/events` → `text/event-stream` (다른 기기의 새 질문·위젯 입력) |
+| 테이블 | V21: `assistant_threads`, `assistant_turns`, `assistant_memories`, `assistant_daily_usages`, `assistant_daily_budgets`, `assistant_actions`, `assistant_controls`. V22: `assistant_widget_inputs`, `assistant_turns.widget_note` |
 | 끄기 | `ASSISTANT_ENABLED=false` (기본) 또는 관리자 `PUT api/v1/admin/assistant/control` |
 
 ## 흐름
@@ -39,6 +40,7 @@
 - 모든 서비스는 `@Transactional(propagation = NOT_SUPPORTED)` + 짧은 `TransactionTemplate` 블록. 모델 호출 중에는 DB 연결을 잡지 않는다
 - `TurnHub` 가 15초마다 구독자에게 하트비트(`: ping`)를 보내고 차례 잠금을 늦춘다. 90초 동안 늦추지 못한 잠금은 서버가 죽은 것으로 보고 다음 질문이 가져간다
 - 끝난 차례 채널은 5분 동안 메모리에 남아 다시 붙을 수 있다. 그 뒤에는 DB 기록으로 답한다
+- 위젯에 넣은 값은 `AssistantWidgetInputService` 가 위젯마다 저장하고, `AssistantLiveHub`(사용자별 실시간 연결)로 다른 기기에 알린다. 질문을 받을 때 그 뒤로 바뀐 값을 `[위젯 입력]` 글로 질문 앞에 붙인다 (아래 "위젯 입력")
 
 ## 격리 (다른 사용자 정보에 원리상 닿지 않음)
 
@@ -47,7 +49,7 @@
 1. **누구의 일인지는 모델이 정하지 않는다.** `AssistantUserScope` 는 인증된 요청(`fromAuthenticatedRequest`) 또는 이미 그 사용자 것으로 확인한 차례(`ofVerifiedOwner`)로만 만든다
 2. **도구 인자에 사용자를 가리키는 칸이 없다.** `AssistantToolIsolationTest` 가 모든 도구 스키마에서 user·owner·member·account id, email, phone, token 을 찾으면 실패한다
 3. **도구는 `scope.run {}` 안에서 그 사용자의 일반 권한(ROLE_USER)으로만 돈다.** 관리자가 물어도 관리자 기능(승인 대기 행사 등)을 쓰지 못한다. 도메인 서비스는 평소처럼 SecurityContext 의 "지금 사용자" 를 읽는다
-4. **비서 테이블 조회는 저장소 메서드마다 userId 조건이 있다** (`findOwned`, `deleteOwned`, `findHistory`, `searchOwned` …)
+4. **비서 테이블 조회는 저장소 메서드마다 userId 조건이 있다** (`findOwned`, `deleteOwned`, `findHistory`, `searchOwned`, 위젯 입력의 `findForUpdate`·`findUnreported` …). 실시간 알림도 그 사용자의 연결에만 간다
 5. **사용자의 것을 바꾸는 버튼은 서버가 만든다.** 위젯의 북마크·구독 버튼과 해제 확인 버튼은 서버가 그 사용자에게 묶인 일회성 ID(18바이트 임의값, 14일 만료)로 바꾼다. 남의 ID 를 누르면 404
 6. **위젯 항목 값은 서버가 DB 에서 채운다.** 모델이 제목·마감일을 지어내도 화면에는 실제 값과 그 사용자의 북마크 여부가 나간다
 7. **게이트웨이에는 실제 사용자 ID 를 보내지 않는다.** `ASSISTANT_USER_ID_SALT` 가 있으면 HMAC 가명(24자)만 보낸다
@@ -128,7 +130,9 @@
 | POST | `turns/{turnId}/cancel` | 멈추기 → `{turnId, cancelled}` (다른 서버가 돌리는 차례는 false) |
 | PUT | `turns/{turnId}/feedback` | `{feedback: UP\|DOWN\|null, reason?}` → 204 |
 | GET | `status?screen&ref` | `{available, code, message, retryAfterSeconds, name, quota, maxInputChars, memoryEnabled, runningTurnId, suggestions}` |
-| GET | `messages?before&size` | 기록 (오래된 것부터, `hasMore`·`nextBefore`) |
+| GET | `messages?before&size` | 기록 (오래된 것부터, `hasMore`·`nextBefore`). 차례마다 `widgetInputs` |
+| PUT | `turns/{turnId}/widgets/{widgetId}/inputs` | 위젯 입력 저장 `{inputs, deviceId?}` → `{turnId, widgetId, revision, updatedAt}` (아래 "위젯 입력") |
+| GET | `events` | 실시간 알림 → SSE (아래 "실시간 알림") |
 | GET / POST | `memories` | 기억 목록 `{enabled, limit, items}` / 추가 `{category, content}` |
 | PATCH / DELETE | `memories/{memoryId}` | 고치기 / 지우기 (남의 것은 404) |
 | DELETE | `memories` | 모두 지우기 |
@@ -159,6 +163,41 @@
 - `error.code`: `ASSISTANT_UNAVAILABLE`(503) "앗.. 지금은 요청을 처리할 수 없어요…", `ASSISTANT_PAUSED`(503, 관리자 문구), `ASSISTANT_OVERLOADED`(503),
   `ASSISTANT_DAILY_LIMIT`(429), `ASSISTANT_BUSY`(409, 앞 질문에 답하는 중), `ASSISTANT_TURN_UNAVAILABLE`(다시 붙을 수 없음 — 기록에서 확인), `INVALID_INPUT_VALUE` 등
 
+### 위젯 입력
+
+사용자가 답 위젯에 넣은 값(퀴즈에서 고른 답, 입력칸·선택지·스위치·슬라이더·체크리스트의 값)을 위젯마다 서버에 둔다. 다른 기기에서도 그대로 보이고, 비서는 다음 질문에서 이 값을 본다.
+
+- 저장: `PUT turns/{turnId}/widgets/{widgetId}/inputs` `{inputs, deviceId?}` → `{turnId, widgetId, revision, updatedAt}`. 위젯 하나의 값을 통째로 바꾼다 (부분 수정 없음)
+  ```json
+  {"state": {"volume": 1500, "factor": 60, "done": ["c1", "c3"]},
+   "quizzes": {"root": {"answers": {"q1": "X", "q2": 1}, "index": 1, "finished": true}}}
+  ```
+  - `state`: 위젯 `state` 의 이름과 지금 값 (글·수·참거짓·null 또는 그 목록, 이름 50개). 계산값(`computed`)은 보내지 않는다
+  - `quizzes`: 퀴즈 노드 경로별 진행. `answers` 는 문제 id → 고른 선택지 `value`. 경로는 앱이 노드를 그리는 길이다: `root`, 자식 `.번호`(원래 배열 번호), 탭 `.t번호`, 접는 목록 `.i번호` (예: `root.1.t0.2`)
+  - 탭·접는 목록이 열린 상태는 보내지 않는다 (기기마다 따로 둔다). 모르는 최상위 키는 서버가 뺀다
+  - 32KB(UTF-8)까지. 형식이 틀리면 400, 내 차례·그 차례의 위젯이 아니면 404. `deviceId` 는 앱이 실행마다 만든 임의 값(영문·숫자·`-_` 64자)
+- `revision`: 값이 바뀔 때마다 1씩 오른다. 같은 값을 다시 보내면 그대로이고 알림도 없다. 동시에 고치면 나중에 저장된 것이 남는다 (행 잠금으로 revision 이 하나씩 오른다)
+- 기록: `GET messages` 의 각 차례에 `widgetInputs: {widgetId: {inputs, revision, updatedAt}}` (넣은 것이 없으면 `{}`)
+- 앱 동기화 규칙:
+  - 사용자가 값을 바꾸면 잠시(약 0.7초) 기다렸다가 조용히 보낸다. 위젯마다 한 번에 하나만 보내고, 보내는 동안 또 바뀌면 끝난 뒤 다시 보낸다. 실패하면 물러났다가 다시 보낸다
+  - 받은 값(기록·알림)은 그 위젯에 아직 보내지 않은 내 값이 없고 `revision` 이 가진 것보다 클 때만 그린다. 내 `deviceId` 로 온 알림은 무시한다
+- 비서: 질문을 받을 때 그 뒤로 바뀐 위젯 값(최근 것부터 5개, 3,000자까지)을 질문 앞의 `[위젯 입력]` 글로 붙인다 (`WidgetInputs.describe`). 입력칸은 이름·단위·선택지 이름으로, 퀴즈는 푼 수·맞힌 수·틀린 문제(고른 답·정답)로, 계산 결과는 화면의 stat·key_value 글로 쓴다.
+  붙인 글은 그 차례(`widget_note`)에 저장해 다음 질문에서 지난 차례를 똑같이 다시 만든다 (공급자 캐시). 그 차례가 대화에 남게 끝나면 알린 것으로 표시하고(`reported_revision`), 실패한 차례면 다음 질문에 다시 붙인다
+
+### 실시간 알림 (`GET events`)
+
+대화 화면을 연 동안 붙어 있는 SSE. 한 기기에서 묻거나 위젯에 값을 넣으면 같은 사용자의 다른 기기가 바로 따라간다.
+
+| 이벤트 | data | 의미 |
+|--------|------|------|
+| `hello` | `{latestTurnId, runningTurnId, heartbeatSeconds}` | 붙자마자. 앱은 기록을 다시 읽어 놓친 것을 따라잡고, 답하는 중인 차례가 있으면 `turns/{turnId}/stream` 으로 붙는다 |
+| `turn` | `{turnId, clientMessageId, userText, screen?, ref?, status: "RUNNING", createdAt}` | 어느 기기에서든 새 질문이 시작됐다. 모르는 `clientMessageId` 면 차례를 더하고 `turns/{turnId}/stream` 으로 답을 따라간다 |
+| `widget_inputs` | `{turnId, widgetId, inputs, revision, updatedAt, deviceId?}` | 위젯 값이 바뀌었다 (위 "위젯 입력"의 받는 규칙) |
+
+- 주석 `: ping` 이 15초마다 온다. 30분(`assistant.run.live-timeout`) 뒤 서버가 닫으니 다시 붙는다. 앱이 백그라운드로 가면 닫고 돌아오면 다시 붙는다
+- 알림은 보내기만 한다. 이 서버에 붙은 연결에만 가므로(사용자당 6개, 넘으면 오래된 것부터 닫음) 배포로 서버가 바뀌면 끊겼다가 다시 붙어 `hello` → 기록으로 맞춘다
+- 모르는 이벤트는 무시한다 (앞으로 더 생긴다)
+
 ### 화면 문맥
 
 `screen`: HOME, EVENTS, EVENT_DETAIL, JOBS, JOB_DETAIL, COMPANIES, COMPANY_DETAIL, VOLUNTEERS, VOLUNTEER_DETAIL, BOOKMARKS, CALENDAR, NOTIFICATIONS, ALERTS, MY_PAGE, SETTINGS, ASSISTANT, OTHER (모르는 값은 OTHER).
@@ -185,7 +224,7 @@
   - 앱이 하는 것: `set{key, value|expr}`, `reset`, `send{text}`(사용자 대신 질문), `open{target|page}`, `open_source{target}`, `add_to_calendar{target}`, `copy{text}`
   - 서버가 하는 것: `{"type":"server","actionId","kind":"bookmark|unbookmark|subscribe|unsubscribe","target"?,"destructive"}` → `POST actions/{actionId}`. `destructive` 면 앱이 한 번 더 묻는다
   - `open.page`: home, events, jobs, volunteers, bookmarks, calendar, notifications, alerts, settings, assistant_memory
-- 퀴즈: 채점·점수·다시 풀기는 앱이 한다. `reviewPrompt` 의 `{{wrong}}` 을 틀린 문제 목록으로 바꿔 `send` 한다 (오답 개념 집중 학습)
+- 퀴즈: 채점·점수·다시 풀기는 앱이 한다. `reviewPrompt` 의 `{{wrong}}` 을 틀린 문제 목록으로 바꿔 `send` 한다 (오답 개념 집중 학습). 고른 답은 "위젯 입력"으로 저장해 비서가 다음 질문에서 본다
 - SVG: 허용 목록으로 다시 쓴 안전한 SVG. 색 토큰 `@primary @text @muted @surface @success @warning @danger @accent`. 속성 속 식 결과에 `url(`·`:`·`\` 가 있으면 그 속성을 버린다
 - 그릴 수 없는 노드·옛 앱은 `fallbackText` 를 보여 준다
 
@@ -198,9 +237,10 @@
   빈 값을 넘기면 기본값 대신 빈 문자열이 묶여 서버가 뜨지 않으므로 기본값을 꼭 같이 적는다 — `AssistantDeployConfigTest`
 - 켜는 순서: V21 배포(비서는 꺼진 채로 뜬다) → 서버 `.env` 에 키·솔트 넣고 `ASSISTANT_ENABLED=true` → 재배포 → 관리자 `GET usage` 로 비용 확인
 - 급히 끌 때: 관리자 일시 정지(재배포 없이 바로) 또는 `.env` 에서 `ASSISTANT_ENABLED=false` 후 재배포. 앱에는 "지금은 처리할 수 없어요" 로 보인다
-- 블루·그린 전환: 내려가는 서버는 종료가 시작될 때(ContextClosedEvent, 웹 서버가 SSE 를 기다리기 전) 도는 차례에 20초를 주고, 넘으면 받은 데까지 저장하고 INTERRUPTED 로 끝낸다.
+- 블루·그린 전환: 내려가는 서버는 종료가 시작될 때(ContextClosedEvent, 웹 서버가 SSE 를 기다리기 전) 도는 차례에 20초를 주고, 넘으면 받은 데까지 저장하고 INTERRUPTED 로 끝낸다. 실시간 알림 연결(`AssistantLiveHub`)은 그때 바로 닫아, 앱이 새 서버에 다시 붙게 한다.
   compose 의 `stop_grace_period: 45s` 가 그 시간을 보장한다(기본 10초면 저장 전에 강제 종료). 그래도 남은 RUNNING 은 다음 질문이 정리한다
 - 멈춤은 그 서버의 차례만 된다 (차례 채널이 메모리에 있다). 다른 서버의 차례는 `cancelled: false`
+- 실시간 알림도 그 서버에 붙은 연결에만 간다. 내려가는 서버는 연결을 닫아 앱이 새 서버에 다시 붙게 한다. 다른 서버가 돌리는 차례의 위젯 값은 위젯을 확인하지 못한 채 받아 둔다
 - `AssistantMaintenanceScheduler`(prod, 매일 04:47 KST): 만료된 버튼 삭제
 - 알림: 공급자 차단·요청 형식 오류를 Discord 오류 채널로 (10분에 한 번)
 
@@ -210,6 +250,8 @@
 |--------|------|
 | `AssistantConversationIntegrationTest` | 실제 빈 + `ScriptedLlmClient`: 답·도구·위젯·스크립트·멱등, 격리(서비스·도구·HTTP), 점검·한도·공급자 차단, 멈춤·출력 검사, 압축·대체 요약, SSE·상태·관리자 API |
 | `AssistantContextBudgetIntegrationTest` | 창 40K 로 줄여 모든 요청이 창 안에 드는지 |
+| `AssistantWidgetInputIntegrationTest` | 위젯 입력 저장·기록·다른 기기 알림, 다음 질문의 `[위젯 입력]`(한 번만, 실패한 차례면 다시, 지난 차례는 같은 글로), 남의 차례·없는 위젯·틀린 값 거절, 실시간 알림 SSE |
+| `WidgetInputsTest` | 위젯 입력 형식 검사, 퀴즈·계산기·체크리스트를 비서가 읽을 글로 |
 | `AssistantToolIsolationTest` | 도구 인자에 사용자 칸 없음, 일반 권한으로만 실행, 쓰기 도구는 스크립트에서 못 부름 |
 | `AssistantOutputGuardTest`, `AssistantTextSanitizerTest`, `TurnChannelTest` | 출력 검사·글 다듬기·이벤트 채널 |
 | `WidgetValidatorTest`, `WidgetExpressionsTest`, `SvgSanitizerTest` | 위젯 검증·식·SVG (239개) |
@@ -224,3 +266,4 @@
 - 면접 연습 모드: 병원 정보 + 예상 질문으로 음성/글 모의 면접, 답변 채점 위젯
 - 국시 학습 플래너: 퀴즈 결과를 기억해 약한 과목 위주로 매일 문제를 낸다
 - 다른 서버의 차례 멈추기: 멈춤 요청을 DB 로 알려 모든 서버가 볼 수 있게
+- 서버가 여러 대가 되면 실시간 알림을 Redis pub/sub 로 서버끼리 나눈다 (지금은 한 대라 메모리)

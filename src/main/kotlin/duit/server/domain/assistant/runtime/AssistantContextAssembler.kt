@@ -82,16 +82,22 @@ class AssistantContextAssembler(
         )
     }
 
-    /** 저장된 차례를 프롬프트 메시지로 (질문 머리말은 그때의 시각·화면으로) */
+    /** 저장된 차례를 프롬프트 메시지로 (질문 머리말은 그때의 시각·화면·위젯 입력으로) */
     fun render(turn: AssistantTurn, includeReasoning: Boolean): List<ChatMessage> {
         val messages = ChatMessage.listFromJson(turn.messagesJson, objectMapper)
         if (messages.isEmpty()) return emptyList()
-        val user = userMessage(turn.userText, turn.createdAt ?: LocalDateTime.now(), AssistantScreenContext.fromJson(turn.contextJson, objectMapper))
+        val user = userMessage(
+            turn.userText,
+            turn.createdAt ?: LocalDateTime.now(),
+            AssistantScreenContext.fromJson(turn.contextJson, objectMapper),
+            turn.widgetNote,
+        )
         return listOf(user) + if (includeReasoning) messages else messages.map { it.copy(reasoningContent = null) }
     }
 
-    fun userMessage(text: String, sentAt: LocalDateTime, screen: AssistantScreenContext?): ChatMessage =
-        ChatMessage(ChatRole.USER, prompts.userMessage(text, sentAt, screen?.label))
+    /** 질문 메시지. [widgetNote] 는 질문할 때 붙여 차례에 저장한 [위젯 입력] (지난 차례도 같은 글로 다시 만든다) */
+    fun userMessage(text: String, sentAt: LocalDateTime, screen: AssistantScreenContext?, widgetNote: String? = null): ChatMessage =
+        ChatMessage(ChatRole.USER, prompts.userMessage(text, sentAt, screen?.label, widgetNote))
 
     /** 다음 차례들에서 이 차례가 차지할 토큰 (생각은 빼고 보내므로 빼고 센다) */
     fun estimateTurn(user: ChatMessage, messages: List<ChatMessage>): Int =
