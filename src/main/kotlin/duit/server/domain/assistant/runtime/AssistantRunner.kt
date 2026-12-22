@@ -11,6 +11,7 @@ import duit.server.domain.assistant.guard.AssistantOutputGuard
 import duit.server.domain.assistant.guard.AssistantTextSanitizer
 import duit.server.domain.assistant.prompt.AssistantPrompts
 import duit.server.domain.assistant.repository.AssistantTurnRepository
+import duit.server.domain.assistant.repository.AssistantWidgetInputRepository
 import duit.server.domain.assistant.service.AssistantActionService
 import duit.server.domain.assistant.service.AssistantClock
 import duit.server.domain.assistant.service.AssistantThreadService
@@ -66,6 +67,10 @@ class TurnJob(
     /** 사용량을 셀 날짜 (예약한 날) */
     val usageDate: LocalDate,
     val channel: TurnChannel,
+    /** 질문 앞에 붙인 [위젯 입력] (차례에도 저장했다) */
+    val widgetNote: String? = null,
+    /** 이 차례가 대화에 남으면 비서에게 알린 것으로 표시할 위젯 입력 (id → revision) */
+    val reportedInputs: Map<Long, Int> = emptyMap(),
 )
 
 /**
@@ -88,6 +93,7 @@ class AssistantRunner(
     private val threadService: AssistantThreadService,
     private val actionService: AssistantActionService,
     private val turnRepository: AssistantTurnRepository,
+    private val widgetInputRepository: AssistantWidgetInputRepository,
     private val tokenEstimator: TokenEstimator,
     private val objectMapper: ObjectMapper,
     private val transactionTemplate: TransactionTemplate,
@@ -435,6 +441,8 @@ class AssistantRunner(
                     errorCode = outcome.errorCode,
                     now = clock.now(),
                 )
+                // 다음 대화에 이 차례(와 질문 앞의 [위젯 입력])가 남는다: 알린 값은 다시 붙이지 않는다
+                if (stored != null) job.reportedInputs.forEach { (id, revision) -> widgetInputRepository.markReported(turn.userId, id, revision) }
             }
         }
         step("usage", job) {
@@ -544,7 +552,7 @@ class AssistantRunner(
     private inner class TurnRun(val job: TurnJob) {
         val userId = job.scope.userId
         val channel = job.channel
-        val userMessage: ChatMessage = assembler.userMessage(job.userText, job.sentAt, job.screen)
+        val userMessage: ChatMessage = assembler.userMessage(job.userText, job.sentAt, job.screen, job.widgetNote)
         val userTokens = tokenEstimator.estimateMessage(userMessage)
         lateinit var conversation: AssistantContextAssembler.Conversation
 

@@ -30,6 +30,13 @@ interface AssistantTurnRepository : JpaRepository<AssistantTurn, Long> {
     @Query("SELECT t FROM AssistantTurn t WHERE t.user.id = :userId AND t.id IN :turnIds ORDER BY t.id")
     fun findOwnedIn(@Param("userId") userId: Long, @Param("turnIds") turnIds: Collection<Long>): List<AssistantTurn>
 
+    /** 차례의 상태와 화면 조각만 (위젯 입력을 받거나 설명할 때. 모델 메시지는 읽지 않는다) */
+    @Query(
+        "SELECT new duit.server.domain.assistant.repository.TurnPartsView(t.id, t.status, t.partsJson, t.userText) FROM AssistantTurn t " +
+            "WHERE t.user.id = :userId AND t.id IN :turnIds"
+    )
+    fun findPartsViews(@Param("userId") userId: Long, @Param("turnIds") turnIds: Collection<Long>): List<TurnPartsView>
+
     /** 최신 차례부터 (기록 화면). [beforeTurnId] 가 있으면 그보다 앞선 차례만 */
     @Query(
         "SELECT t FROM AssistantTurn t WHERE t.user.id = :userId AND (:beforeTurnId IS NULL OR t.id < :beforeTurnId) " +
@@ -60,10 +67,24 @@ interface AssistantTurnRepository : JpaRepository<AssistantTurn, Long> {
 
     @Query("SELECT COUNT(t) FROM AssistantTurn t WHERE t.user.id = :userId")
     fun countOwned(@Param("userId") userId: Long): Long
+
+    /** 가장 최근 차례의 번호와 상태 (본문은 읽지 않는다) */
+    @Query(
+        "SELECT new duit.server.domain.assistant.repository.TurnSize(t.id, t.status, t.tokenEstimate) FROM AssistantTurn t " +
+            "WHERE t.user.id = :userId ORDER BY t.id DESC"
+    )
+    fun findLatestSizes(@Param("userId") userId: Long, pageable: Pageable): List<TurnSize>
 }
 
 data class TurnSize(
     val id: Long,
     val status: AssistantTurnStatus,
     val tokenEstimate: Int,
+)
+
+data class TurnPartsView(
+    val id: Long,
+    val status: AssistantTurnStatus,
+    val partsJson: String?,
+    val userText: String,
 )

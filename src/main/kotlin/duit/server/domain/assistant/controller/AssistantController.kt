@@ -18,7 +18,10 @@ import duit.server.domain.assistant.dto.AssistantMemoryUpdateRequest
 import duit.server.domain.assistant.dto.AssistantMessageRequest
 import duit.server.domain.assistant.dto.AssistantScreenContext
 import duit.server.domain.assistant.dto.AssistantStatusResponse
+import duit.server.domain.assistant.dto.AssistantWidgetInputsRequest
+import duit.server.domain.assistant.dto.AssistantWidgetInputsResponse
 import duit.server.domain.assistant.entity.AssistantMemorySource
+import duit.server.domain.assistant.runtime.AssistantLiveHub
 import duit.server.domain.assistant.runtime.AssistantRunner
 import duit.server.domain.assistant.runtime.TurnChannel
 import duit.server.domain.assistant.service.AssistantActionService
@@ -28,6 +31,7 @@ import duit.server.domain.assistant.service.AssistantMemoryService
 import duit.server.domain.assistant.service.AssistantThreadService
 import duit.server.domain.assistant.service.AssistantTurnService
 import duit.server.domain.assistant.service.AssistantUserScope
+import duit.server.domain.assistant.service.AssistantWidgetInputService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -61,6 +65,8 @@ class AssistantController(
     private val memoryService: AssistantMemoryService,
     private val threadService: AssistantThreadService,
     private val actionService: AssistantActionService,
+    private val widgetInputService: AssistantWidgetInputService,
+    private val liveHub: AssistantLiveHub,
     private val securityUtil: SecurityUtil,
     private val objectMapper: ObjectMapper,
     private val properties: AssistantProperties,
@@ -101,6 +107,54 @@ class AssistantController(
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun feedback(@PathVariable turnId: Long, @Valid @RequestBody request: AssistantFeedbackRequest) =
         turnService.feedback(securityUtil.getCurrentUserId(), turnId, request)
+
+    @PutMapping("turns/{turnId}/widgets/{widgetId}/inputs")
+    @Operation(
+        summary = "위젯 입력 저장",
+        description = """답 위젯 하나에 사용자가 넣은 값(퀴즈에서 고른 답, 입력칸·선택지·체크리스트의 값)을 통째로 저장한다. 앱은 입력이 멈추면 조용히 보낸다.
+저장하면 revision 이 1씩 오르고, 대화 화면을 연 이 사용자의 모든 기기가 실시간 알림 widget_inputs 를 받는다 (deviceId 로 보낸 기기를 알아본다).
+비서는 다음 질문 앞의 [위젯 입력]으로 이 값을 본다. 같은 값을 다시 보내면 revision 은 그대로다. 내 차례·그 차례의 위젯이 아니면 404."""
+    )
+    @RequireAuth
+    @ResponseStatus(HttpStatus.OK)
+    fun saveWidgetInputs(
+        @PathVariable turnId: Long,
+        @PathVariable widgetId: String,
+        @RequestBody request: AssistantWidgetInputsRequest,
+    ): AssistantWidgetInputsResponse = widgetInputService.save(securityUtil.getCurrentUserId(), turnId, widgetId, request)
+
+    @GetMapping("events")
+    @Operation(
+        summary = "실시간 알림 (SSE)",
+        description = """대화 화면을 연 동안 붙어 있는다. 먼저 hello{latestTurnId, runningTurnId, heartbeatSeconds} 를 받고,
+이 사용자가 어느 기기에서든 질문하면 turn{turnId, clientMessageId, userText, screen, ref, status, createdAt}, 위젯에 값을 넣으면 widget_inputs{turnId, widgetId, inputs, revision, updatedAt, deviceId} 를 받는다.
+heartbeatSeconds 마다 ping 주석이 온다. 연결은 30분 뒤 닫히니 다시 붙고, 다시 붙으면 기록 API 로 놓친 것을 따라잡는다."""
+    )
+    @RequireAuth
+    fun events(response: HttpServletResponse): SseEmitter {
+        val userId = securityUtil.getCurrentUserId()
+        response.setHeader("Cache-Control", "no-cache")
+        // 앞단 프록시(nginx)가 이벤트를 모아 보내지 않게 한다
+        response.setHeader("X-Accel-Buffering", "no")
+        val emitter = SseEmitter(properties.run.liveTimeout.toMillis())
+        val connection = SseLiveConnection(emitter, objectMapper)
+        val close = Runnable {
+            connection.markClosed()
+            liveHub.disconnect(userId, connection)
+        }
+        emitter.onTimeout(close)
+        emitter.onError { close.run() }
+        emitter.onCompletion(close)
+        // 붙인 뒤에 hello 를 보낸다: 그 사이의 알림도 놓치지 않는다 (순서가 바뀌어도 앱은 기록으로 맞춘다)
+        liveHub.connect(userId, connection)
+        try {
+            connection.send("hello", turnService.liveHello(userId))
+        } catch (e: Exception) {
+            log.warn("AI 비서 실시간 알림 hello 를 보내지 못했습니다: user={}", userId, e)
+            connection.complete()
+        }
+        return emitter
+    }
 
     @GetMapping("status")
     @Operation(summary = "비서 상태", description = "지금 쓸 수 있는지, 오늘 남은 질문 수, 답하는 중인 차례, 보던 화면에 맞춘 추천 질문")

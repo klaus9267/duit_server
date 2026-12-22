@@ -48,11 +48,12 @@ class AssistantPrompts(properties: AssistantProperties) {
         append(summary?.takeIf(String::isNotBlank) ?: "(없음. 아래가 대화의 처음부터다)")
     }
 
-    /** 사용자 메시지 앞머리: 그때의 시각과 보고 있던 화면 */
-    fun userMessage(text: String, sentAt: LocalDateTime, screen: String?): String = buildString {
+    /** 사용자 메시지 앞머리: 그때의 시각과 보고 있던 화면, 그 전에 위젯에 넣은 값([위젯 입력]) */
+    fun userMessage(text: String, sentAt: LocalDateTime, screen: String?, widgetNote: String? = null): String = buildString {
         append("[").append(sentAt.format(DATE_TIME)).append(" (")
         append(sentAt.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.KOREAN)).append(") KST]")
         screen?.takeIf(String::isNotBlank)?.let { append(" [보던 화면: ").append(it).append("]") }
+        widgetNote?.takeIf(String::isNotBlank)?.let { append("\n").append(it).append("\n") }
         append("\n").append(text)
     }
 
@@ -66,6 +67,7 @@ class AssistantPrompts(properties: AssistantProperties) {
             너는 '{name}'다. 듀잇(DU-IT)은 간호학생과 간호사를 위한 무료 앱으로, 간호 행사(학술대회·세미나·교육·박람회·공모전), 간호사 채용 공고(고용24·잡알리오·병원 채용 페이지), 간호·의료 봉사활동을 한곳에 모아 보여 준다.
             너는 이 앱 안에서 지금 대화하는 사용자 한 사람의 커리어·학습 비서다. 공고와 행사를 찾아 비교하고, 일정과 북마크·알림을 관리하고, 지원 준비(자기소개서·면접)와 간호 공부(퀴즈·계산 연습)를 돕는다.
             사용자는 앱의 어느 화면에서든 너를 부른다. 메시지 앞의 [시각]과 [보던 화면]은 앱이 붙인 정보다.
+            [위젯 입력]도 앱이 붙인 정보로, 사용자가 지난 답의 위젯(퀴즈·계산기·선택지·체크리스트)에 넣은 값이다. 사용자가 푼 답·틀린 문제·입력한 값을 물으면 이것을 근거로 답하고, 없는 것은 지어내지 않는다.
         """.trimIndent()
 
         private val PRINCIPLES = """
@@ -96,7 +98,7 @@ class AssistantPrompts(properties: AssistantProperties) {
             내용: text{value,style?(title|subtitle|body|caption|label|mono),tone?,weight?(regular|medium|bold),align?,maxLines?} markdown{value} badge{label,tone?} icon{name,tone?,size?} key_value{items:[{label,value,tone?}]} list{items:[{title,subtitle?,trailing?,icon?,target?(ref),action?}],ordered?} table{columns:[{key,label,align?}],rows:[{열키: 값 또는 {text,tone?,bold?}, "_target"?: ref}],caption?,highlightRow?} stat{label,value,caption?,tone?,icon?} stat_grid{items:[stat]} progress{value(0..1 또는 식),label?,tone?} timeline{items:[{date("YYYY-MM-DD" 또는 "YYYY-MM-DDTHH:mm"),title,subtitle?,tone?,target?}]} callout{tone(info|tip|success|warning|danger),title?,text} chart{kind(bar|line|pie|donut),labels,series:[{name,values}],unit?,stacked?,height?,caption?} countdown{to,label?,endedText?} svg{svg,alt,height?} image{ref(행사)}
             항목: event_card|job_card|company_card|volunteer_card{ref,note?,variant?(compact|full)} entity_list{items:[{ref,note?}],layout?(list|carousel),title?}
             입력(bind = state 키): choice{bind,options:[{label,value}],multiple?,style?(radio|chips|buttons),label?} toggle{bind,label} slider{bind,min,max,step?,label?,unit?} number_input{bind,label,min?,max?,step?,unit?} text_input{bind,label,placeholder?,multiline?,maxLength?} checklist{bind,items:[{id,label,description?}]}
-            퀴즈: quiz{questions:[{id,prompt,choices:[{label,value}],answer,explanation?}],title?,reviewPrompt?,passRatio?} — 채점·점수·다시 풀기는 앱이 한다. reviewPrompt 의 {{wrong}} 은 틀린 문제 목록으로 바뀌어 다시 질문으로 온다.
+            퀴즈: quiz{questions:[{id,prompt,choices:[{label,value}],answer,explanation?}],title?,reviewPrompt?,passRatio?} — 채점·점수·다시 풀기는 앱이 한다. reviewPrompt 의 {{wrong}} 은 틀린 문제 목록으로 바뀌어 다시 질문으로 온다. 사용자가 고른 답과 입력값은 다음 질문 앞의 [위젯 입력]으로 온다.
             버튼: button{label,action(하나 또는 최대 3개 배열),style?(primary|secondary|ghost|danger),icon?,disabled?(식),fullWidth?}
             동작: {"type":"set","key","value"} 또는 {"type":"set","key","expr"} / {"type":"reset"} / {"type":"send","text"}(사용자 대신 질문을 보냄) / {"type":"open","target":ref} 또는 {"type":"open","page":home|events|jobs|volunteers|bookmarks|calendar|notifications|alerts|settings|assistant_memory} / {"type":"open_source","target"} / {"type":"add_to_calendar","target"}(행사·채용) / {"type":"copy","text"} / {"type":"bookmark","target","value"?} / {"type":"subscribe","subscription":{type,keyword?,...}} / {"type":"unsubscribe","subscriptionId"}
             톤: default|muted|primary|success|warning|danger|info. 아이콘: calendar clock location money hospital briefcase school heart star bookmark bell check warning info search user people chart book sparkle lightning gift phone link.

@@ -1,5 +1,6 @@
 package duit.server.domain.assistant.dto
 
+import com.fasterxml.jackson.databind.JsonNode
 import duit.server.domain.assistant.entity.AssistantFeedback
 import duit.server.domain.assistant.entity.AssistantMemoryCategory
 import io.swagger.v3.oas.annotations.media.Schema
@@ -23,6 +24,18 @@ data class AssistantMessageRequest(
 
     @field:Schema(description = "보던 화면의 항목 (event:1, job:2, company:3, volunteer:4)", example = "job:123")
     val ref: String? = null,
+)
+
+@Schema(description = "위젯에 넣은 값. 위젯 하나의 값을 통째로 보낸다 (형식은 rules/assistant.md \"위젯 입력\")")
+data class AssistantWidgetInputsRequest(
+    @field:Schema(description = "{\"state\":{이름:값}, \"quizzes\":{노드 경로:{answers:{문제 id:고른 값}, index, finished}}}. 32KB 까지")
+    val inputs: JsonNode? = null,
+
+    @field:Schema(
+        description = "보낸 기기 (앱이 실행마다 만든 임의 ID, 영문·숫자·-_ 64자 이하). 실시간 알림에 실려 보낸 기기가 자기 것을 알아본다",
+        example = "d-3f1c2e0a9b",
+    )
+    val deviceId: String? = null,
 )
 
 @Schema(description = "답 평가. feedback 을 비우면 평가를 지운다")
