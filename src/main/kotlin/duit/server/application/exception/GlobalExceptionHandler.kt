@@ -23,6 +23,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.MissingServletRequestParameterException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.servlet.NoHandlerFoundException
 import org.springframework.web.servlet.resource.NoResourceFoundException
@@ -283,6 +284,12 @@ class GlobalExceptionHandler(
         )
     }
     
+    /** 앱이 SSE 같은 비동기 응답을 받다가 연결을 끊었다. 서버 오류가 아니고 받을 쪽도 없으니 알림도 응답도 보내지 않는다 */
+    @ExceptionHandler(AsyncRequestNotUsableException::class)
+    fun handleDisconnectedClient(ex: AsyncRequestNotUsableException, request: HttpServletRequest) {
+        log.debug("클라이언트가 연결을 끊었습니다: {} - {}", request.requestURI, ex.message)
+    }
+
     @ExceptionHandler(Exception::class)
     fun handleGenericException(
         ex: Exception,
