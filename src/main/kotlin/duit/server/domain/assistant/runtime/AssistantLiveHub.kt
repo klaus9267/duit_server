@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode
 import duit.server.domain.assistant.config.AssistantProperties
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.DisposableBean
+import org.springframework.context.event.ContextClosedEvent
+import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Component
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -37,6 +39,9 @@ class AssistantLiveHub(private val properties: AssistantProperties) : Disposable
         Thread(task, "assistant-live").apply { isDaemon = true }
     }
 
+    @Volatile
+    private var closing = false
+
     init {
         val interval = properties.run.heartbeatInterval.toMillis().coerceAtLeast(1_000)
         scheduler.scheduleWithFixedDelay(::tick, interval, interval, TimeUnit.MILLISECONDS)
@@ -51,6 +56,8 @@ class AssistantLiveHub(private val properties: AssistantProperties) : Disposable
             list
         }
         evicted.forEach { runCatching { it.complete() } }
+        // 닫는 사이에 붙은 연결도 남기지 않는다
+        if (closing) closeAll()
     }
 
     fun disconnect(userId: Long, connection: LiveConnection) {
@@ -82,10 +89,20 @@ class AssistantLiveHub(private val properties: AssistantProperties) : Disposable
         }
     }
 
-    /** 서버가 내려간다: 연결을 닫아 앱이 바로 다른 서버에 다시 붙게 한다 */
+    /**
+     * 서버가 내려가기 시작했다. 웹 서버의 우아한 종료는 열린 SSE 가 닫히길 기다리므로(최대 30초), 그보다 먼저 연결을 닫는다.
+     * 그래야 배포가 늦어지지 않고, 앱이 바로 다른 서버에 다시 붙는다
+     */
+    @EventListener(ContextClosedEvent::class)
+    fun closeAll() {
+        closing = true
+        connections.keys.toList().forEach { userId ->
+            connections.remove(userId)?.forEach { runCatching { it.complete() } }
+        }
+    }
+
     override fun destroy() {
         scheduler.shutdownNow()
-        connections.values.flatten().forEach { runCatching { it.complete() } }
-        connections.clear()
+        closeAll()
     }
 }
