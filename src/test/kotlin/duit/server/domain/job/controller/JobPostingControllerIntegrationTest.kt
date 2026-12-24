@@ -1000,6 +1000,7 @@ class JobPostingControllerIntegrationTest : IntegrationTestSupport() {
                 .andExpect(jsonPath("$.wantedAuthNo").value(posting.wantedAuthNo))
                 .andExpect(jsonPath("$.dtlRecrContUrl").value(posting.dtlRecrContUrl!!))
                 .andExpect(jsonPath("$.receiptCloseDt").value("채용시까지"))
+                .andExpect(jsonPath("$.postedAtEstimated").value(false))
         }
 
         @Test

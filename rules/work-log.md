@@ -9,14 +9,31 @@
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
  **마지막 작업일**: 2026-12-24
- **진행 중인 작업**: 채용공고를 기관 종류·경력·근무로 거르는 조건(Linear P-24, V23, env 없음). 아래 2026-12-24 항목. 배포하면 첫 동기화가 시작될 때 진행 중인 공고의 특징을 채운다. 그 전: 조건에 맞는 채용공고 개수 API `GET /api/v1/job-postings/count`(Linear P-23, 마이그레이션·env 없음). 아래 2026-12-24 항목. 그 전: 채용 파트타임 필터에 고용24 시간선택제 포함(Linear P-22). 그 전: 채용 지역 필터의 전남광주통합특별시 코드(12xxx) 처리. 그 전: AI 비서 위젯 입력·실시간 알림(V22, 브랜치 `claude/assistant-live-sync`) — 퀴즈 답·입력칸 값을 위젯마다 저장해 다른 기기에 바로 알리고, 다음 질문 앞에 `[위젯 입력]` 으로 붙인다. 아래 2026-12-22 항목. 그 전: AI 비서 서버(`domain.assistant`, V21)를 2026-12-22 01:43 KST 운영에 켠 채로 배포했다(#229 → #230). 운영 `.env` 에 키·솔트·`ASSISTANT_ENABLED=true` 를 먼저 넣고 CD 한 번으로 올렸다. 자세한 것은 아래 2026-12-20 AI 비서 항목의 "운영 배포". 다음: 앱·웹 화면(SSE·위젯 렌더러, `rules/assistant.md` 의 클라이언트 계약), 첫 주 비용 확인(관리자 `GET usage`). 그 전: 행사 유형 테이블(V18~V20)은 2026-12-20 09:27 KST 운영 배포를 마쳤다(#220). 서퍼가 11:31 에 인턴십·수련 유형을 만들고 진행 중 행사 34건의 유형을 고쳤다. 웹·앱 반영은 아래 2026-12-20 행사 유형 항목의 "운영 반영". 그 전: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 — #213 으로 2026-12-20 04:29 KST main 에 바로 내보냄. 운영 모니터링 설정(포트·promtail)은 아래 2026-12-20 항목의 "운영 반영". 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
+ **진행 중인 작업**: 병원 공고의 등록일이 추정값인지 알려 주는 `postedAtEstimated`(Linear P-21, V24, env 없음. 서퍼 쪽 변경과 순서 상관없이 배포해도 된다). 아래 2026-12-24 항목. 그 전: 채용공고를 기관 종류·경력·근무로 거르는 조건(Linear P-24, V23, env 없음). 아래 2026-12-24 항목. 배포하면 첫 동기화가 시작될 때 진행 중인 공고의 특징을 채운다. 그 전: 조건에 맞는 채용공고 개수 API `GET /api/v1/job-postings/count`(Linear P-23, 마이그레이션·env 없음). 아래 2026-12-24 항목. 그 전: 채용 파트타임 필터에 고용24 시간선택제 포함(Linear P-22). 그 전: 채용 지역 필터의 전남광주통합특별시 코드(12xxx) 처리. 그 전: AI 비서 위젯 입력·실시간 알림(V22, 브랜치 `claude/assistant-live-sync`) — 퀴즈 답·입력칸 값을 위젯마다 저장해 다른 기기에 바로 알리고, 다음 질문 앞에 `[위젯 입력]` 으로 붙인다. 아래 2026-12-22 항목. 그 전: AI 비서 서버(`domain.assistant`, V21)를 2026-12-22 01:43 KST 운영에 켠 채로 배포했다(#229 → #230). 운영 `.env` 에 키·솔트·`ASSISTANT_ENABLED=true` 를 먼저 넣고 CD 한 번으로 올렸다. 자세한 것은 아래 2026-12-20 AI 비서 항목의 "운영 배포". 다음: 앱·웹 화면(SSE·위젯 렌더러, `rules/assistant.md` 의 클라이언트 계약), 첫 주 비용 확인(관리자 `GET usage`). 그 전: 행사 유형 테이블(V18~V20)은 2026-12-20 09:27 KST 운영 배포를 마쳤다(#220). 서퍼가 11:31 에 인턴십·수련 유형을 만들고 진행 중 행사 34건의 유형을 고쳤다. 웹·앱 반영은 아래 2026-12-20 행사 유형 항목의 "운영 반영". 그 전: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 — #213 으로 2026-12-20 04:29 KST main 에 바로 내보냄. 운영 모니터링 설정(포트·promtail)은 아래 2026-12-20 항목의 "운영 반영". 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
  **브랜치**: dev
  **신규 의존성**: quickjs4j-core 0.2.0 (AI 비서 스크립트 샌드박스, QuickJS→WASM→JVM 바이트코드, 네이티브 없음). 이전: jsoup 1.24.1 (VMS 모집글 페이지 읽기)
  **신규 env**: AI 비서 `ASSISTANT_ENABLED`, `OPENGATEWAY_API_KEY`, `ASSISTANT_USER_ID_SALT` (+ 선택 `OPENGATEWAY_BASE_URL`, `ASSISTANT_MODEL`, `ASSISTANT_FALLBACK_MODELS`, `ASSISTANT_REASONING_EFFORT`, `ASSISTANT_DAILY_MESSAGES`, `ASSISTANT_NEW_USER_DAILY_MESSAGES`, `ASSISTANT_DAILY_COST_PER_USER_USD`, `ASSISTANT_GLOBAL_DAILY_COST_USD`, `ASSISTANT_GLOBAL_MONTHLY_COST_USD`). 이전: `V1365_SERVICE_KEY`, `VMS_SERVICE_KEY` (공공데이터포털 일반 인증키 Decoding. 비어 있으면 그 출처 수집을 건너뛴다. 지금은 개발 계정 키 하나를 둘 다에 쓴다). 이전: `JUSO_SEARCH_KEY`·`JUSO_COORD_KEY` (#196)
- **신규 마이그레이션**: V23 `job_postings` 에 `facility_type`·`career_bits`·`shift_bits` (NULL 허용). 이전: V22 AI 비서 위젯 입력 (`assistant_widget_inputs` 새 테이블, `assistant_turns.widget_note` NULL 열). 이전: V21 AI 비서 (`assistant_*` 7개 새 테이블, 기존 테이블 변경 없음). 이전: V18 `event_types` (기본 유형 11개) + `events.event_type` ENUM→VARCHAR(30) NOT NULL·외래키, `subscriptions.event_type` 외래키. V17 `admin_login_failures` (관리자 비밀번호 실패). V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+ **신규 마이그레이션**: V24 `job_postings.posted_at_estimated` (BIT NOT NULL DEFAULT 0). 이전: V23 `job_postings` 에 `facility_type`·`career_bits`·`shift_bits` (NULL 허용). 이전: V22 AI 비서 위젯 입력 (`assistant_widget_inputs` 새 테이블, `assistant_turns.widget_note` NULL 열). 이전: V21 AI 비서 (`assistant_*` 7개 새 테이블, 기존 테이블 변경 없음). 이전: V18 `event_types` (기본 유형 11개) + `events.event_type` ENUM→VARCHAR(30) NOT NULL·외래키, `subscriptions.event_type` 외래키. V17 `admin_login_failures` (관리자 비밀번호 실패). V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+
+## 2026-12-24 (병원 공고의 등록일이 추정값인지 표시)
+
+**분류**: feat (Linear P-21)
+
+### 작업 내용
+- 몇 달에서 몇 년 지난 병원 공고 40건이 새 공고로 보였다. 병원 목록에서 등록일을 읽지 못하면 서퍼가 처음 본 날이 등록일이 되기 때문이다
+- 등록일을 읽는 쪽은 서퍼에서 고쳤다(목록의 두 자리·생략된 연도, 공고 페이지의 등록일, 처음부터 있던 날짜 없는 공고는 내보내지 않기). 서퍼 `docs/operations/hospital-jobs-2026-12-15.md` 의 "Undated notices"
+- 서버는 그래도 등록일을 모르는 공고를 `postedAtEstimated` 로 알린다. `job_postings.posted_at_estimated`(V24)에 저장하고, 등록일을 알게 되면 다음 동기화에서 내린다. AI 비서의 공고 상세에도 넣었다
+
+### 기술적 결정
+- **서퍼 응답은 그대로 둔다**: `postedOn` 과 `applicationStart` 가 둘 다 null 이면 추정값이라 서버가 스스로 안다. 서퍼를 먼저 배포하든 서버를 먼저 배포하든 된다
+- **접수 시작일로 대신한 공고는 추정으로 보지 않는다**: 올린 날과 며칠 차이라 오래된 공고가 새 공고로 보일 일이 없다
+- **45일 규칙은 그대로**: 마감일이 없는 공고는 올린 지 45일이 지나면 내린다("채용시까지" 포함). 40건 중 9건이 "채용시까지" 인데, 예외를 두면 몇 달에서 몇 년 지난 공고가 계속 떠 있게 된다
+
+### 검증
+- `HospitalJobFetcherTest`, `JobSyncWriterIntegrationTest`(표시했다가 내리기), `JobPostingPostedAtEstimatedMigrationTest`(MySQL 8)
 
 ## 2026-12-24 (채용공고를 기관 종류·경력·근무로 거르는 조건)
 

@@ -192,6 +192,12 @@ data class JobPostingResponse(
     @Schema(description = "출처 공고 등록 시각 (잡알리오는 공고 시작일, 병원 채용 페이지는 게시일)", example = "2026-04-16T00:00:00")
     val postedAt: LocalDateTime,
 
+    @Schema(
+        description = "postedAt 이 추정값인지. 병원 채용 페이지에 등록일도 접수 시작일도 없어 처음 본 날을 넣었으면 true 이고, 실제로는 더 오래된 공고일 수 있다. 새로 올라온 공고만 모아 보일 때 뺀다",
+        example = "false",
+    )
+    val postedAtEstimated: Boolean,
+
     @Schema(description = "정렬용 접수 마감 시각. 채용시까지/상시 공고는 null", example = "2026-04-30T00:00:00")
     val expiresAt: LocalDateTime?,
 
@@ -270,6 +276,7 @@ data class JobPostingResponse(
             facilityType = jobPosting.facilityType,
             isBookmarked = isBookmarked,
             postedAt = jobPosting.postedAt,
+            postedAtEstimated = jobPosting.postedAtEstimated,
             expiresAt = jobPosting.expiresAt,
             createdAt = jobPosting.createdAt,
             updatedAt = jobPosting.updatedAt,

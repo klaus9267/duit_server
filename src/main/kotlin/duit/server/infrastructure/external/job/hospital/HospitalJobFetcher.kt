@@ -188,7 +188,8 @@ class HospitalJobFetcher(
             ?.let { runCatching { Instant.parse(it).atZone(KST).toLocalDate() }.getOrNull() }
             ?: today
         // 접수 시작일이 처음 본 날보다 늦어도 공고는 그 전에 올라와 있었다
-        val postedOn = minOf(parseDate(posting.postedOn) ?: parseDate(posting.applicationStart) ?: firstSeenOn, firstSeenOn)
+        val knownPostedOn = parseDate(posting.postedOn) ?: parseDate(posting.applicationStart)
+        val postedOn = minOf(knownPostedOn ?: firstSeenOn, firstSeenOn)
         val applicationEnd = parseDate(posting.applicationEnd)
         val receiptCloseDt = applicationEnd?.format(DateTimeFormatter.BASIC_ISO_DATE)
             ?: when (posting.deadlineKind) {
@@ -210,6 +211,7 @@ class HospitalJobFetcher(
                 receiptCloseDt = receiptCloseDt,
                 expiresAt = applicationEnd?.atStartOfDay(),
                 postedAt = postedOn.atStartOfDay(),
+                postedAtEstimated = knownPostedOn == null,
                 empTpNm = posting.employmentTypes.joined()?.take(MAX_SHORT_TEXT_LENGTH),
                 collectPsncnt = headcount(details.headcount),
                 salTpNm = details.salary.trimToNull()?.take(MAX_SHORT_TEXT_LENGTH),

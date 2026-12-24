@@ -157,6 +157,7 @@ class HospitalJobFetcherTest {
             assertThat(receiptCloseDt).isEqualTo("20261220")
             assertThat(expiresAt).isEqualTo(LocalDate.of(2026, 12, 20).atStartOfDay())
             assertThat(postedAt).isEqualTo(LocalDate.of(2026, 12, 10).atStartOfDay())
+            assertThat(postedAtEstimated).isFalse()
             assertThat(empTpNm).isEqualTo("정규직")
             assertThat(enterTpNm).isEqualTo("신입, 경력")
             assertThat(collectPsncnt).isEqualTo("3")
@@ -213,6 +214,22 @@ class HospitalJobFetcherTest {
 
         assertThat(results.getValue('a').detail.postedAt).isEqualTo(LocalDate.of(2026, 12, 11).atStartOfDay())
         assertThat(results.getValue('b').detail.postedAt).isEqualTo(LocalDate.of(2026, 12, 13).atStartOfDay())
+    }
+
+    @Test
+    fun `등록일도 접수 시작일도 없어 처음 본 날을 넣은 공고만 추정값으로 표시한다`() {
+        expectSnapshot(
+            snapshot(
+                posting(id = "HOSP-00000000000000000000000a", postedOn = "2026-12-10", applicationStart = null),
+                posting(id = "HOSP-00000000000000000000000b", postedOn = null, applicationStart = "2026-12-10"),
+                posting(id = "HOSP-00000000000000000000000c", postedOn = null, applicationStart = null),
+            )
+        )
+
+        val results = fetcher.fetchAll().postings.associateBy { it.externalId.last() }
+
+        assertThat(results.mapValues { it.value.detail.postedAtEstimated })
+            .isEqualTo(mapOf('a' to false, 'b' to false, 'c' to true))
     }
 
     @Test
