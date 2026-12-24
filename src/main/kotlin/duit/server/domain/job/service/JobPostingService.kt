@@ -8,6 +8,7 @@ import duit.server.domain.job.dto.JobPostingCalendarRequest
 import duit.server.domain.job.dto.JobPostingCalendarResponse
 import duit.server.domain.job.dto.JobPostingCursor
 import duit.server.domain.job.dto.JobPostingCursorPaginationParam
+import duit.server.domain.job.dto.JobPostingFilterParam
 import duit.server.domain.job.dto.JobPostingResponse
 import duit.server.domain.job.dto.LocationPrecision
 import duit.server.domain.job.dto.encode
@@ -67,6 +68,9 @@ class JobPostingService(
             )
         )
     }
+
+    fun countJobPostings(filter: JobPostingFilterParam): Long =
+        jobPostingRepository.countJobPostings(filter, securityUtil.getCurrentUserIdOrNull())
 
     /**
      * 트랜잭션을 열지 않는다(SUPPORTS): DB 조회는 JobPostingQueryService 의 짧은 트랜잭션에서 끝내고 캐시(Redis)는 그 밖에서 본다

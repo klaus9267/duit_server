@@ -9,7 +9,7 @@
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
  **마지막 작업일**: 2026-12-24
- **진행 중인 작업**: 채용 파트타임 필터에 고용24 시간선택제 포함(Linear P-22, 마이그레이션·env 없음). 아래 2026-12-24 항목. 그 전: 채용 지역 필터의 전남광주통합특별시 코드(12xxx) 처리. 그 전: AI 비서 위젯 입력·실시간 알림(V22, 브랜치 `claude/assistant-live-sync`) — 퀴즈 답·입력칸 값을 위젯마다 저장해 다른 기기에 바로 알리고, 다음 질문 앞에 `[위젯 입력]` 으로 붙인다. 아래 2026-12-22 항목. 그 전: AI 비서 서버(`domain.assistant`, V21)를 2026-12-22 01:43 KST 운영에 켠 채로 배포했다(#229 → #230). 운영 `.env` 에 키·솔트·`ASSISTANT_ENABLED=true` 를 먼저 넣고 CD 한 번으로 올렸다. 자세한 것은 아래 2026-12-20 AI 비서 항목의 "운영 배포". 다음: 앱·웹 화면(SSE·위젯 렌더러, `rules/assistant.md` 의 클라이언트 계약), 첫 주 비용 확인(관리자 `GET usage`). 그 전: 행사 유형 테이블(V18~V20)은 2026-12-20 09:27 KST 운영 배포를 마쳤다(#220). 서퍼가 11:31 에 인턴십·수련 유형을 만들고 진행 중 행사 34건의 유형을 고쳤다. 웹·앱 반영은 아래 2026-12-20 행사 유형 항목의 "운영 반영". 그 전: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 — #213 으로 2026-12-20 04:29 KST main 에 바로 내보냄. 운영 모니터링 설정(포트·promtail)은 아래 2026-12-20 항목의 "운영 반영". 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
+ **진행 중인 작업**: 조건에 맞는 채용공고 개수 API `GET /api/v1/job-postings/count`(Linear P-23, 마이그레이션·env 없음). 아래 2026-12-24 항목. 그 전: 채용 파트타임 필터에 고용24 시간선택제 포함(Linear P-22). 그 전: 채용 지역 필터의 전남광주통합특별시 코드(12xxx) 처리. 그 전: AI 비서 위젯 입력·실시간 알림(V22, 브랜치 `claude/assistant-live-sync`) — 퀴즈 답·입력칸 값을 위젯마다 저장해 다른 기기에 바로 알리고, 다음 질문 앞에 `[위젯 입력]` 으로 붙인다. 아래 2026-12-22 항목. 그 전: AI 비서 서버(`domain.assistant`, V21)를 2026-12-22 01:43 KST 운영에 켠 채로 배포했다(#229 → #230). 운영 `.env` 에 키·솔트·`ASSISTANT_ENABLED=true` 를 먼저 넣고 CD 한 번으로 올렸다. 자세한 것은 아래 2026-12-20 AI 비서 항목의 "운영 배포". 다음: 앱·웹 화면(SSE·위젯 렌더러, `rules/assistant.md` 의 클라이언트 계약), 첫 주 비용 확인(관리자 `GET usage`). 그 전: 행사 유형 테이블(V18~V20)은 2026-12-20 09:27 KST 운영 배포를 마쳤다(#220). 서퍼가 11:31 에 인턴십·수련 유형을 만들고 진행 중 행사 34건의 유형을 고쳤다. 웹·앱 반영은 아래 2026-12-20 행사 유형 항목의 "운영 반영". 그 전: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 — #213 으로 2026-12-20 04:29 KST main 에 바로 내보냄. 운영 모니터링 설정(포트·promtail)은 아래 2026-12-20 항목의 "운영 반영". 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
@@ -17,6 +17,23 @@
  **신규 의존성**: quickjs4j-core 0.2.0 (AI 비서 스크립트 샌드박스, QuickJS→WASM→JVM 바이트코드, 네이티브 없음). 이전: jsoup 1.24.1 (VMS 모집글 페이지 읽기)
  **신규 env**: AI 비서 `ASSISTANT_ENABLED`, `OPENGATEWAY_API_KEY`, `ASSISTANT_USER_ID_SALT` (+ 선택 `OPENGATEWAY_BASE_URL`, `ASSISTANT_MODEL`, `ASSISTANT_FALLBACK_MODELS`, `ASSISTANT_REASONING_EFFORT`, `ASSISTANT_DAILY_MESSAGES`, `ASSISTANT_NEW_USER_DAILY_MESSAGES`, `ASSISTANT_DAILY_COST_PER_USER_USD`, `ASSISTANT_GLOBAL_DAILY_COST_USD`, `ASSISTANT_GLOBAL_MONTHLY_COST_USD`). 이전: `V1365_SERVICE_KEY`, `VMS_SERVICE_KEY` (공공데이터포털 일반 인증키 Decoding. 비어 있으면 그 출처 수집을 건너뛴다. 지금은 개발 계정 키 하나를 둘 다에 쓴다). 이전: `JUSO_SEARCH_KEY`·`JUSO_COORD_KEY` (#196)
  **신규 마이그레이션**: V22 AI 비서 위젯 입력 (`assistant_widget_inputs` 새 테이블, `assistant_turns.widget_note` NULL 열). 이전: V21 AI 비서 (`assistant_*` 7개 새 테이블, 기존 테이블 변경 없음). 이전: V18 `event_types` (기본 유형 11개) + `events.event_type` ENUM→VARCHAR(30) NOT NULL·외래키, `subscriptions.event_type` 외래키. V17 `admin_login_failures` (관리자 비밀번호 실패). V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+
+## 2026-12-24 (조건에 맞는 채용공고 개수 API)
+
+**분류**: feat (Linear P-23)
+
+### 작업 내용
+- `GET /api/v1/job-postings/count`: 목록과 같은 조건(지역·고용 형태·학력·급여·마감·검색어·회사·북마크·위치)을 받아 공고 수를 숫자 하나로 준다. 앱의 필터 화면이 "N건 보기" 를 그리려고 목록을 끝까지 넘기지 않아도 된다. 로그인 없이 쓴다
+- `JobPostingFilterParam` 을 새로 만들어 조건과 위치 검증을 옮기고, 목록 파라미터 `JobPostingCursorPaginationParam` 은 이를 물려받아 `cursor`·`size`·`field` 만 더한다. 파라미터 이름·기본값·검증은 전과 같다
+- `JobPostingRepositoryImpl.matching`: 목록의 조인·조건을 떼어 내 목록과 개수가 함께 쓴다
+
+### 기술적 결정
+- **조건을 한곳에**: 개수가 목록과 1건이라도 다르면 쓸모가 없다. 조건을 두 번 적지 않게 하고, 목록 파라미터가 조건을 빠뜨리고 넘기지 않는지는 `JobPostingFilterParamTest` 가 본다
+- **위치 이용사실을 남긴다**: 로그인한 사용자의 위치로 세는 것도 개인위치정보 이용이라 목록과 같은 목적으로 기록한다. 앱이 조건을 바꿀 때마다 부르면 기록이 그만큼 늘어난다 (6개월 뒤 지워진다)
+- **캐시하지 않는다**: 활성 공고 약 천 건을 한 번 세는 쿼리로 목록 한 페이지와 같은 일을 한다. 조건 조합이 많아 적중률이 낮고, 마감 시각이 지나면 캐시한 값이 목록과 달라진다
+
+### 검증
+- `JobPostingCountIntegrationTest`: 조건 14가지에서 개수 = 목록을 2건씩 끝까지 넘긴 개수, 마감·비활성·다른 직종·겹친 공고 제외, 북마크(로그인), 위치 기록, 잘못된 조건 400
 
 ## 2026-12-24 (채용 파트타임 필터: 고용24 시간선택제)
 

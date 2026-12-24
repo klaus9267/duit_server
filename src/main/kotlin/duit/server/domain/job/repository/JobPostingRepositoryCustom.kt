@@ -4,6 +4,7 @@ import duit.server.domain.job.dto.JobPostingCalendarResponse
 import duit.server.domain.job.dto.JobPostingCursor
 import duit.server.domain.job.dto.JobPostingCursorPaginationParam
 import duit.server.domain.job.dto.JobPostingDuplicateCandidate
+import duit.server.domain.job.dto.JobPostingFilterParam
 import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.job.entity.SourceType
 import java.time.LocalDateTime
@@ -15,6 +16,9 @@ interface JobPostingRepositoryCustom {
         currentUserId: Long?,
         cursor: JobPostingCursor?,
     ): List<JobPosting>
+
+    /** [filter] 로 [findJobPostings] 를 끝까지 넘겼을 때 나오는 공고 수 */
+    fun countJobPostings(filter: JobPostingFilterParam, currentUserId: Long?): Long
 
     /** 등록일이나 마감일이 [month] 에 있는 공고 (북마크 정보 미포함). [bookmarkedBy] 가 있으면 그 사용자가 북마크한 공고만 */
     fun findCalendarJobPostings(month: YearMonth, bookmarkedBy: Long?): List<JobPostingCalendarResponse>
