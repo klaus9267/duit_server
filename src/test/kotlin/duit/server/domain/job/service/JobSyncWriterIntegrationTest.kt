@@ -2,6 +2,7 @@ package duit.server.domain.job.service
 
 import duit.server.domain.alarm.entity.Alarm
 import duit.server.domain.alarm.entity.AlarmType
+import duit.server.domain.job.dto.JobPostingResponse
 import duit.server.domain.job.entity.FacilityType
 import duit.server.domain.job.entity.JobBookmark
 import duit.server.domain.job.entity.JobCareer
@@ -190,6 +191,24 @@ class JobSyncWriterIntegrationTest : IntegrationTestSupport() {
         company = CompanyFetchResult(corpNm = hospitalName, corpAddr = address, homePg = "https://hospital.example/"),
         duplicateHintIds = hints,
     )
+
+    @Test
+    fun `처음 본 날을 등록일로 넣은 공고를 표시해 두고, 등록일을 알게 되면 날짜와 함께 고친다`() {
+        val id = "HOSP-0000000000000000000000e1"
+        val undated = hospital(id, "병동 간호사 채용", "한림병원", "인천광역시 계양구 장제로 722", expiresAt = null)
+        fun sync(detail: JobPostingWork24Detail): JobPostingResponse {
+            writer.write(SourceType.HOSPITAL, complete(undated.copy(detail = detail)), later())
+            entityManager.flush()
+            entityManager.clear()
+            return JobPostingResponse.from(jobPostingRepository.findAllByWantedAuthNoIn(listOf(id)).single())
+        }
+
+        assertThat(sync(undated.detail.copy(postedAtEstimated = true)).postedAtEstimated).isTrue()
+
+        val known = sync(undated.detail.copy(postedAt = posted.minusYears(1)))
+        assertThat(known.postedAtEstimated).isFalse()
+        assertThat(known.postedAt).isEqualTo(posted.minusYears(1))
+    }
 
     @Test
     fun `게시 중단된 병원 공고는 북마크·알람과 함께 지우고, 빠진 공고로 세지 않는다`() {

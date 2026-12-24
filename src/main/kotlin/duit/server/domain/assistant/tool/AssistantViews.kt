@@ -68,6 +68,7 @@ object AssistantViews {
 
     fun jobDetail(job: JobPostingResponse, today: LocalDate): ObjectNode = job(job, today).apply {
         put("postedAt", job.postedAt.format(DATE))
+        if (job.postedAtEstimated) put("postedAtEstimated", true)
         text("duties", job.jobCont, LONG_TEXT)
         text("relatedJobs", job.relJobsNm, MEDIUM_TEXT)
         text("education", job.eduNm, MEDIUM_TEXT)

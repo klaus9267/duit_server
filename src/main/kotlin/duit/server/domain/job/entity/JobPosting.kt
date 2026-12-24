@@ -51,6 +51,11 @@ class JobPosting(
     @Column(name = "posted_at", nullable = false)
     var postedAt: LocalDateTime = createdAt,
 
+    /** 등록일을 몰라 [postedAt] 에 처음 본 날을 넣었다. 실제로는 더 오래된 공고일 수 있다 */
+    @Comment("등록일을 몰라 처음 본 날로 대신했는지")
+    @Column(name = "posted_at_estimated", nullable = false)
+    var postedAtEstimated: Boolean = false,
+
     @Comment("정렬용 마감 시각")
     @Column(name = "expires_at")
     var expiresAt: LocalDateTime? = null,
@@ -310,6 +315,7 @@ class JobPosting(
         receiptCloseDt = detail.receiptCloseDt
         expiresAt = detail.expiresAt
         postedAt = detail.postedAt ?: postedAt
+        postedAtEstimated = detail.postedAtEstimated
         empTpNm = detail.empTpNm
         collectPsncnt = detail.collectPsncnt
         salTpNm = detail.salTpNm
@@ -391,6 +397,7 @@ data class JobPostingWork24Detail(
     val receiptCloseDt: String? = null,
     val expiresAt: LocalDateTime? = null,
     val postedAt: LocalDateTime? = null,
+    val postedAtEstimated: Boolean = false,
     val empTpNm: String? = null,
     val collectPsncnt: String? = null,
     val salTpNm: String? = null,
