@@ -1,5 +1,6 @@
 package duit.server.domain.job.repository
 
+import duit.server.domain.job.entity.FacilityType
 import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.job.entity.SourceType
 import org.springframework.data.jpa.repository.EntityGraph
@@ -31,6 +32,17 @@ interface JobPostingRepository : JpaRepository<JobPosting, Long>, JobPostingRepo
     @EntityGraph(attributePaths = ["company"])
     @Query("SELECT jobPosting FROM JobPosting jobPosting WHERE jobPosting.id IN :ids ORDER BY jobPosting.id")
     fun findAllWithCompanyByIdIn(@Param("ids") ids: Collection<Long>): List<JobPosting>
+
+    /** 특징(기관 종류·경력·근무)을 다시 읽을 공고: 진행 중인 공고와 아직 읽지 않은 공고 */
+    @Query(
+        """
+        SELECT jobPosting.id
+        FROM JobPosting jobPosting
+        WHERE jobPosting.isActive = true OR jobPosting.facilityType IS NULL
+        ORDER BY jobPosting.id
+        """
+    )
+    fun findIdsToReadTraits(): List<Long>
 
     fun countBySourceTypeAndIsActiveTrue(sourceType: SourceType): Long
 
@@ -73,5 +85,23 @@ interface JobPostingRepository : JpaRepository<JobPosting, Long>, JobPostingRepo
     fun updateDuplicateOf(
         @Param("ids") ids: Collection<Long>,
         @Param("duplicateOfId") duplicateOfId: Long?,
+    ): Int
+
+    /** 특징을 다시 읽은 것은 공고 내용 변경이 아니므로 updatedAt 을 건드리지 않는다 ([updateDuplicateOf] 와 같은 이유) */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+        """
+        UPDATE JobPosting jobPosting
+        SET jobPosting.facilityType = :facilityType,
+            jobPosting.careerBits = :careerBits,
+            jobPosting.shiftBits = :shiftBits
+        WHERE jobPosting.id IN :ids
+        """
+    )
+    fun updateTraits(
+        @Param("ids") ids: Collection<Long>,
+        @Param("facilityType") facilityType: FacilityType,
+        @Param("careerBits") careerBits: Int,
+        @Param("shiftBits") shiftBits: Int,
     ): Int
 }

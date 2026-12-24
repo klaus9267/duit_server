@@ -1,5 +1,6 @@
 package duit.server.domain.job.dto
 
+import duit.server.domain.job.entity.FacilityType
 import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.job.entity.SourceType
 import io.swagger.v3.oas.annotations.media.Schema
@@ -175,6 +176,16 @@ data class JobPostingResponse(
     @Schema(description = "채용 문의 팩스번호")
     val chargerFaxNo: String?,
 
+    @Schema(
+        description = """기관 종류. 목록의 facilityTypes 필터와 같은 기준이다. 새로 배포한 직후 아직 정하지 못한 공고는 null
+- HOSPITAL: 병원·의원
+- CARE_HOSPITAL: 요양병원
+- CARE_FACILITY: 요양원·복지시설
+- OTHER: 그 외""",
+        example = "HOSPITAL",
+    )
+    val facilityType: FacilityType?,
+
     @Schema(description = "현재 사용자의 북마크 여부", example = "false")
     val isBookmarked: Boolean,
 
@@ -256,6 +267,7 @@ data class JobPostingResponse(
             empChargerDpt = jobPosting.empChargerDpt,
             contactTelno = jobPosting.contactTelno,
             chargerFaxNo = jobPosting.chargerFaxNo,
+            facilityType = jobPosting.facilityType,
             isBookmarked = isBookmarked,
             postedAt = jobPosting.postedAt,
             expiresAt = jobPosting.expiresAt,

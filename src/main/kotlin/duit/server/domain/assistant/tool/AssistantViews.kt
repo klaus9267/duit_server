@@ -54,6 +54,7 @@ object AssistantViews {
             put("company", company.corpNm)
             put("companyRef", EntityRef(EntityKind.COMPANY, company.id).key)
         }
+        job.facilityType?.let { put("facility", it.displayName) }
         job.workRegion?.let { put("region", it.take(80)) }
         job.empTpNm?.let { put("employment", it) }
         salary(job.salTpNm, job.salaryMin)?.let { put("salary", it) }

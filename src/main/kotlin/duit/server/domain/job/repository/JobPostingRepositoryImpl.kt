@@ -3,6 +3,7 @@ package duit.server.domain.job.repository
 import com.querydsl.core.types.dsl.BooleanExpression
 import com.querydsl.core.types.dsl.Expressions
 import com.querydsl.core.types.dsl.NumberExpression
+import com.querydsl.core.types.dsl.NumberPath
 import com.querydsl.core.types.dsl.StringPath
 import com.querydsl.jpa.JPAExpressions
 import com.querydsl.jpa.impl.JPAQuery
@@ -19,7 +20,9 @@ import duit.server.domain.job.entity.AddressLocationStatus
 import duit.server.domain.job.entity.CloseType
 import duit.server.domain.job.entity.Company
 import duit.server.domain.job.entity.EmploymentType
+import duit.server.domain.job.entity.JobCareer
 import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.job.entity.JobShiftTime
 import duit.server.domain.job.entity.QAddressLocation
 import duit.server.domain.job.entity.QCompany
 import duit.server.domain.job.entity.QJobBookmark
@@ -127,6 +130,18 @@ class JobPostingRepositoryImpl(
             }.reduceOrNull(BooleanExpression::or)
         }
 
+        if (!filter.facilityTypes.isNullOrEmpty()) {
+            conditions += jobPosting.facilityType.`in`(filter.facilityTypes)
+        }
+
+        if (!filter.careers.isNullOrEmpty()) {
+            conditions += hasAnyBit(jobPosting.careerBits, JobCareer.bitsOf(filter.careers))
+        }
+
+        if (!filter.shifts.isNullOrEmpty()) {
+            conditions += hasAnyBit(jobPosting.shiftBits, JobShiftTime.choiceBit(filter.shifts))
+        }
+
         filter.searchKeyword?.let { keyword ->
             conditions += jobPosting.wantedTitle.containsIgnoreCase(keyword)
                 .or(jobPosting.jobsNm.containsIgnoreCase(keyword))
@@ -147,6 +162,10 @@ class JobPostingRepositoryImpl(
 
         return where(*conditions.filterNotNull().toTypedArray())
     }
+
+    // H2 는 bitand 의 인자가 바인딩 파라미터면 타입을 정하지 못한다. 서버가 만든 정수라 식에 바로 적는다
+    private fun hasAnyBit(column: NumberPath<Int>, bits: Int): BooleanExpression =
+        Expressions.numberTemplate(Int::class.javaObjectType, "bitand({0}, $bits)", column).ne(0)
 
     // 목록과 노출 조건이 같다. 다만 달력은 지난 날짜도 그리므로 마감이 지난 공고를 빼지 않는다
     override fun findCalendarJobPostings(month: YearMonth, bookmarkedBy: Long?): List<JobPostingCalendarResponse> {
