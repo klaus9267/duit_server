@@ -77,6 +77,22 @@ class JobPosting(
     @Column(name = "duplicate_hint_ids", length = 500)
     var duplicateHintIds: Set<Long> = emptySet()
 
+    @Comment("기관 종류")
+    @Enumerated(EnumType.STRING)
+    @Column(name = "facility_type", length = 20)
+    var facilityType: FacilityType? = null
+        protected set
+
+    @Comment("받는 경력 구간 (JobCareer 비트 합)")
+    @Column(name = "career_bits")
+    var careerBits: Int? = null
+        protected set
+
+    @Comment("일할 수 있는 근무 (JobShiftTime 비트 합, 알 수 없으면 0)")
+    @Column(name = "shift_bits")
+    var shiftBits: Int? = null
+        protected set
+
     @Comment("연결된 기업 정보 ID")
     @ManyToOne(fetch = FetchType.LAZY, cascade = [CascadeType.PERSIST, CascadeType.MERGE])
     @JoinColumn(name = "company_id")
@@ -348,6 +364,18 @@ class JobPosting(
         if (toList() == values) return
         clear()
         addAll(values)
+    }
+
+    /** 공고 글에서 읽어 낸 특징. 아직 읽지 않았으면 null */
+    val traits: JobTraits?
+        get() {
+            return JobTraits(facilityType ?: return null, careerBits ?: return null, shiftBits ?: return null)
+        }
+
+    fun changeTraits(traits: JobTraits) {
+        facilityType = traits.facilityType
+        careerBits = traits.careerBits
+        shiftBits = traits.shiftBits
     }
 
     fun changeCompany(company: Company?) {

@@ -21,6 +21,10 @@ class JobSyncService(
     private val jobSyncWriter: JobSyncWriter,
     private val discordService: DiscordService,
 ) {
+    companion object {
+        private const val TRAIT_CHUNK_SIZE = 500
+    }
+
     // 우선 출처를 먼저 반영해야 뒤 출처의 새 공고가 중복인지 알림 전에 판정된다
     private val fetchers = fetchers.sortedBy { it.sourceType }
 
@@ -29,6 +33,7 @@ class JobSyncService(
     // 달력 캐시는 수집 결과만 바뀌므로 수집이 끝나면 비운다. 트랜잭션 밖이라 커넥션을 쥔 채 Redis 를 부르지 않는다
     @CacheEvict(cacheNames = [JobPostingQueryService.CALENDAR_CACHE], allEntries = true)
     fun syncAll() {
+        refreshTraits()
         val createdIds = fetchers.flatMap(::sync)
 
         val duplicates = runCatching { jobSyncWriter.refreshDuplicates() }
@@ -38,6 +43,15 @@ class JobSyncService(
 
         runCatching { jobSyncWriter.notifyCreated(createdIds, duplicates) }
             .onFailure { report("JOB_SYNC_NOTIFY_ERROR", "JobSync/notify", it) }
+    }
+
+    // 배포 직후와 자정에도 도는 동기화의 맨 앞에서 해, 몇 분 걸리는 수집을 기다리지 않고 새 규칙과 새 날짜를 반영한다
+    private fun refreshTraits() {
+        runCatching {
+            jobSyncWriter.findIdsToReadTraits().chunked(TRAIT_CHUNK_SIZE).sumOf(jobSyncWriter::refreshTraits)
+        }
+            .onSuccess { log.info("기관 종류·경력·근무를 고친 공고: {}건", it) }
+            .onFailure { report("JOB_SYNC_TRAITS_ERROR", "JobSync/traits", it) }
     }
 
     private fun sync(fetcher: JobFetcher): List<Long> = runCatching {

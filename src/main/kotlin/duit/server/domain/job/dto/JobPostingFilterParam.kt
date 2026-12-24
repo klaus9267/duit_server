@@ -3,6 +3,9 @@ package duit.server.domain.job.dto
 import duit.server.domain.job.entity.CloseType
 import duit.server.domain.job.entity.EducationLevel
 import duit.server.domain.job.entity.EmploymentType
+import duit.server.domain.job.entity.FacilityType
+import duit.server.domain.job.entity.JobCareer
+import duit.server.domain.job.entity.JobShiftTime
 import duit.server.domain.job.entity.SalaryType
 import duit.server.domain.job.entity.WorkRegion
 import duit.server.domain.job.service.UtmkProjection
@@ -67,6 +70,27 @@ open class JobPostingFilterParam(
 - ON_HIRE: 채용시
 - ONGOING: 상시""")
     val closeTypes: List<CloseType>? = null,
+
+    @get:Parameter(description = """기관 종류 필터 (다중 선택 가능, 고른 것 중 하나). 응답의 facilityType 과 같은 기준
+- HOSPITAL: 병원·의원
+- CARE_HOSPITAL: 요양병원
+- CARE_FACILITY: 요양원·복지시설
+- OTHER: 그 외 (학교, 기업, 공공기관 등)""")
+    val facilityTypes: List<FacilityType>? = null,
+
+    @get:Parameter(description = """지원할 수 있는 사람으로 거르는 경력 필터 (다중 선택 가능, 하나라도 맞으면 포함)
+- GRADUATE: 예비 간호사. 경력이 필요하다고 적은 공고, 졸업예정자를 받지 않거나 지난 졸업 연도를 뽑는 공고는 뺀다
+- ENTRY: 신규 간호사. 경력이 필요하다고 적은 공고는 뺀다
+- ONE_TO_THREE, THREE_TO_FIVE, FIVE_TO_TEN, TEN_PLUS: 1~3년, 3~5년, 5~10년, 10년 이상. 요구하는 최소 연차가 드는 구간
+신입을 받는지 적지 않은 공고는 GRADUATE·ENTRY 에, 연차 없이 "경력" 만 적은 공고는 연차 구간 모두에 들어간다""")
+    val careers: List<JobCareer>? = null,
+
+    @get:Parameter(description = """근무 필터 (다중 선택 가능). 고른 근무만으로 일할 수 있는 자리가 있는 공고만 조회한다
+- DAY: 데이 (상근 포함)
+- EVENING: 이브닝
+- NIGHT: 나이트
+DAY,EVENING 은 나이트 없는 공고, DAY 는 데이만 하는 공고, NIGHT 는 나이트 전담이다. 하나라도 고르면 근무를 알 수 없는 공고는 빠진다""")
+    val shifts: List<JobShiftTime>? = null,
 
     @get:Parameter(description = "검색 키워드 (공고 제목 + 회사명 검색)")
     val searchKeyword: String? = null,

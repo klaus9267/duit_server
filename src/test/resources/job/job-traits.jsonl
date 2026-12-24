@@ -1,0 +1,351 @@
+{"posting": {"wantedTitle": "병동 간호사 모집", "enterTpNm": "신입", "certificate": "간호학과 2027년 2월 졸업예정자, 임용 결격사유가 없는 자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "신입", "certificate": "간호학과 2027년 2월 졸업예정자, 임용 결격사유가 없는 자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "enterTpNm": "신입", "certificate": "2027년 간호대학 졸업(예정)자 또는 간호사 면허 소지자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "신입", "certificate": "2027년 간호대학 졸업(예정)자 또는 간호사 면허 소지자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "enterTpNm": "신입", "certificate": "2027년도 간호(학)과 졸업 예정자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "신입", "certificate": "2027년도 간호(학)과 졸업 예정자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "enterTpNm": "신입", "certificate": "간호사 면허 소지자 또는 2027년 간호사 국가시험 응시대상자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "신입", "certificate": "간호사 면허 소지자 또는 2027년 간호사 국가시험 응시대상자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "enterTpNm": "신입", "certificate": "간호사 면허 소지자 또는 취득 예정자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "신입", "certificate": "간호사 면허 소지자 또는 취득 예정자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "enterTpNm": "신입", "certificate": "간호부: 간호학과 졸업예정자 및 동등 학력 이상 소지자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "신입", "certificate": "간호부: 간호학과 졸업예정자 및 동등 학력 이상 소지자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "jobCont": "자격요건\n- 학력 : 초대졸이상 (졸업예정자 가능)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"jobCont": "자격요건\n- 학력 : 초대졸이상 (졸업예정자 가능)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "jobCont": "관련 전공 졸업자(졸업예정자는 제외)/ 간호사 자격증 소지자", "enterTpNm": "관계없음"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "jobCont": "관련 전공 졸업자(졸업예정자는 제외)/ 간호사 자격증 소지자"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "jobCont": "수술실: 경력무관(신규간호사 지원 가능, 졸업예정자 제외)", "enterTpNm": "관계없음"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "jobCont": "수술실: 경력무관(신규간호사 지원 가능, 졸업예정자 제외)"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "jobCont": "간호사 면허증 소지자 (2026년 졸업예정자 지원 불가)", "enterTpNm": "관계없음"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "jobCont": "간호사 면허증 소지자 (2026년 졸업예정자 지원 불가)"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "jobCont": "졸업예정자 응시 불가", "enterTpNm": "관계없음"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "jobCont": "졸업예정자 응시 불가"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "jobCont": "2027년 졸업예정자(2027. 2.)는 지원 불가", "enterTpNm": "관계없음"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "jobCont": "2027년 졸업예정자(2027. 2.)는 지원 불가"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "jobCont": "졸업예정자는 지원할 수 없습니다.", "enterTpNm": "관계없음"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "jobCont": "졸업예정자는 지원할 수 없습니다."}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "jobCont": "졸업(예정)자의 경우 서류를 받지 않습니다", "enterTpNm": "관계없음"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "jobCont": "졸업(예정)자의 경우 서류를 받지 않습니다"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "jobCont": "졸업예정자 지원 제한", "enterTpNm": "관계없음"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "jobCont": "졸업예정자 지원 제한"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "jobCont": "졸업예정자는 채용하지 않습니다", "enterTpNm": "관계없음"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "jobCont": "졸업예정자는 채용하지 않습니다"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "jobCont": "지원 제외 대상: 휴학생, 졸업예정자", "enterTpNm": "관계없음"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "jobCont": "지원 제외 대상: 휴학생, 졸업예정자"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "jobCont": "졸업예정자는 국시 불합격 시 입사 불가", "enterTpNm": "신입"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "신입", "jobCont": "졸업예정자는 국시 불합격 시 입사 불가"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "jobCont": "졸업예정자 외 지원 불가", "enterTpNm": "신입"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "신입", "jobCont": "졸업예정자 외 지원 불가"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "jobCont": "졸업예정자 지원 가능(합격자 발표 후 포기 불가)", "enterTpNm": "신입"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "신입", "jobCont": "졸업예정자 지원 가능(합격자 발표 후 포기 불가)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "jobCont": "졸업예정자, 결격사유가 없는 자", "enterTpNm": "신입"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "신입", "jobCont": "졸업예정자, 결격사유가 없는 자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "jobCont": "졸업예정자 지원에 제한 없음", "enterTpNm": "신입"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "신입", "jobCont": "졸업예정자 지원에 제한 없음"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "jobCont": "간호사 (간호조무사 지원 불가), 졸업예정자 가능", "enterTpNm": "신입"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "신입", "jobCont": "간호사 (간호조무사 지원 불가), 졸업예정자 가능"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "certificate": "이력서, 졸업(예정)증명서, 성적증명서"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "이력서, 졸업(예정)증명서, 성적증명서"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "certificate": "졸업 예정 증명서 1부"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "졸업 예정 증명서 1부"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "certificate": "보건학, 행정학 학사학위 소지자(졸업예정자 포함)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "보건학, 행정학 학사학위 소지자(졸업예정자 포함)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "certificate": "간호학, 통계학 석사학위 이상 취득자(졸업예정자 포함)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "간호학, 통계학 석사학위 이상 취득자(졸업예정자 포함)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "certificate": "자동차운전면허 취득 예정자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "자동차운전면허 취득 예정자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "jobCont": "졸업예정자 제외", "enterTpNm": "신입", "certificate": "졸업예정자 지원 가능"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"enterTpNm": "신입", "certificate": "졸업예정자 지원 가능", "jobCont": "졸업예정자 제외"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"wantedTitle": "2027년도 신규(공채) 간호사 모집공고"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "[간호국]27년 신규 간호사 채용 공고 안내"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "[한빛병원] 2027학년도 간호국 정규직(신입) 간호사 채용"}, "expected": {"facilityType": "HOSPITAL", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "2027 년도 병동,응급실 , 신규 , 경력직간호사 모집 합니다."}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "2026 무지개병원 신규/경력 간호사 상시모집"}, "expected": {"facilityType": "HOSPITAL", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "2024년 신규(경력)간호사 모집"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "신규간호사 및 경력간호사 모집"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "신규 & 경력 간호사 모집합니다"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "2027년 졸업예정 신규간호사 모집공고"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "외과 진료지원간호사 - 2026년 신규직원(임시직) 모집"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "정규직 간호사(병동) 신규채용 공고"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "간호사 선생님을 구인합니다.(웨이팅 신규간호사 가능)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "신규 간호조무사 모집"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "relJobsNm": "신규간호사(병동), 신규간호사(수술실)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "2026년 하반기 신규간호사 모집", "certificate": "2027년 2월 간호학과 졸업예정자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "2027년 2월 간호학과 졸업예정자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "2027년도 신규간호사 모집", "certificate": "2026년 2월 간호학과 졸업예정자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "2026년 2월 간호학과 졸업예정자"}, "expected": {"facilityType": "OTHER", "careers": [], "shifts": []}}
+{"posting": {"wantedTitle": "경력 15년 이상 신규 간호사 교육 담당"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "25년도 인증 통과 병원 전담 간호사"}, "expected": {"facilityType": "HOSPITAL", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "2025년 신규간호사(졸업예정자) 모집", "enterTpNm": "신입"}, "expected": {"facilityType": "OTHER", "careers": [], "shifts": []}}
+{"posting": {"enterTpNm": "신입"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "2026년 신규간호사(졸업예정자) 모집"}, "expected": {"facilityType": "OTHER", "careers": [], "shifts": []}}
+{"posting": {"wantedTitle": "2026년 신규 간호사 및 경력직 간호사 모집"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "2024년 신규(경력)간호사 모집", "enterTpNm": "신입, 경력", "certificate": "2024년도 간호(학)과 졸업예정자 및 간호사 면허 소지자"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY", "ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"enterTpNm": "신입, 경력", "certificate": "2024년도 간호(학)과 졸업예정자 및 간호사 면허 소지자"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY", "ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"wantedTitle": "중환자실 경력직 간호사 구인", "enterTpNm": "경력 (최소3년) 우대"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "THREE_TO_FIVE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소3년) 우대"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "THREE_TO_FIVE"], "shifts": []}}
+{"posting": {"wantedTitle": "경력 간호사 모집"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"wantedTitle": "경력단절 간호사 환영"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "2027년 신규간호사 모집", "certificate": "2027년 간호학과 졸업예정자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "2027년 간호학과 졸업예정자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "certificate": "간호학과 졸업예정자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "간호학과 졸업예정자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "2027년도 신규 간호사 모집"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "2024년 신규간호사 모집"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "enterTpNm": "관계없음"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "enterTpNm": "신입, 경력"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"enterTpNm": "신입, 경력"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "enterTpNm": "경력 (최소3년)"}, "expected": {"facilityType": "OTHER", "careers": ["THREE_TO_FIVE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소3년)"}, "expected": {"facilityType": "OTHER", "careers": ["THREE_TO_FIVE"], "shifts": []}}
+{"posting": {"wantedTitle": "신규 간호사 모집"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "경력", "certificate": "간호사 면허증 소지자, 임상경력 3년 이상"}, "expected": {"facilityType": "OTHER", "careers": ["THREE_TO_FIVE"], "shifts": []}}
+{"posting": {"enterTpNm": "신입", "certificate": "간호사 면허증, 투석 경력 2년 이상"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력", "certificate": "임상경력 3년 이상 또는 전담간호사 경력 1년 6개월 이상"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력", "certificate": "전문학사(3년제) 이상, 병동 경력자"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"enterTpNm": "신입", "certificate": "관련 경력 2년 이상(간호사는 병원급 이상 경력 1년 이상 필요)"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력", "certificate": "<공통자격>\r\n- 병역의무자로서 병역기피를 하지 않은 자\r\n- 인사규정에 따른 정년(만 60세)에 도달하지 않은 자\r\n- 인사규정에 따른 임용 결격사유에 해당하지 않는 자\r\n- 최종합격자 발표 이후 임용예정일부터 근무 가능한 자\r\n<필수 자격>\r\n- 간호사 면허증 소지자\r\n- 공고일 기준 임상 간호 경력 3년 이상(병원급 이상)\r\n※ 상기 요건을 모두 충족한 자에 한하여 지원 가능"}, "expected": {"facilityType": "OTHER", "careers": ["THREE_TO_FIVE"], "shifts": []}}
+{"posting": {"enterTpNm": "신입", "certificate": "<공통자격>\r\n- 병역의무자로서 병역기피를 하지 않은 자\r\n- 인사규정에 따른 정년(만 60세)에 도달하지 않은 자\r\n- 인사규정에 따른 임용 결격사유에 해당하지 않는 자\r\n- 최종합격자 발표 이후 임용예정일부터 근무 가능한 자\r\n<필수 자격>\r\n- 간호사 면허증 소지자\r\n- 임상경력 18개월 이상\r\n※ 상기 요건을 모두 충족한 자에 한하여 지원 가능"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력", "certificate": "<공통자격>\r\n- 병역의무자로서 병역기피를 하지 않은 자\r\n- 인사규정에 따른 정년(만 60세)에 도달하지 않은 자\r\n- 인사규정에 따른 임용 결격사유에 해당하지 않는 자\r\n- 최종합격자 발표 이후 임용예정일부터 근무 가능한 자\r\n<필수 자격>\r\n- 간호사 면허증 소지자\r\n- 최근 5년 이내 임상경력 2년 이상인 자\r\n※ 상기 요건을 모두 충족한 자에 한하여 지원 가능"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력", "certificate": "<공통자격>\r\n- 병역의무자로서 병역기피를 하지 않은 자\r\n- 인사규정에 따른 정년(만 60세)에 도달하지 않은 자\r\n- 인사규정에 따른 임용 결격사유에 해당하지 않는 자\r\n- 최종합격자 발표 이후 임용예정일부터 근무 가능한 자\r\n<필수 자격>\r\n- 간호사 면허증 소지자\r\n- 경력증명서는 3개월 이내 발급분\r\n※ 상기 요건을 모두 충족한 자에 한하여 지원 가능"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"enterTpNm": "경력", "certificate": "<공통자격>\r\n- 병역의무자로서 병역기피를 하지 않은 자\r\n- 인사규정에 따른 정년(만 60세)에 도달하지 않은 자\r\n- 인사규정에 따른 임용 결격사유에 해당하지 않는 자\r\n- 최종합격자 발표 이후 임용예정일부터 근무 가능한 자\r\n<필수 자격>\r\n- 간호사 면허증 소지자\r\n- 임상경력 3년 이상\r\n- 투석실 경력 1년 이상\r\n※ 상기 요건을 모두 충족한 자에 한하여 지원 가능"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"enterTpNm": "경력", "certificate": "<공통자격>\r\n- 병역의무자로서 병역기피를 하지 않은 자\r\n- 인사규정에 따른 정년(만 60세)에 도달하지 않은 자\r\n- 인사규정에 따른 임용 결격사유에 해당하지 않는 자\r\n- 최종합격자 발표 이후 임용예정일부터 근무 가능한 자\r\n<필수 자격>\r\n- 간호사 면허증 소지자\r\n- 임상경력 3년 이상\r\n- 병동 1년 이상 근무한 자\r\n※ 상기 요건을 모두 충족한 자에 한하여 지원 가능"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"enterTpNm": "경력", "certificate": "<공통자격>\r\n- 병역의무자로서 병역기피를 하지 않은 자\r\n- 인사규정에 따른 정년(만 60세)에 도달하지 않은 자\r\n- 인사규정에 따른 임용 결격사유에 해당하지 않는 자\r\n- 최종합격자 발표 이후 임용예정일부터 근무 가능한 자\r\n<필수 자격>\r\n- 간호사 면허증 소지자\r\n- 임상경력 3년 이상\r\n- 위 사항 중 하나\r\n※ 상기 요건을 모두 충족한 자에 한하여 지원 가능"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"enterTpNm": "경력", "certificate": "<공통자격>\r\n- 병역의무자로서 병역기피를 하지 않은 자\r\n- 인사규정에 따른 정년(만 60세)에 도달하지 않은 자\r\n- 인사규정에 따른 임용 결격사유에 해당하지 않는 자\r\n- 최종합격자 발표 이후 임용예정일부터 근무 가능한 자\r\n<필수 자격>\r\n- 간호사 면허증 소지자\r\n- 전산직은 관련 경력 3년 이상\r\n※ 상기 요건을 모두 충족한 자에 한하여 지원 가능"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"enterTpNm": "경력", "certificate": "<공통자격>\r\n- 병역의무자로서 병역기피를 하지 않은 자\r\n- 인사규정에 따른 정년(만 60세)에 도달하지 않은 자\r\n- 인사규정에 따른 임용 결격사유에 해당하지 않는 자\r\n- 최종합격자 발표 이후 임용예정일부터 근무 가능한 자\r\n<필수 자격>\r\n- 간호사 면허증 소지자\r\n- 임상경력 3년 이상 우대\r\n※ 상기 요건을 모두 충족한 자에 한하여 지원 가능"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"enterTpNm": "신입, 경력", "certificate": "<공통자격>\r\n- 병역의무자로서 병역기피를 하지 않은 자\r\n- 인사규정에 따른 정년(만 60세)에 도달하지 않은 자\r\n- 인사규정에 따른 임용 결격사유에 해당하지 않는 자\r\n- 최종합격자 발표 이후 임용예정일부터 근무 가능한 자\r\n<필수 자격>\r\n- 간호사 면허증 소지자\r\n- 임상경력 3년 이상\r\n※ 상기 요건을 모두 충족한 자에 한하여 지원 가능"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"enterTpNm": "신입", "pfCond": "요양병원 경력자 우대"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "jobCont": "모집분야 : 3교대 간호사(경력 1년이상)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "jobCont": "- 임상경험이 풍부한 자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소1년) 필수", "jobCont": "급여: 신규 - 연봉 3,800만원 ~"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "jobCont": "경력 3년 이상"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "THREE_TO_FIVE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소1년) 우대", "jobCont": "투석실 경력 1년 이상"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소1년) 우대", "jobCont": "필수조건 : 감염관리실 업무 1년 이상 경력자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소1년) 우대", "jobCont": "해당분야 3년 이상 경력직"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE", "THREE_TO_FIVE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소1년) 우대", "jobCont": "요양원 1년 이상 경력 필요"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소7년) 우대", "jobCont": "경력필수 사항\n- 병원 간호경력 7년 이상\n- 경력자만 지원"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "FIVE_TO_TEN"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "jobCont": "경력 1년 이상 우대"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "jobCont": "신입 / 경력 1년이상"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "jobCont": "경력 3년 이상 수당 별도"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "jobCont": "우대사항\n- 병동 경력 2년 이상\n- 운전 가능자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소1년) 필수", "jobCont": "신규 개원 병원"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소2년) 필수", "jobCont": "센터장 경력 없어도 가능"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소1년) 우대", "jobCont": "투석실 경력 1년 이상 우대"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소1년) 우대", "jobCont": "1년 이상 경력자 우대"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소1년) 우대", "jobCont": "4. 우대사항\n - 나이트 경력 1년 이상"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소1년) 우대", "jobCont": "경력 우대하여 급여 산정"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "신입, 경력", "jobCont": "경력 1년 이상"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"jobCont": "경력 1년 이상"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "jobCont": "[우대조건]\n- 투석 경험\n[지원자격]\n- 병동 경력 2년 이상"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력", "certificate": "간호사 면허증 소지자. 수술팀은 임상경력 3년 이상, 전담 1년 이상"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"enterTpNm": "경력", "certificate": "수간호사: 관리자 경력 3년 이상; 외래간호사: 임상경력 1년 이상"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"enterTpNm": "경력", "certificate": "병동: 경력 1년 이상, 전문학사 이상. 인공신장실: 경력 1년 이상"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소1년) 우대", "certificate": "간호사(기타: 운전면허증 소지자 우대)", "major": "간호학(학과 : 간호학과) 간호학(학과 : 간호대학)", "compAbl": "문서작성 (워드프로세스 활용),기타(EMR 사용 가능자)", "pfCond": "차량소지자", "etcPfCond": "*요양병원 및 종합병원 근무자 우대"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE"], "shifts": []}}
+{"posting": {"certificate": "간호사,간호조무사"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "남자는 군필 또는 면제자, 간호사 면허증 소지자(필수); 성별·나이 무관, 3교대 근무 가능자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"certificate": "간호사 면허 소지자(신입 가능)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "경력, 무관", "certificate": "외래 전담간호사: 임상경력 3년 이상. 수술실 전담간호사: 경력무관(신규 지원 가능)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"enterTpNm": "경력", "certificate": "간호사 면허 소지자", "pfCond": "외래간호사: 병원 근무 경력자 우대. 전담간호사: 임상경력 3년 이상 필수"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"certificate": "간호사,자동차운전면허1종보통", "jobCont": "방문간호\n- 운전면허 소지자 우대"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "간호사,자동차운전면허2종보통", "jobCont": "운전면허 소지 (차량 소지자 우대)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "간호사(기타: 운전가능자, 자차필수)", "jobCont": "운전 가능자 우대"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "간호사(기타: 영양사, 물리치료사, 작업치료사 우대)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "간호사 면허, 채용공고문 참조"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "간호사,자동차운전면허1종보통", "etcPfCond": "운전면허증 소지자, 자차 소지자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "간호사(기타: 운전가능자, 자차필수)", "pfCond": "운전면허증, 차량소지자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소2년) 필수", "certificate": "간호사", "etcPfCond": "- 간호사 자격증 소지\r\n- 간호사 자격증 및 경력\r\n- 투석 경험"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE"], "shifts": []}}
+{"posting": {"certificate": "간호사,간호조무사", "etcPfCond": "간호사 자격증 소지"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"pfCond": "국가유공자 등 예우 및 지원에 관한 법률에 의한 취업지원대상자, 공통 : 장애인", "etcPfCond": "ㅇ「국가유공자 등 예우 및 지원에 관한 법률」에 의한 취업지원대상자: 전형 단계별 5~10% 가산\r\n→ 가점을 받아 합격한 사람이 선발예정인원의 30%를 넘지 않는 경우에 적용\r\nㅇ 장애인: 전형 단계별 5% 가산\r\n※ 두 가지에 모두 해당하면 그중 유리한 한 가지만 부여\r\n※ 증빙 서류를 서류전형 때 함께 내지 않으면 가점을 받을 수 없음"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"pfCond": "국가유공자 등 예우 및 지원에 관한 법률에 의한 취업지원대상자, 장애인", "etcPfCond": "ㅇ「국가유공자 등 예우 및 지원에 관한 법률」에 의한 취업지원대상자: 전형 단계별 5~10% 가산\r\n→ 가점을 받아 합격한 사람이 선발예정인원의 30%를 넘지 않는 경우에 적용\r\nㅇ 장애인: 전형 단계별 5% 가산\r\n※ 두 가지에 모두 해당하면 그중 유리한 한 가지만 부여\r\n※ 증빙 서류를 서류전형 때 함께 내지 않으면 가점을 받을 수 없음"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"pfCond": "취업지원대상자, 장애인", "etcPfCond": "ㅇ「국가유공자 등 예우 및 지원에 관한 법률」에 의한 취업지원대상자: 전형 단계별 5~10% 가산\r\n→ 가점을 받아 합격한 사람이 선발예정인원의 30%를 넘지 않는 경우에 적용\r\nㅇ 장애인: 전형 단계별 5% 가산\r\n※ 두 가지에 모두 해당하면 그중 유리한 한 가지만 부여\r\n※ 증빙 서류를 서류전형 때 함께 내지 않으면 가점을 받을 수 없음"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"pfCond": "국가유공자 등 예우 및 지원에 관한 법률에 의한 취업지원대상자, 의료급여 수급자", "etcPfCond": "ㅇ「국가유공자 등 예우 및 지원에 관한 법률」에 의한 취업지원대상자: 전형 단계별 5~10% 가산\r\n→ 가점을 받아 합격한 사람이 선발예정인원의 30%를 넘지 않는 경우에 적용\r\nㅇ 장애인: 전형 단계별 5% 가산\r\n※ 두 가지에 모두 해당하면 그중 유리한 한 가지만 부여\r\n※ 증빙 서류를 서류전형 때 함께 내지 않으면 가점을 받을 수 없음"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"etcPfCond": "- 간호사 국가 자격증\r\n- 감염관리 경력\r\n- 만 60세 미만인 자(정년규정)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "[필수] 아래의 필수사항을 모두 충족하는 자\r\n· 간호사 면허 소지자\r\n·전 지역 근무 가능자(16개 시·도), 최초 근무지: 광주\r\n\r\n[우대]\r\n· 응급실 1년 이상 근무 경력자\r\n· 병원선정, 전원 조정 경험자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "- 간호사 면허 소지자\n- 우대사항 : 요양기관 경력자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "1. 병동\n간호사 면허\n[우대]\n병동 경력자\n2. 행정\n[필수]\n운전면허"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "호스피스전문간호사, 호스피스 2년 이상 경력 간호사, 방문간호 3년 이상 경력 간호사 중 최소 1가지"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"certificate": "1. 임용예정일부터 근무할 수 있고 결격사유가 없는 사람\r\n2. 임용예정일부터 근무할 수 있고 결격사유가 없는 사람\r\n3. 임용예정일부터 근무할 수 있고 결격사유가 없는 사람\r\n4. 임용예정일부터 근무할 수 있고 결격사유가 없는 사람\r\n5. 임용예정일부터 근무할 수 있고 결격사유가 없는 사람\r\n6. 임용예정일부터 근무할 수 있고 결격사유가 없는 사람"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"etcPfCond": "1. 교육비 지원\r\n2. 명절 수당\r\n3. 장기근속자 포상"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"pfCond": "우대조건은 공고문을 확인하여 주시기 바랍니다.", "etcPfCond": "장애인, 보훈대상자는 관계 법령에 따라 우대합니다."}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"pfCond": "하단 우대 내용 참조", "etcPfCond": "취업지원대상자, 장애인 우대\r\n(보다 자세한 내용은 첨부파일의 공고문을 참조)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"etcPfCond": "* 지원문의: (02-000-0000)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"etcPfCond": "요양병원 경험자 우대,\r\n신규가능"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"pfCond": "장애인 및 보훈대상자는 관계법에 의거하여 우대"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"pfCond": "관련 부서, 진료협력센터 업무 경력자 우대"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"etcPfCond": "성실하신 분이면 충분합니다."}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"etcPfCond": "요양원 근무 경력자 우대, 요양병원 근무경력자 우대"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"pfCond": "취업지원대상자, 장애인", "etcPfCond": "취업지원대상자, 장애인"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"etcPfCond": "복지시설, 요양시설 등 근무자 우대"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소1년) 필수"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소1년) 우대"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE"], "shifts": []}}
+{"posting": {"enterTpNm": "관계없음", "pfCond": "해당없음", "etcPfCond": "."}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 08:30~17:30(부서 사정에 따라 변동 가능)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : 월~금 08:30~17:30 (휴게 1시간 포함)\r\n토 : 08:30~13:00, 주 6일 근무"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : 월/화/목/금 08:30 ~ 17:10\r\n수/토 08:30 ~ 13:10, 주 6일 근무"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "주간 상근직. 평일 08:30~17:30, 토요일 08:30~12:30"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "08:40~17:40, 휴게시간 12:00 ~ 13:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : 데이 07:00 ~ 15:00\r\n이브닝  14:30~22:00\r\n나이트 21:30~07:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "3교대 근무(D 07:00~15:00, E 14:30~22:00, N 21:30~07:00)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "N) 21:30 ~ 익일 07:00 D) 7:00 ~ 15:00 E) 14:30 ~ 22:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : ** EN근무 (월 10일)\n시간: 15:00 ~ 익일 08:00\n** D근무\nD : 08:00~16:30"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "데이 08:00~16:30\nEN (이브나이트)\n15:00~08:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "EN 17:00~08:30"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : D : 07:30~15:30\r\nE : 14:00~22:00\r\nN : 22:00~08:00", "wantedTitle": "병동 간호사 모집 (N keep근무)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["NIGHT", "DAY+NIGHT", "EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "데이 06:30~15:30 이브닝 14:30~23:30 나이트 22:30~07:30", "wantedTitle": "간호사 채용 2명, E-keep 간호사 1명"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["EVENING", "DAY+EVENING", "EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "데이 06:30~15:30 이브닝 14:30~23:30 나이트 22:30~07:30", "wantedTitle": "E-keep 간호사 1명"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["EVENING", "DAY+EVENING", "EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "상근근무 09:00~18:00, 주간근무 07:00~16:00, 오후근무 13:00~22:00, 심야근무 22:00~익일 07:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "병동 3교대. 수술실 평일 08:00~17:00 및 격주 콜대기, 내시경실 평일 08:30~17:30"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "3교대 또는 주근제(부서에 따라 변경 가능)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "간호사(병동 3교대/병동 주간근무/나이트 전담) 구인"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "NIGHT", "DAY+NIGHT", "EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "D1 06:00~13:00\nD2 06:00~15:30\nE 09:00~16:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무", "wantedTitle": "병동 3교대 간호사 채용"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "병동 간호사(3교대) 모집"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "3교대 근무 가능자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "시간제, 4시간"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 7시 00분 ~ (오후) 3시 00분, 주 5일 근무", "jobCont": "병동 간호 업무\r\nD - 07:00 ~ 15:00\r\nE - 14:00 ~ 22:00\r\nN - 21:30 ~ 07:30 (휴게시간 1시간)\r\n4대보험"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "[근무시간]\r\n평일: 09:00~18:00\r\n토요일: 09:00~13:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "병동 간호에 관한 사항(3교대 근무)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "3교대에 지치신 선생님들께 추천해요"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "3교대 근무는 아니며 콜 발생합니다."}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "병동 간호사: 3교대, 외래 간호사: 상근"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "접수 방법: 09:00-17:00 전화, 이메일 접수"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "- 근무시간: D : 07:00~16:00\nD: 09:00~18:00\nE : 13:00~22:00\nN: 21:30~익일08:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "병동 간호\n근무시간 08:30 ~ 17:30 , 주 5일 근무\n4대보험"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "병동 간호\n주5일 근무, 8시40분 - 18시\n4대보험"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "병동 간호\n근무시간은 오전7:00~오후7:00 또는 오전9:00~오후9:00\n4대보험"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "병동 간호\n야간근무 가능자(야간 전담 우대)\n4대보험"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "병동 간호\n직종: 병동 교대 간호사\n4대보험"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "병동 간호\n24시 8일 (한달 8일 근무)\n4대보험"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "D 07:00~15:00, E 14:30~22:00, N 21:30~07:00", "jobCont": "야간근무는 없습니다."}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "3교대 간호사 모집", "jobCont": "야간근무는 없습니다."}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "D 07:00~15:00, E 14:30~22:00, N 21:30~07:00", "jobCont": "- 외래: 야간근무 없음"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "D 07:00~15:00, E 14:30~22:00, N 21:30~07:00", "jobCont": "주간 근무자는 나이트 근무 없음"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "데이 07:00~15:00, 이브닝 14:00~22:00", "jobCont": "나이트 근무 없음"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "야간근무 없음"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : D 09:00~18:00\nN 근무 가능자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "근무시간 : 오전 9시 ~ 오후 6시 (휴게시간 12:00~13:00)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "접수 시간 08:30~17:30"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "병원 설명회 : 14:00~17:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "점심시간 13:00~14:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "- 08:30 ~ 17:.30 근무"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 9시 00분 ~ (오후) 6시 00분, 주 5일 근무, 평균근무시간 : 40", "jobCont": "야간 수당 별도 지급"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "평일 : (근무시간) (오전) 7시 00분 ~ (오후) 3시 00분, 주 5일 근무", "wantedTitle": "3교대 간호사, 나이트 전담 간호사 채용", "jobCont": "나이트 전담 간호사(1명: 오후10시~익일 07:30)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["NIGHT", "DAY+NIGHT", "EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "N간호사: 21:00-익일 08:30\nD/E간호사: D.06:40~16:10, E.13:00~22:00", "jobCont": "D 06:40 ~16:10 E 13:00-22:00(OFF8일)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING", "NIGHT", "DAY+NIGHT", "EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "N 21:30~07:30\nN keep 21:00~08:00", "jobCont": "D 07:00~16:00\nE 13:00~22:00\nN 21:30~07:30"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["NIGHT", "DAY+NIGHT", "EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"etcHopeCont": "병동 3교대 야간근무 6개 기준으로 표시"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"etcHopeCont": "· 3교대 근무 가능자"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"etcHopeCont": "2. 간호사(외래) - 상근(1명)\n3. 간호조무사(병동) - 3교대(1명)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"etcHopeCont": "간호조무사(병동) - 3교대(1명)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"etcHopeCont": "회사 내규에 따름"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "D 08:00~16:00, 월 9개 OFF, 나이트 5개"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "D 08:00~16:00, 3교대(N3, OFF10)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "D 08:00~16:00, 신규 N-7, E-7 기준"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "D 08:00~16:00, OFF 8일 / Night 4일"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "D 08:00~16:00, off : 8~9일"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "D 08:00~16:00, night / off : 7개 / 10개"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "D 08:00~16:00, N 22:00~08:00, 나이트 1개당 9만원"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "3교대 근무\r\nD : 07:00~15:00\r\nE : 14:00~22:00\r\nN : 21:30~07:30\r\n월 9개 OFF\r\n공휴일 근무 시 휴일수당 지급"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "D 07:00~16:00\r\nE 14:00~23:00\r\n(휴게시간)\r\nD 12:00~13:00\r\nE 18:00~19:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "3교대 근무"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "주 5일, 통상근무"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "단시간(6H). 휴게시간 포함, 근무시간 4시간 30분. 상근 08:30~17:30"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "주간 근무 : 9:00~18:00\n야간 1 : 18:00~07:00\n야간 2 : 20:00~09:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "주간 근무(월~토), 야간 근무 없음"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "주간 상근직, CALL 근무"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "S 09:00~17:30\nEN (이브나이트) 17:30~익일 08:00 (주3일), 주 5일 근무"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "주 40시간, 월~금 통상근무"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "08:30~17:30\nD 07:00~15:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "D 07:00~15:00, E 14:30~22:00, N 21:30~07:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "22:00~08:00", "wantedTitle": "간호사 모집(N keep)"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["NIGHT", "DAY+NIGHT", "EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "09:00~18:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "월~금 08:30~17:30, 토 08:30~13:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "월/화/목/금 08:30~17:10, 수/토 08:30~13:10"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "주 5일, 주 40시간"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": " - "}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사", "workdayWorkhrCont": "D 07:00~15:00, E 14:00~22:00, N 21:30~07:30, 3교대"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "D 07:00~15:00, E 14:00~22:00, N 21:30~07:30, 3교대", "wantedTitle": "병동 간호사", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "3교대 간호사 모집"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "3교대 간호사 모집", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "나이트 전담 간호사"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["NIGHT", "DAY+NIGHT", "EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "나이트 전담 간호사", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["NIGHT", "DAY+NIGHT", "EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "병동 간호사", "workdayWorkhrCont": "데이 07:00~15:00, 이브닝 14:00~22:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "데이 07:00~15:00, 이브닝 14:00~22:00", "wantedTitle": "병동 간호사", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "workdayWorkhrCont": "09:00~18:00, 주 5일 근무, 평균근무시간 : 40"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "09:00~18:00, 주 5일 근무, 평균근무시간 : 40", "wantedTitle": "병동 간호사 모집", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "workdayWorkhrCont": "월~금 08:30~17:30, 토요일 08:30~12:30"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "월~금 08:30~17:30, 토요일 08:30~12:30", "wantedTitle": "병동 간호사 모집", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "workdayWorkhrCont": "상근"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "상근", "wantedTitle": "병동 간호사 모집", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "데이 전담 간호사"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "데이 전담 간호사", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "workdayWorkhrCont": "16:30~17:30, 주 5일 근무"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["EVENING", "DAY+EVENING", "EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "16:30~17:30, 주 5일 근무", "wantedTitle": "병동 간호사 모집", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["EVENING", "DAY+EVENING", "EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "workdayWorkhrCont": "13:00~22:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["EVENING", "DAY+EVENING", "EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "13:00~22:00", "wantedTitle": "병동 간호사 모집", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["EVENING", "DAY+EVENING", "EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "workdayWorkhrCont": "D 08:00~16:30\nEN 15:00~08:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "D 08:00~16:30\nEN 15:00~08:00", "wantedTitle": "병동 간호사 모집", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "workdayWorkhrCont": "방문간호 스케쥴에 의거하여 근무시간이 조정됩니다."}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "방문간호 스케쥴에 의거하여 근무시간이 조정됩니다.", "wantedTitle": "병동 간호사 모집", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "workdayWorkhrCont": "주 40시간"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "주 40시간", "wantedTitle": "병동 간호사 모집", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "workdayWorkhrCont": "교대 근무"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "교대 근무", "wantedTitle": "병동 간호사 모집", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "workdayWorkhrCont": "외래 간호사 상근. 병동 간호사 교대."}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "외래 간호사 상근. 병동 간호사 교대.", "wantedTitle": "병동 간호사 모집", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "간호사 모집"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "간호사 모집", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "간호사 모집", "workdayWorkhrCont": "방문간호 스케쥴에 의거하여 근무시간이 조정됩니다."}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"workdayWorkhrCont": "방문간호 스케쥴에 의거하여 근무시간이 조정됩니다.", "wantedTitle": "간호사 모집", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "간호사 모집", "workdayWorkhrCont": "D 07:00~15:00, E 14:00~22:00, N 21:30~07:30"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "D 07:00~15:00, E 14:00~22:00, N 21:30~07:30", "wantedTitle": "간호사 모집", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "간호사 모집", "workdayWorkhrCont": "07:00~16:00\n09:00~18:00\n13:00~22:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "07:00~16:00\n09:00~18:00\n13:00~22:00", "wantedTitle": "간호사 모집", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "간호사 모집", "workdayWorkhrCont": "월/수/금 09:00~18:00, 화/목 09:00~20:00, 토 09:00~13:00"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "월/수/금 09:00~18:00, 화/목 09:00~20:00, 토 09:00~13:00", "wantedTitle": "간호사 모집", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "병동 간호사 모집", "workdayWorkhrCont": "3교대 또는 상근"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"workdayWorkhrCont": "3교대 또는 상근", "wantedTitle": "병동 간호사 모집", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "나이트 전담"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["NIGHT", "DAY+NIGHT", "EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "나이트 전담", "etcHopeCont": "\n\n\n\n"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["NIGHT", "DAY+NIGHT", "EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "간호사 모집", "company": {"corpNm": "무지개병원"}}, "expected": {"facilityType": "HOSPITAL", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "간호사 모집", "company": {"corpNm": "온요양병원"}}, "expected": {"facilityType": "CARE_HOSPITAL", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "간호사 모집", "company": {"corpNm": "의료법인 성심의료재단", "indTpCdNm": "종합 병원"}}, "expected": {"facilityType": "HOSPITAL", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "간호사 모집", "company": {"corpNm": "고래요양원"}}, "expected": {"facilityType": "CARE_FACILITY", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "간호사 모집", "company": {"corpNm": "석계아이엔디(주)"}}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"enterTpNm": "경력 (최소5년) 필수"}, "expected": {"facilityType": "OTHER", "careers": ["FIVE_TO_TEN"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사", "enterTpNm": "신입"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사", "enterTpNm": "관계없음"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사", "enterTpNm": "신입, 경력"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사", "enterTpNm": "경력 (최소1년) 우대"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사", "enterTpNm": "경력 (최소3년)"}, "expected": {"facilityType": "OTHER", "careers": ["THREE_TO_FIVE"], "shifts": []}}
+{"posting": {"wantedTitle": "병동 간호사", "enterTpNm": "관계없음", "certificate": "간호사 (졸업예정자 제외)"}, "expected": {"facilityType": "OTHER", "careers": ["ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "투석실 간호사", "enterTpNm": "경력", "certificate": "간호사 면허증, 투석 경력 2년 이상"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE"], "shifts": []}}
+{"posting": {"wantedTitle": "투석실 간호사", "enterTpNm": "경력"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"wantedTitle": "투석실 간호사", "enterTpNm": "신입, 경력"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "ONE_TO_THREE", "THREE_TO_FIVE", "FIVE_TO_TEN", "TEN_PLUS"], "shifts": []}}
+{"posting": {"wantedTitle": "투석실 간호사", "enterTpNm": "경력 (최소6개월) 필수"}, "expected": {"facilityType": "OTHER", "careers": ["ONE_TO_THREE"], "shifts": []}}
+{"posting": {"wantedTitle": "투석실 간호사", "jobCont": "투석실 경력 5년 이상", "enterTpNm": "경력 (최소3년) 우대"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY", "THREE_TO_FIVE", "FIVE_TO_TEN"], "shifts": []}}
+{"posting": {"wantedTitle": "투석실 간호사", "enterTpNm": "관계없음"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "3교대 간호사"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "외래 간호사", "workdayWorkhrCont": "09:00~18:00, 주 5일 근무"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY", "DAY+EVENING", "DAY+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "데이·이브닝 전담 간호사"}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": ["DAY+EVENING", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "간호사 및 간호조무사 선생님을 모십니다.", "company": {"corpNm": "맨스톤비뇨의학과의원", "indTpCdNm": "의원"}}, "expected": {"facilityType": "HOSPITAL", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "2026년 12월 3차 임시직원 채용공고", "company": {"corpNm": "경북대학교병원"}}, "expected": {"facilityType": "HOSPITAL", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "혈액원 간호사 채용", "company": {"corpNm": "대한적십자사"}}, "expected": {"facilityType": "HOSPITAL", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "간호사모집", "company": {"corpNm": "의료법인 성심의료재단", "indTpCdNm": "종합 병원"}}, "expected": {"facilityType": "HOSPITAL", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "N전담 간호사", "company": {"corpNm": "온요양병원", "indTpCdNm": "요양 병원"}}, "expected": {"facilityType": "CARE_HOSPITAL", "careers": ["GRADUATE", "ENTRY"], "shifts": ["NIGHT", "DAY+NIGHT", "EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "요양병원에서 병동 간호사 채용 합니다", "company": {"corpNm": "의료법인 효진의료재단"}}, "expected": {"facilityType": "CARE_HOSPITAL", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "간호사(나이트 전담)", "company": {"corpNm": "보령시립노인전문병원"}}, "expected": {"facilityType": "CARE_HOSPITAL", "careers": ["GRADUATE", "ENTRY"], "shifts": ["NIGHT", "DAY+NIGHT", "EVENING+NIGHT", "DAY+EVENING+NIGHT"]}}
+{"posting": {"wantedTitle": "간호사 구인", "company": {"corpNm": "의료법인 유성의료재단", "indTpCdNm": "요양 병원"}}, "expected": {"facilityType": "CARE_HOSPITAL", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "간호사선생님을 모십니다.", "company": {"corpNm": "고래요양원", "indTpCdNm": "노인 요양 복지시설 운영업"}}, "expected": {"facilityType": "CARE_FACILITY", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "재활 방문간호사 구인", "company": {"corpNm": "더이음재가복지센터", "indTpCdNm": "의료업"}}, "expected": {"facilityType": "CARE_FACILITY", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "간호사", "company": {"corpNm": "정훈실버빌"}}, "expected": {"facilityType": "CARE_FACILITY", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "간호사 모집", "company": {"corpNm": "한마음", "indTpCdNm": "노인 복지시설 운영업"}}, "expected": {"facilityType": "CARE_FACILITY", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "병원 이송 간호사", "company": {"corpNm": "주식회사 경남골든타임응급환자이송단"}}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "산후조리원 간호사 모집", "company": {"corpNm": "석계아이엔디(주)", "indTpCdNm": "인력 공급업"}}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "신생아실 간호사 모집", "company": {"corpNm": "듀잇산후조리원", "indTpCdNm": "그 외 기타 보건업"}}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "강의할 간호사 찾습니다.", "company": {"corpNm": "듀잇요양보호사교육원", "indTpCdNm": "그 외 기타 보건업"}}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "수의간호 팀원 모집", "company": {"corpNm": "듀잇동물병원", "indTpCdNm": "수의업"}}, "expected": {"facilityType": "OTHER", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}
+{"posting": {"wantedTitle": "간호사 채용", "company": {"corpNm": "듀잇 요양 병원", "indTpCdNm": "그 외 기타 보건업"}}, "expected": {"facilityType": "CARE_HOSPITAL", "careers": ["GRADUATE", "ENTRY"], "shifts": []}}

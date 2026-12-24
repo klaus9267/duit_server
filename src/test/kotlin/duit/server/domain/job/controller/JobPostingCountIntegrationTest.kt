@@ -7,6 +7,7 @@ import duit.server.domain.job.entity.EmploymentType
 import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.job.entity.JobPostingLocation
 import duit.server.domain.job.entity.WorkRegion
+import duit.server.domain.job.reading.JobTraitReader
 import duit.server.domain.location.entity.LocationUsagePurpose
 import duit.server.domain.location.repository.LocationUsageLogRepository
 import duit.server.domain.user.entity.User
@@ -20,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 @DisplayName("GET /api/v1/job-postings/count")
@@ -80,6 +82,12 @@ class JobPostingCountIntegrationTest : IntegrationTestSupport() {
             arrayOf("educationLevel" to "ASSOCIATE"),
             arrayOf("salaryType" to "ANNUAL"),
             arrayOf("closeTypes" to "ON_HIRE"),
+            arrayOf("facilityTypes" to "HOSPITAL"),
+            arrayOf("facilityTypes" to "CARE_FACILITY", "facilityTypes" to "OTHER"),
+            arrayOf("careers" to "ENTRY"),
+            arrayOf("careers" to "GRADUATE", "careers" to "TEN_PLUS"),
+            arrayOf("shifts" to "DAY"),
+            arrayOf("facilityTypes" to "HOSPITAL", "careers" to "ENTRY", "shifts" to "DAY", "shifts" to "EVENING"),
             arrayOf("searchKeyword" to "개수서울병원"),
             arrayOf("searchKeyword" to "없는 검색어"),
             arrayOf("companyId" to "${seoul.company!!.id}"),
@@ -129,6 +137,7 @@ class JobPostingCountIntegrationTest : IntegrationTestSupport() {
     }
 
     private fun persist(posting: JobPosting): JobPosting = posting.also {
+        it.changeTraits(JobTraitReader.read(it, LocalDate.now()))
         entityManager.persist(it)
         entityManager.flush()
     }

@@ -6,6 +6,7 @@ import duit.server.domain.job.entity.Company
 import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.job.entity.JobSyncState
 import duit.server.domain.job.entity.SourceType
+import duit.server.domain.job.reading.JobTraitReader
 import duit.server.domain.job.repository.JobCompanyRepository
 import duit.server.domain.job.repository.JobPostingRepository
 import duit.server.domain.job.repository.JobSyncStateRepository
@@ -16,6 +17,7 @@ import duit.server.infrastructure.external.job.dto.JobFetchResult
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
@@ -112,6 +114,28 @@ class JobSyncWriter(
             .forEach { (duplicateOfId, ids) -> jobPostingRepository.updateDuplicateOf(ids, duplicateOfId) }
 
         return matched.mapNotNull { (id, duplicateOfId) -> duplicateOfId?.let { id to it } }.toMap()
+    }
+
+    /** 특징을 다시 읽을 공고 ID. [refreshTraits] 를 묶음마다 짧은 트랜잭션으로 부르려고 따로 둔다 */
+    fun findIdsToReadTraits(): List<Long> = jobPostingRepository.findIdsToReadTraits()
+
+    /**
+     * 공고 글을 다시 읽어 바뀐 특징(기관 종류·경력·근무)만 고친다. 규칙을 고쳐 배포했을 때, 날짜가 바뀌어 지난 졸업 연도의
+     * 공고가 되었을 때, 다른 공고가 회사 정보를 바꿨을 때는 공고가 그대로여도 특징이 달라진다.
+     * @return 고친 공고 수
+     */
+    @Transactional
+    fun refreshTraits(ids: List<Long>): Int {
+        val today = LocalDate.now()
+        return jobPostingRepository.findAllWithCompanyByIdIn(ids)
+            .mapNotNull { posting ->
+                val traits = JobTraitReader.read(posting, today)
+                (posting.id!! to traits).takeIf { traits != posting.traits }
+            }
+            .groupBy({ (_, traits) -> traits }, { (id, _) -> id })
+            .entries.sumOf { (traits, changedIds) ->
+                jobPostingRepository.updateTraits(changedIds, traits.facilityType, traits.careerBits, traits.shiftBits)
+            }
     }
 
     /**
@@ -211,6 +235,7 @@ class JobSyncWriter(
             }
             .associateBy(JobPosting::wantedAuthNo)
         val companies = CompanyResolver(results.map(JobFetchResult::company))
+        val today = LocalDate.now()
 
         val createdIds = results.mapNotNull { result ->
             val company = companies.resolve(result.company)
@@ -223,12 +248,14 @@ class JobSyncWriter(
                     ).apply {
                         updateWork24Detail(detail = result.detail, company = company)
                         duplicateHintIds = result.duplicateHintIds
+                        changeTraits(JobTraitReader.read(this, today))
                     }
                 ).takeIf(JobPosting::isActive)?.id
                 else -> {
                     posting.isActive = result.isActive
                     posting.updateWork24Detail(detail = result.detail, company = company)
                     posting.duplicateHintIds = result.duplicateHintIds
+                    posting.changeTraits(JobTraitReader.read(posting, today))
                     null
                 }
             }

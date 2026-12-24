@@ -3,6 +3,9 @@ package duit.server.domain.job.dto
 import duit.server.domain.job.entity.CloseType
 import duit.server.domain.job.entity.EducationLevel
 import duit.server.domain.job.entity.EmploymentType
+import duit.server.domain.job.entity.FacilityType
+import duit.server.domain.job.entity.JobCareer
+import duit.server.domain.job.entity.JobShiftTime
 import duit.server.domain.job.entity.SalaryType
 import duit.server.domain.job.entity.WorkRegion
 import io.swagger.v3.oas.annotations.Parameter
@@ -36,6 +39,9 @@ class JobPostingCursorPaginationParam(
     educationLevel: EducationLevel? = null,
     salaryType: SalaryType? = null,
     closeTypes: List<CloseType>? = null,
+    facilityTypes: List<FacilityType>? = null,
+    careers: List<JobCareer>? = null,
+    shifts: List<JobShiftTime>? = null,
     searchKeyword: String? = null,
     companyId: Long? = null,
     bookmarked: Boolean = false,
@@ -48,6 +54,9 @@ class JobPostingCursorPaginationParam(
     educationLevel = educationLevel,
     salaryType = salaryType,
     closeTypes = closeTypes,
+    facilityTypes = facilityTypes,
+    careers = careers,
+    shifts = shifts,
     searchKeyword = searchKeyword,
     companyId = companyId,
     bookmarked = bookmarked,

@@ -55,6 +55,38 @@ class JobSyncServiceTest {
     }
 
     @Test
+    fun `수집을 기다리지 않고 먼저 공고의 특징을 묶음마다 다시 읽는다`() {
+        every { writer.findIdsToReadTraits() } returns (1L..1_100L).toList()
+
+        syncService.syncAll()
+
+        verifyOrder {
+            writer.refreshTraits((1L..500L).toList())
+            writer.refreshTraits((501L..1_000L).toList())
+            writer.refreshTraits((1_001L..1_100L).toList())
+            work24Fetcher.fetchAll()
+        }
+    }
+
+    @Test
+    fun `특징을 다시 읽다 실패해도 수집은 한다`() {
+        every { writer.findIdsToReadTraits() } throws IllegalStateException("traits down")
+
+        syncService.syncAll()
+
+        verify(exactly = 1) { writer.write(SourceType.WORK24, work24Batch, any()) }
+        verify(exactly = 1) {
+            discordService.sendServerErrorNotification(
+                errorCode = "JOB_SYNC_TRAITS_ERROR",
+                message = "traits down",
+                path = "JobSync/traits",
+                timestamp = any(),
+                exception = any(),
+            )
+        }
+    }
+
+    @Test
     fun `한 출처의 수집이 실패해도 다른 출처는 반영하고 실패를 알린다`() {
         every { alioFetcher.fetchAll() } throws IllegalStateException("ALIO down")
 

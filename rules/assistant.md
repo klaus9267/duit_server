@@ -104,7 +104,7 @@
 
 | 도구 | 읽기 전용 | 내용 |
 |------|----------|------|
-| search_jobs / get_job | O | 채용 공고 (조건·마감 순, D-n) |
+| search_jobs / get_job | O | 채용 공고 (조건·마감 순, D-n). 기관 종류·경력·근무(`facilityTypes`·`careers`·`shifts`)로도 거른다 — "나이트 없는 병원 공고" |
 | search_companies / get_company | O | 병원·기관 |
 | search_events / get_event / list_event_types | O | 행사 |
 | search_volunteers / get_volunteer | O | 봉사 |

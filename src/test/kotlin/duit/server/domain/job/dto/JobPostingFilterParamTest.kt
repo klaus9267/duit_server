@@ -3,6 +3,9 @@ package duit.server.domain.job.dto
 import duit.server.domain.job.entity.CloseType
 import duit.server.domain.job.entity.EducationLevel
 import duit.server.domain.job.entity.EmploymentType
+import duit.server.domain.job.entity.FacilityType
+import duit.server.domain.job.entity.JobCareer
+import duit.server.domain.job.entity.JobShiftTime
 import duit.server.domain.job.entity.SalaryType
 import duit.server.domain.job.entity.WorkRegion
 import org.assertj.core.api.Assertions.assertThat
@@ -22,6 +25,9 @@ class JobPostingFilterParamTest {
         "educationLevel" to EducationLevel.BACHELOR,
         "salaryType" to SalaryType.ANNUAL,
         "closeTypes" to listOf(CloseType.FIXED),
+        "facilityTypes" to listOf(FacilityType.CARE_HOSPITAL),
+        "careers" to listOf(JobCareer.ENTRY),
+        "shifts" to listOf(JobShiftTime.DAY),
         "searchKeyword" to "병동",
         "companyId" to 7L,
         "bookmarked" to true,
