@@ -445,6 +445,44 @@ class JobPostingControllerIntegrationTest : IntegrationTestSupport() {
             }
 
             @Test
+            fun `고용형태 필터 - 고용24 시간선택제는 파트타임이면서 정규직·계약직이다`() {
+                listOf(
+                    Triple("시간제코드 정규직", "10", "기간의 정함이 없는 근로계약"),
+                    Triple("시간제코드 시간선택제 정규직", "11", "기간의 정함이 없는 근로계약(시간(선택)제)"),
+                    Triple("시간제코드 계약직", "20", "기간의 정함이 있는 근로계약12 개월"),
+                    Triple("시간제코드 시간선택제 계약직", "21", "기간의 정함이 있는 근로계약(시간(선택)제)12 개월"),
+                ).forEach { (title, code, name) ->
+                    TestFixtures.jobPosting(title = title)
+                        .apply {
+                            empTpCd = code
+                            empTpNm = name
+                        }
+                        .also(entityManager::persist)
+                }
+                entityManager.flush()
+                entityManager.clear()
+
+                fun titlesOf(vararg types: String): List<String> = responseTitles(
+                    mockMvc.perform(
+                        get("/api/v1/job-postings")
+                            .param("searchKeyword", "시간제코드")
+                            .param("employmentTypes", *types)
+                    ).andExpect(status().isOk).andReturn().response.contentAsString
+                )
+
+                assertThat(titlesOf("PART_TIME"))
+                    .containsExactlyInAnyOrder("시간제코드 시간선택제 정규직", "시간제코드 시간선택제 계약직")
+                assertThat(titlesOf("FULL_TIME"))
+                    .containsExactlyInAnyOrder("시간제코드 정규직", "시간제코드 시간선택제 정규직")
+                assertThat(titlesOf("CONTRACT"))
+                    .containsExactlyInAnyOrder("시간제코드 계약직", "시간제코드 시간선택제 계약직")
+                // 두 유형을 함께 골라도 한 번만 나온다
+                assertThat(titlesOf("PART_TIME", "FULL_TIME")).containsExactlyInAnyOrder(
+                    "시간제코드 정규직", "시간제코드 시간선택제 정규직", "시간제코드 시간선택제 계약직",
+                )
+            }
+
+            @Test
             fun `고용형태 필터 - 고용형태 코드가 있으면 원문 문구보다 코드를 우선`() {
                 val posting = TestFixtures.jobPosting(
                     title = "고용24 정규직 코드 우선 공고",

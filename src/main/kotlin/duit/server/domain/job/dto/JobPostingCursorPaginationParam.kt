@@ -57,7 +57,7 @@ data class JobPostingCursorPaginationParam(
     @get:Parameter(description = """고용 형태 필터 (다중 선택 가능)
 - FULL_TIME: 정규직
 - CONTRACT: 계약직
-- PART_TIME: 파트타임
+- PART_TIME: 파트타임 (고용24 시간선택제 포함. 시간선택제 정규직·계약직은 FULL_TIME·CONTRACT 에도 나온다)
 - DISPATCH: 파견직
 - INTERN: 인턴
 - ETC: 기타""")

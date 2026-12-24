@@ -391,9 +391,11 @@ private val workRegionAliases = mapOf(
     WorkRegion.ETC to listOf("기타"),
 )
 
+// 고용24 11·21 은 기간의 정함이 없는·있는 근로계약의 시간(선택)제다. 정규직·계약직이면서 파트타임이기도 하다
 private val employmentTypeCodeValues = mapOf(
     EmploymentType.FULL_TIME to listOf("10", "11"),
     EmploymentType.CONTRACT to listOf("20", "21"),
+    EmploymentType.PART_TIME to listOf("11", "21"),
     EmploymentType.DISPATCH to listOf("4"),
 )
 
