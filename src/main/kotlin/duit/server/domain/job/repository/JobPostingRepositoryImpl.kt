@@ -246,9 +246,19 @@ class JobPostingRepositoryImpl(
             val textConditions = workRegionAliases[region].orEmpty()
                 .map { missingCodeCondition.and(buildWorkRegionTextCondition(it)) }
 
-            codeConditions + textConditions +
-                listOfNotNull(buildAlioCodeCondition(jobPosting.regionCd, alioWorkRegionCodes[region]))
+            codeConditions + textConditions + listOfNotNull(
+                buildMergedGwangjuJeonnamCondition(region),
+                buildAlioCodeCondition(jobPosting.regionCd, alioWorkRegionCodes[region]),
+            )
         }.reduceOrNull(BooleanExpression::or)
+
+    // 고용24는 전남광주통합특별시 공고에 12로 시작하는 시군구 코드를 보낸다. 옛 광주 자치구만 광주, 나머지는 전남이다
+    private fun buildMergedGwangjuJeonnamCondition(region: WorkRegion): BooleanExpression? = when (region) {
+        WorkRegion.GWANGJU -> jobPosting.regionCd.`in`(mergedGwangjuDistrictCodes)
+        WorkRegion.JEONNAM -> jobPosting.regionCd.startsWith(MERGED_GWANGJU_JEONNAM_PREFIX)
+            .and(jobPosting.regionCd.notIn(mergedGwangjuDistrictCodes))
+        else -> null
+    }
 
     private fun buildEmploymentTypeCondition(employmentTypes: List<EmploymentType>): BooleanExpression? =
         employmentTypes.flatMap { employmentType ->
@@ -354,6 +364,11 @@ private val workRegionCodePrefixes = mapOf(
     WorkRegion.GYEONGNAM to listOf("48"),
     WorkRegion.JEJU to listOf("50"),
 )
+
+private const val MERGED_GWANGJU_JEONNAM_PREFIX = "12"
+
+// 동구, 서구, 남구, 북구, 광산구 (2026-12-22 운영 공고에서 확인)
+private val mergedGwangjuDistrictCodes = listOf("12210", "12240", "12270", "12300", "12330")
 
 private val workRegionAliases = mapOf(
     WorkRegion.SEOUL to listOf("서울", "서울특별시"),

@@ -361,6 +361,49 @@ class JobPostingControllerIntegrationTest : IntegrationTestSupport() {
             }
 
             @Test
+            fun `지역 필터 - 전남광주통합특별시 코드는 옛 광주 자치구면 광주, 나머지는 전남으로 매칭`() {
+                val gwangjuCodes = listOf("29170", "12210", "12240", "12270", "12300", "12330")
+                val jeonnamCodes = listOf(
+                    "46110", "12110", "12130", "12150", "12170", "12190", "12710",
+                    "12740", "12760", "12790", "12800", "12810", "12840", "12999",
+                )
+                (gwangjuCodes + jeonnamCodes).forEach { code ->
+                    entityManager.persist(
+                        TestFixtures.jobPosting(
+                            title = "통합지역테스트 $code",
+                            location = "(61234)  전남광주통합특별시",
+                            workRegion = null,
+                        ).apply { regionCd = code }
+                    )
+                }
+                entityManager.persist(
+                    TestFixtures.jobPosting(
+                        title = "통합지역테스트 우편번호 12760",
+                        location = "(12760)  경기도 광주시 중앙로 1",
+                        workRegion = null,
+                    ).apply { regionCd = "41610" }
+                )
+                entityManager.flush()
+                entityManager.clear()
+
+                fun titlesIn(vararg regions: String): List<String> = responseTitles(
+                    mockMvc.perform(
+                        get("/api/v1/job-postings")
+                            .param("size", "50")
+                            .param("searchKeyword", "통합지역테스트")
+                            .param("workRegions", *regions)
+                    ).andExpect(status().isOk).andReturn().response.contentAsString
+                )
+
+                val gwangju = gwangjuCodes.map { "통합지역테스트 $it" }
+                val jeonnam = jeonnamCodes.map { "통합지역테스트 $it" }
+                assertThat(titlesIn("GWANGJU")).containsExactlyInAnyOrderElementsOf(gwangju)
+                assertThat(titlesIn("JEONNAM")).containsExactlyInAnyOrderElementsOf(jeonnam)
+                assertThat(titlesIn("GWANGJU", "JEONNAM")).containsExactlyInAnyOrderElementsOf(gwangju + jeonnam)
+                assertThat(titlesIn("GYEONGGI")).containsExactly("통합지역테스트 우편번호 12760")
+            }
+
+            @Test
             fun `고용형태 필터 - employmentTypes`() {
                 mockMvc.perform(
                     get("/api/v1/job-postings")
