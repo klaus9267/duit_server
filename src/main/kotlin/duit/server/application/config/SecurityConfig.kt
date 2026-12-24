@@ -92,6 +92,7 @@ class SecurityConfig(
                         "/api/v2/events/{eventId}",
                         "/api/v1/hosts",
                         "/api/v1/job-postings",
+                        "/api/v1/job-postings/count",
                         "/api/v1/job-postings/calendar",
                         "/api/v1/job-postings/{jobPostingId}",
                         "/api/v1/companies",

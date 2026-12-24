@@ -16,7 +16,7 @@ api/v{version}/{resource}
 - **복수형**: `events`, `users`, `hosts`, `bookmarks`, `alarms`
 - **서브리소스**: `api/v1/events/{eventId}/approve`
 - **배치 작업**: `/batch` 접미사 — `api/v1/events/batch`, `api/v1/hosts/batch`
-- **특수 엔드포인트**: `api/v1/events/calendar`, `api/v1/job-postings/calendar`, `api/v2/events/count`
+- **특수 엔드포인트**: `api/v1/events/calendar`, `api/v1/job-postings/calendar`, `api/v1/job-postings/count`, `api/v2/events/count`
 
 ### 전체 엔드포인트 매핑
 
@@ -171,6 +171,7 @@ fun publicEndpoint() = ...
 - 잡알리오 공고: `wantedAuthNo` = `ALIO-{채용공시일련번호}`, `dtlRecrContUrl` = 잡알리오 공고 페이지(`https://job.alio.go.kr/recruitview.do?idx=`), `jobsCd`·급여 필드 = null, `regionCd`·`empTpCd` = 잡알리오 코드 목록(쉼표 구분). 첨부 이미지가 아닌 파일은 `attachFileUrl` 에 넣지 않는다 (앱이 이미지로 그린다)
 - 병원 채용 페이지 공고: `wantedAuthNo` = `HOSP-{16진수 24자리}`, `dtlRecrContUrl` = 병원 사이트의 공고 주소(쓸 수 없으면 채용 목록 주소, RFC 3986 형식), `jobsCd`·`empTpCd`·숫자 급여 = null, `collectPsncnt` = 인원 수 숫자 문자열(웹은 뒤에 "명"을 붙인다. 0명·00명·O명 같은 자리표시나 숫자가 없으면 null), `salTpNm` = 급여 원문, `regionCd` = 시도 코드 2자리, `receiptCloseDt` = `yyyyMMdd`·"채용시까지"·"상시채용"·null(마감을 모름), `postedAt` = 병원 게시일. 앱은 `HOSPITAL` 을 모르는 출처로 보고 `dtlRecrContUrl` 로 원문을 연다
 - 우선 출처(고용24 > 잡알리오 > 병원 채용 페이지)와 같은 공고로 판정된 공고(`duplicateOfId` 있음)는 목록·달력에서 숨긴다. 북마크 목록(`bookmarked=true`)과 상세 조회에서는 그대로 보여 준다
+- `GET /api/v1/job-postings/count` : 목록과 같은 조건을 받아 맞는 공고 수를 숫자 하나로 준다 (`field`·`size`·`cursor` 는 받지 않는다). 같은 조건으로 목록을 끝까지 넘긴 개수와 항상 같아야 한다. 조건은 `JobPostingFilterParam` 한곳에 두고 목록 파라미터가 이를 물려받으며, 쿼리도 `JobPostingRepositoryImpl.matching` 하나를 함께 쓴다. 조건을 더할 때 이 둘에 더한다. 캐시하지 않는다
 - 잡알리오 공고 필터: `workRegions` 는 지역 코드(R3010 서울 ~ R3026 세종, R3030 해외 = ETC)로 맞추고, R3027 전남광주는 GWANGJU·JEONNAM 둘 다에 걸린다. `employmentTypes` 는 R1010 정규직·R1030 무기계약직 = FULL_TIME, R1040 비정규직 = CONTRACT, R1060·R1070 청년인턴 = INTERN. 잡알리오에는 급여가 없어 `salaryType` 필터에 걸리지 않고 급여순 정렬에서는 맨 뒤에 온다
 - 고용24 공고 필터: `workRegions` 는 `regionCd`(시군구 코드 5자리)의 앞 두 자리로 맞춘다. 전남광주통합특별시는 12로 시작하는 코드로 오며, 옛 광주 자치구(12210 동구, 12240 서구, 12270 남구, 12300 북구, 12330 광산구)는 GWANGJU, 나머지 12xxx 는 JEONNAM 이다. 통합 전 코드(광주 29, 전남 46)도 그대로 맞춘다. `employmentTypes` 는 `empTpCd` 로 맞춘다: 10·11 = FULL_TIME, 20·21 = CONTRACT, 4 = DISPATCH. 11·21(시간(선택)제)은 PART_TIME 이기도 해서 두 유형에 모두 걸린다
 - 병원 채용 페이지 공고 필터: `workRegions` 는 고용24와 같은 시도 코드 앞자리로 맞추고(강원 42·51, 전북 45·52), 코드가 없으면 주소 글자로 맞춘다. `employmentTypes` 는 `empTpCd` 가 없으므로 이름으로 맞춘다 (임시직 = CONTRACT). 마감을 모르는 공고(`receiptCloseDt` null)는 `closeTypes` 필터에 걸리지 않는다. 숫자 급여가 없어 급여순 정렬에서는 맨 뒤에 온다
@@ -471,7 +472,7 @@ fun createEvent(
 - 알람 V2 응답의 `subscriptionLabel` = 알림을 울린 구독 대상 이름 (북마크 알람·이전 알람은 null). 앱이 알림 사유를 서버와 같은 기준으로 보여 준다
 
 ### 채용공고 목록 위치 조건
-- `GET /api/v1/job-postings` 의 선택 파라미터: `latitude`·`longitude`(기준 위치, 함께 보냄), `radiusKm`(0.1~100, 기준 위치 필요), `field=DISTANCE`(가까운 순, 기준 위치 필요). 위경도는 한국 범위(위도 32.0~39.5, 경도 123.5~132.5) 밖이면 400
+- `GET /api/v1/job-postings` 의 선택 파라미터: `latitude`·`longitude`(기준 위치, 함께 보냄), `radiusKm`(0.1~100, 기준 위치 필요), `field=DISTANCE`(가까운 순, 기준 위치 필요). 위경도는 한국 범위(위도 32.0~39.5, 경도 123.5~132.5) 밖이면 400. 개수 API 도 같은 위치 조건을 받고, 로그인한 사용자면 목록과 같은 목적(`JOB_POSTING_SEARCH`)으로 이용사실을 남긴다
 - 기준 위치를 주면 좌표를 찾은 공고만 나온다. 위치 조건이 없으면 SQL 은 이전과 같고 응답의 `distanceKm` 은 `null` 이다
 - 좌표 자료의 표시 제한 때문에 응답에 좌표를 담지 않는다. 기준 위치는 100m 격자에 맞추고, 거리·정렬·커서·반경은 100m 구간으로 다룬다 (`distanceKm` 은 0.1km 단위 내림, 반경 안 = 표시 거리 < `radiusKm`)
 - 지도 영역 검색·마커 표시는 하지 않는다 (좌표 표시 금지, 추후 과제)
