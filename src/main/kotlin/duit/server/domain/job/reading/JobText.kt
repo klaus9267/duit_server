@@ -13,7 +13,7 @@ internal object JobText {
     private val clause = appRegex("""[*※■▶★●○□◆;]|[.,]\s|\s[-/]\s|\s{2,}|[-=_~]{2,}""")
     private val koreanNumber = appRegex("""^[가-하][.)]\s+""")
     private val bullet =
-        appRegex("""^(?:[-–•·∙ㆍ‧・*○◦●□ㅁ■▪※★☆◆◇▶▷>ㅇ❍]+\s*|[Oo]\s+|\(?\d{1,2}[.)](?!\d)\s*)+""")
+        appRegex("""^(?:[-–•·∙ㆍ‧・*○◦●□ㅁ■▪※★☆◆◇▶▷>ㅇ❍]+\s*|[Oo]\s+|\(?\d{1,2}[.)](?!\d)\s*)++""")
     private val nothing =
         appRegex("""^(?:[\s.,()/~*–-]*|등|없음|무관|해당\s*(?:사항\s*)?없음|그\s*외\s*없음)$""")
 

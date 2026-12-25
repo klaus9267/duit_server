@@ -69,6 +69,7 @@ private val eventHosts: MutableList<EventHost> = mutableListOf()
 - N+1 방지: `@EntityGraph` 또는 `JOIN FETCH` 사용
 - 소유 측: `@ManyToOne(fetch = FetchType.LAZY)` — FK를 가진 엔티티
 - 반대 측: `mappedBy` + `cascade` + `orphanRemoval` 설정
+- **회원을 가리키는 `user`**: `@OnDelete(action = OnDeleteAction.CASCADE)` 를 붙이고 마이그레이션 외래키에도 `ON DELETE CASCADE` 를 쓴다. 빠뜨리면 그 행이 있는 회원은 탈퇴할 수 없다 (`UserWithdrawalIntegrationTest` 가 검사). 그 전에 만든 구독·채용공고 북마크·회사 북마크는 `UserService.withdraw` 가 먼저 지운다
 
 ### 불변/가변 프로퍼티
 - `val`: ID, 생성일, FK 관계(변경되지 않는 것)
@@ -200,7 +201,7 @@ class Event(...) {
 - `facilityType`·`careerBits`·`shiftBits`: 필터가 SQL 로 거를 수 있게 공고 글에서 읽어 저장한 특징. 읽는 규칙은 `domain.job.reading.JobTraitReader` 이고 앱(duty-it)의 `facility_type`·`job_newcomers`·`job_requirements`·`job_work_hours`·`job_roster` 를 그대로 옮겼다. 앱은 같은 규칙으로 카드와 상세의 말을 만드므로, 한쪽만 고치면 화면과 필터 결과가 어긋난다
   - 공고를 반영할 때(`JobSyncWriter.upsertAll`) 계산하고, 동기화를 시작할 때마다 진행 중인 공고를 모두 다시 읽어 달라진 것만 고친다(`refreshTraits`). 규칙을 고쳐 배포했을 때, 날짜가 바뀌어 지난 졸업 연도가 되었을 때(1월 1일·3월 1일), 회사 정보가 바뀌었을 때를 이것으로 맞춘다. `updated_at` 은 건드리지 않는다
   - 앱과 같은지는 `src/test/resources/job/job-traits.jsonl`(앱 규칙 테스트의 글과 앱 코드가 읽은 답)로 본다. 규칙을 고칠 때 앱에서 답을 다시 뽑는다
-  - 앱의 정규식(JavaScript 문법)은 `appRegex` 가 같은 뜻의 Java 패턴으로 바꾼다. `\s`·`$`·`^`·`.` 의 뜻이 달라 `Regex` 로 바로 옮기지 않는다
+  - 앱의 정규식(JavaScript 문법)은 `appRegex` 가 같은 뜻의 Java 패턴으로 바꾼다. `\s`·`$`·`^`·`.` 의 뜻이 달라 `Regex` 로 바로 옮기지 않는다. 묶음의 반복 `(…)+` 는 글이 길면 스택이 넘치므로, 되돌아가지 않아도 결과가 같은 곳은 `(…)++` 로 적는다
 - `duplicateHintIds`: 서퍼가 듀잇 서버 공고 목록과 대조해 같은 공고라고 알려 준 우선 출처 공고 ID (최대 20개, 동기화마다 덮어씀). 힌트 공고가 우선 출처의 활성 간호 공고이고 기간(마감일 차이 7일 이내, 마감일이 없으면 등록일 차이 30일 이내)과 시도가 맞을 때만 따르고, 아니면 규칙 판정(`JobPostingDuplicateMatcher`: 같은 마감일·회사명·제목 유사도·시도)으로 넘어간다. 힌트가 틀려도 엉뚱한 공고를 숨기지 않게 하기 위해서다.
 - 동기화 반영 시 공고는 `wantedAuthNo IN`(첨부 목록 EntityGraph + 키워드 목록 fetch join 한 번), 회사는 사업자번호·회사명 `IN` 으로 묶어서 조회한다 (1,000개 단위). 바뀐 것 없는 재동기화의 SQL 수는 공고 수와 상관없다 (`JobSyncQueryCountIntegrationTest`). 사업자번호가 있는 공고는 사업자번호가 없는 동명 회사만 이어 받는다. 사업자번호가 다른 동명 회사를 가져가지 않는다.
 - 이름이 같은 병원이 지역마다 있다 (예: 중앙병원). 주소를 아는 프로필은 같은 시도(`Province`, 광주·전남은 한 묶음)이거나 주소를 모르는 동명 회사에만 잇고, 없으면 새 회사를 만든다. 사업자번호 없이 이름으로 이은 프로필(잡알리오·병원)은 사업자번호로 확인된 회사 정보를 덮지 않고 빈 칸만 채운다.
@@ -239,6 +240,7 @@ class Event(...) {
 - FCM 이 `UNREGISTERED`·`SENDER_ID_MISMATCH` 로 거부한 토큰은 `FCMService` 가 지운다. 일시 오류(`UNAVAILABLE` 등)는 지우지 않는다
 - 사용자 삭제 시 `orphanRemoval = true`로 연결된 디바이스 토큰도 함께 제거한다
 - `users.device_token` 컬럼은 더 이상 매핑하지 않는다. 알림 발송과 테스트 푸시는 모두 `user_device_tokens` 를 쓴다 (컬럼 삭제는 배포 후 별도 마이그레이션)
+- `users.email` 컬럼도 매핑하지 않는다 (2026-12-25~). 이메일은 쓰는 곳이 없어 저장하지 않는다. 새 가입자는 NULL 이고, 그 전에 저장한 값은 그대로 남아 있다. 이메일이 필요해지면 Firebase Admin SDK 가 `users.provider_id` 로 찾아 준다
 
 ## Enum 목록
 

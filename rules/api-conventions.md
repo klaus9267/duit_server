@@ -106,6 +106,8 @@ fun publicEndpoint() = ...
 - 본문은 Firebase ID 토큰 문자열. 토큰의 `firebase.sign_in_provider` 가 `google.com`(GOOGLE)·`apple.com`(APPLE)일 때만 받는다. 앱과 웹이 제공하는 로그인 방식이 이 둘뿐이다 (카카오는 2026-01 앱에서 내림). 그 밖의 방식(`custom`, `password`, `anonymous`, `oidc.*` 등)은 400
 - 방식은 사용자를 찾기 전에 정한다. 가입한 사용자(`users.provider_id` = 토큰 uid)는 가입할 때 방식(`users.provider_type`)과 같아야 하고, 다르면 400. 같은 Firebase 계정에 다른 로그인 방식을 이어도 가입한 방식으로만 들어온다
 - 로그인 방식을 새로 열 때는 `AuthService.SIGN_IN_PROVIDERS` 에 넣고, 그 방식으로 가입한 사용자의 `provider_type` 을 정한다 (`ProviderType` 은 ORDINAL 로 저장되므로 값 순서를 바꾸지 않는다)
+- 토큰의 이메일은 읽지도 저장하지도 않는다 (2026-12-25~). 사용자 응답(`UserResponse`)의 `email` 은 항상 빈 문자열이다. 필드를 빼거나 null 로 주면 배포된 앱이 "?" 로 보여 주므로 그 앱들이 사라질 때까지 남긴다
+- 처음 가입한 사용자의 닉네임은 토큰의 `name`, 없으면 `사용자` 뒤에 임의의 여섯 자리 숫자다. 이미 쓰는 닉네임이면 뒤에 1부터 붙인다
 - 운영 밖 `POST /api/v1/auth/id-token`(`DevAuthController`)이 주는 ID 토큰은 커스텀 토큰으로 만든 것이라 `/auth/social` 에서 400 이다
 - 운영 도구(듀잇 서퍼)는 관리자 계정 대신 API 키로 부른다. `Authorization: Bearer <키>` 로 보내고, JWT 로 읽히지 않는 값이면 `ApiKeyAuthenticator` 가 `api-keys`(env `SERVICE_API_KEYS`, `이름:SHA-256 hex` 를 쉼표로 이음)와 비교해 `ServiceClient` 로 인증한다. 서버에는 키 원문을 두지 않는다. 키는 `openssl rand -hex 32`, 해시는 `printf %s <키> | sha256sum`
 - API 키로 열리는 관리자 기능은 `@RequireAdmin(allowApiKey = true)` 를 붙인 것뿐이다. 지금은 행사 등록(`POST /api/v1/events/admin`)·승인·수정·일괄 삭제. 회원 목록, 관리자 목록·해제, 주최 관리는 관리자 로그인만 받는다 (403). 사용자 본인 정보가 필요한 API(`SecurityUtil.getCurrentUserId`)도 API 키면 403
@@ -139,7 +141,7 @@ fun publicEndpoint() = ...
 - `allowedOriginPatterns`는 정규식이 아닌 origin pattern 문법이므로 일반 도메인의 점(`.`)을 escape하지 않는다
 
 ### 관리자 계정 관리 엔드포인트
-- `GET /api/v1/admins` — 관리자 전용. `page`, `size`(1~100), `sortDirection` 만 받고 정렬은 항상 `id`(등록 순). 응답 `AdminResponse`: `id`, `adminId`, `userId`, `nickname`, `email`, `createdAt` (비밀번호 해시·`providerId` 미포함). 목록만으로 해제 대상을 식별할 수 있어 별도 상세 API는 두지 않는다
+- `GET /api/v1/admins` — 관리자 전용. `page`, `size`(1~100), `sortDirection` 만 받고 정렬은 항상 `id`(등록 순). 응답 `AdminResponse`: `id`, `adminId`, `userId`, `nickname`, `createdAt` (비밀번호 해시·`providerId` 미포함). 목록만으로 해제 대상을 식별할 수 있어 별도 상세 API는 두지 않는다
 - `DELETE /api/v1/admins/{id}` — 관리자 전용. `id` 는 목록 응답의 `id`. 사용자 계정은 유지하고 그 사용자의 `admins` 행을 모두 삭제한다. 본인 해제 400, 대상 없음 404
 - 해제는 `admins` 전체 행을 id 순서로 `FOR UPDATE` 잠가 직렬화하고, 락을 얻은 뒤 요청자 권한을 재검증한다. 관리자끼리 동시에 해제해도 한 명은 남는다
 - 관리자 계정을 만드는 API 는 제공하지 않는다. 관리자 추가는 `admins` 에 직접 insert 한다 (`password` 는 BCrypt 해시, `user_id` 는 기존 사용자). 신규 DB 의 첫 관리자도 같다
@@ -160,6 +162,11 @@ fun publicEndpoint() = ...
 - 삭제 엔드포인트는 토큰이 이미 없어도 `204 NO_CONTENT`로 idempotent 하게 처리한다
 - 디바이스 토큰은 path variable로 전달되므로, 서버/프록시 접근 로그 노출 여부를 운영에서 점검해야 한다
   - cloudflared 가 syslog 에 남기는 요청 줄(`dest=…/users/device/{token}`)은 promtail 이 Loki 에 넣기 전에 `***` 로 바꾼다 (`docker/monitoring/promtail.yml`). 서버 로그에는 토큰을 쓰지 않는다 (FCM 실패 로그는 순번만)
+
+### 회원 탈퇴 (`DELETE /api/v1/users`, 2026-12-25~)
+- 회원이 가진 행을 모두 지운다. 구독·채용공고 북마크·회사 북마크는 `UserService.withdraw`, 행사 북마크·알림·기기 토큰·관리자 행은 `User` cascade, 나머지는 외래키 `ON DELETE CASCADE` 가 맡는다
+- 커밋된 뒤 Firebase 계정(`users.provider_id`)도 지운다 (`FirebaseUtil.deleteUserAfterCommit`). 5초까지만 기다리고, 지우지 못해도 204 다. 지우지 못한 계정은 uid 를 error 로그로 남긴다
+- 이미 탈퇴한 회원이 다시 불러도 204 다. 응답을 받지 못한 앱이 다시 부를 수 있다. 앞의 탈퇴가 아직 끝나지 않았으면 회원 행 잠금(`UserRepository.findForUpdateById`)에서 기다린다
 
 ### 채용공고 상세 응답 규칙
 - `GET /api/v1/job-postings/{jobPostingId}`는 목록 DTO 재사용 대신 상세 전용 DTO를 사용한다

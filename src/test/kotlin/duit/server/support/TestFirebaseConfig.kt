@@ -1,5 +1,6 @@
 package duit.server.support
 
+import com.google.api.core.ApiFutures
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.messaging.BatchResponse
@@ -17,9 +18,12 @@ class TestFirebaseConfig {
     @Primary
     fun firebaseApp(): FirebaseApp = Mockito.mock(FirebaseApp::class.java)
 
+    // 회원 탈퇴가 부르는 계정 삭제는 성공한 것으로 응답한다
     @Bean
     @Primary
-    fun firebaseAuth(): FirebaseAuth = Mockito.mock(FirebaseAuth::class.java)
+    fun firebaseAuth(): FirebaseAuth = Mockito.mock(FirebaseAuth::class.java).also { auth ->
+        Mockito.`when`(auth.deleteUserAsync(Mockito.anyString())).thenReturn(ApiFutures.immediateFuture(null))
+    }
 
     // 실제로 보내지 않고 모두 성공한 것으로 응답한다
     @Bean

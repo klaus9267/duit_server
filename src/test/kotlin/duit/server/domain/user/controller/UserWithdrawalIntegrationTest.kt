@@ -1,0 +1,202 @@
+package duit.server.domain.user.controller
+
+import com.google.api.core.ApiFuture
+import com.google.api.core.ApiFutures
+import com.google.firebase.auth.FirebaseAuth
+import com.zaxxer.hikari.HikariDataSource
+import duit.server.domain.assistant.entity.AssistantThread
+import duit.server.domain.event.entity.Event
+import duit.server.domain.host.entity.Host
+import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.subscription.entity.Subscription
+import duit.server.domain.subscription.entity.SubscriptionType
+import duit.server.domain.user.entity.User
+import duit.server.domain.user.repository.UserRepository
+import duit.server.support.IntegrationTestSupport
+import duit.server.support.fixture.TestFixtures
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.mockito.Mockito
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * 외래키 위반과 커밋 뒤에 하는 일은 실제로 커밋해야 드러난다. 테스트 트랜잭션에 합류하면 롤백되어 탈퇴가 막혀도 통과한다.
+ * 그래서 NOT_SUPPORTED 로 실행하고 픽스처는 직접 지운다.
+ */
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+@DisplayName("DELETE /api/v1/users - 회원 탈퇴 (실제 커밋)")
+class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
+
+    @Autowired
+    private lateinit var jdbcTemplate: JdbcTemplate
+
+    @Autowired
+    private lateinit var userRepository: UserRepository
+
+    @Autowired
+    private lateinit var firebaseAuth: FirebaseAuth
+
+    private lateinit var host: Host
+    private lateinit var event: Event
+    private lateinit var jobPosting: JobPosting
+    private lateinit var member: User
+
+    @BeforeEach
+    fun setUpCommittedFixtures() {
+        transactionTemplate.executeWithoutResult {
+            host = TestFixtures.host(name = "탈퇴 주최").also(entityManager::persist)
+            event = TestFixtures.event(title = "탈퇴 행사", host = host).also(entityManager::persist)
+            jobPosting = TestFixtures.jobPosting(title = "탈퇴 공고").also(entityManager::persist)
+            member = TestFixtures.user(nickname = "탈퇴회원", providerId = UID, deviceToken = "withdraw-token")
+                .also(entityManager::persist)
+            val company = jobPosting.company!!
+            listOf(
+                TestFixtures.admin(user = member, adminId = "withdraw-admin"),
+                TestFixtures.bookmark(user = member, event = event),
+                TestFixtures.alarm(user = member, event = event),
+                TestFixtures.jobBookmark(user = member, jobPosting = jobPosting),
+                TestFixtures.companyBookmark(user = member, company = company),
+                Subscription(user = member, type = SubscriptionType.JOB_COMPANY, company = company),
+                Subscription(user = member, type = SubscriptionType.JOB_KEYWORD, keyword = "간호사"),
+                AssistantThread(user = member),
+            ).forEach(entityManager::persist)
+        }
+        stubFirebaseDeletion { ApiFutures.immediateFuture(null) }
+    }
+
+    @AfterEach
+    fun deleteCommittedFixtures() {
+        transactionTemplate.executeWithoutResult {
+            // 탈퇴가 막혀 실패한 테스트도 다음 테스트에 행을 남기지 않는다
+            OWNED_ENTITIES.forEach { deleteWhere("$it e WHERE e.user.id = :id", member.id) }
+            deleteWhere("User u WHERE u.id = :id", member.id)
+            deleteWhere("JobPosting jp WHERE jp.id = :id", jobPosting.id)
+            deleteWhere("Company c WHERE c.id = :id", jobPosting.company!!.id)
+            deleteWhere("View v WHERE v.event.id = :id", event.id)
+            deleteWhere("Event e WHERE e.id = :id", event.id)
+            deleteWhere("Host h WHERE h.id = :id", host.id)
+        }
+    }
+
+    @Test
+    fun `구독·북마크·알림이 있는 회원도 탈퇴되고 가진 데이터가 모두 지워진다`() {
+        withdraw()
+
+        assertFalse(userRepository.existsById(member.id!!))
+        assertEquals(emptyList<String>(), OWNED_ENTITIES.filter { countOwned(it) > 0 })
+    }
+
+    @Test
+    fun `Firebase 계정은 탈퇴가 커밋된 뒤 DB 커넥션을 쥐지 않고 지운다`() {
+        var heldConnections = -1
+        var memberExists = true
+        stubFirebaseDeletion {
+            heldConnections = jdbcTemplate.dataSource!!.unwrap(HikariDataSource::class.java).hikariPoolMXBean.activeConnections
+            // 다른 스레드에서 봐야 이 요청의 트랜잭션에 합류하지 않고 커밋된 상태가 보인다
+            memberExists = CompletableFuture.supplyAsync { userRepository.existsById(member.id!!) }.get()
+            ApiFutures.immediateFuture(null)
+        }
+
+        withdraw()
+
+        assertFalse(memberExists)
+        assertEquals(0, heldConnections)
+    }
+
+    @Test
+    fun `Firebase 계정을 지우지 못해도 탈퇴는 끝난다`() {
+        stubFirebaseDeletion { ApiFutures.immediateFailedFuture(IllegalStateException("Firebase 장애")) }
+
+        withdraw()
+
+        assertFalse(userRepository.existsById(member.id!!))
+    }
+
+    @Test
+    fun `응답을 받지 못한 앱이 다시 요청해도 204 로 끝난다`() {
+        withdraw()
+        withdraw()
+    }
+
+    @Test
+    fun `앞의 탈퇴가 끝나기 전에 다시 요청해도 둘 다 204 로 끝난다`() {
+        val start = CountDownLatch(1)
+        val requests = List(2) {
+            CompletableFuture.runAsync {
+                start.await()
+                withdraw()
+            }
+        }
+
+        start.countDown()
+
+        requests.forEach { it.get(10, TimeUnit.SECONDS) }
+        assertFalse(userRepository.existsById(member.id!!))
+    }
+
+    @Test
+    fun `회원을 가리키는 외래키는 ON DELETE CASCADE 이거나 탈퇴 코드가 지운다`() {
+        val deletedByUserCascade = setOf("admins", "alarms", "bookmarks", "user_device_tokens")
+        val deletedByWithdraw = setOf("subscriptions", "job_bookmarks", "company_bookmarks")
+
+        val tablesWithoutDbCascade = jdbcTemplate.queryForList(
+            """
+            SELECT LOWER(child.TABLE_NAME)
+            FROM INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS fk
+            JOIN INFORMATION_SCHEMA.TABLE_CONSTRAINTS child
+              ON child.CONSTRAINT_SCHEMA = fk.CONSTRAINT_SCHEMA AND child.CONSTRAINT_NAME = fk.CONSTRAINT_NAME
+            JOIN INFORMATION_SCHEMA.TABLE_CONSTRAINTS parent
+              ON parent.CONSTRAINT_SCHEMA = fk.UNIQUE_CONSTRAINT_SCHEMA AND parent.CONSTRAINT_NAME = fk.UNIQUE_CONSTRAINT_NAME
+            WHERE LOWER(parent.TABLE_NAME) = 'users' AND fk.DELETE_RULE <> 'CASCADE'
+            """,
+            String::class.java,
+        ).toSet()
+
+        assertEquals(
+            deletedByUserCascade + deletedByWithdraw,
+            tablesWithoutDbCascade,
+            "회원을 가리키는 테이블이 늘었으면 @OnDelete(CASCADE) 를 붙이거나 UserService.withdraw 에서 지운다. 아니면 그 행이 있는 회원은 탈퇴할 수 없다",
+        )
+    }
+
+    private fun withdraw() {
+        mockMvc.perform(delete("/api/v1/users").header("Authorization", authHeader(member.id!!)))
+            .andExpect(status().isNoContent)
+    }
+
+    private fun stubFirebaseDeletion(answer: () -> ApiFuture<Void>) {
+        Mockito.doAnswer { answer() }.`when`(firebaseAuth).deleteUserAsync(UID)
+    }
+
+    private fun countOwned(entity: String): Long = transactionTemplate.execute {
+        entityManager.createQuery("SELECT COUNT(e) FROM $entity e WHERE e.user.id = :id", Long::class.javaObjectType)
+            .setParameter("id", member.id).singleResult
+    }!!
+
+    private fun deleteWhere(target: String, id: Long?) {
+        entityManager.createQuery("DELETE FROM $target").setParameter("id", id).executeUpdate()
+    }
+
+    companion object {
+        private const val UID = "withdraw-uid"
+        private val OWNED_ENTITIES = listOf(
+            "Admin", "Bookmark", "Alarm", "UserDeviceToken", "JobBookmark", "CompanyBookmark", "Subscription", "AssistantThread",
+        )
+    }
+}

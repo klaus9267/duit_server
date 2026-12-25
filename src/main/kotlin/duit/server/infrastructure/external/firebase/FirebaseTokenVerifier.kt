@@ -93,7 +93,6 @@ class FirebaseTokenVerifier(
             val jwt = activeDecoder.decode(idToken)
             FirebaseTokenClaims(
                 uid = jwt.subject ?: throw IllegalArgumentException("토큰에 uid(sub)가 없습니다."),
-                email = jwt.getClaimAsString("email"),
                 name = jwt.getClaimAsString("name"),
                 claims = jwt.claims
             )

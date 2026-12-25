@@ -1,9 +1,13 @@
 package duit.server.domain.user.service
 
 import duit.server.application.security.SecurityUtil
+import duit.server.domain.bookmark.service.BookmarkedEventIdsCache
 import duit.server.domain.common.dto.pagination.PageInfo
 import duit.server.domain.common.dto.pagination.PageResponse
 import duit.server.domain.common.extensions.findByIdOrThrow
+import duit.server.domain.job.repository.CompanyBookmarkRepository
+import duit.server.domain.job.repository.JobBookmarkRepository
+import duit.server.domain.subscription.repository.SubscriptionRepository
 import duit.server.domain.user.dto.UpdateNicknameRequest
 import duit.server.domain.user.dto.UpdateUserSettingsRequest
 import duit.server.domain.user.dto.UserPaginationParam
@@ -12,29 +16,36 @@ import duit.server.domain.user.entity.ProviderType
 import duit.server.domain.user.entity.User
 import duit.server.domain.user.repository.UserDeviceTokenRepository
 import duit.server.domain.user.repository.UserRepository
+import duit.server.infrastructure.external.firebase.FirebaseUtil
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import kotlin.random.Random
 
 @Service
 @Transactional(readOnly = true)
 class UserService(
     private val userRepository: UserRepository,
     private val userDeviceTokenRepository: UserDeviceTokenRepository,
+    private val subscriptionRepository: SubscriptionRepository,
+    private val jobBookmarkRepository: JobBookmarkRepository,
+    private val companyBookmarkRepository: CompanyBookmarkRepository,
+    private val bookmarkedEventIdsCache: BookmarkedEventIdsCache,
+    private val firebaseUtil: FirebaseUtil,
     private val securityUtil: SecurityUtil
 ) {
 
     @Transactional
-    fun createUser(providerType: ProviderType, uid: String, email: String?, name: String?): User {
+    fun createUser(providerType: ProviderType, uid: String, name: String?): User {
         val newUser = User(
-            email = email ?: "",
-            nickname = generateNickname(
-                name ?: email?.substringBefore("@") ?: "사용자"
-            ),
+            nickname = generateNickname(name ?: anonymousName()),
             providerType = providerType,
             providerId = uid
         )
         return userRepository.save(newUser)
     }
+
+    // 소셜 계정에서 이름을 받지 못한 가입자. 번호를 차례로 붙이면 가입할 때마다 앞 번호를 모두 조회하므로 임의로 고른다
+    private fun anonymousName(): String = "사용자${Random.nextInt(100_000, 1_000_000)}"
 
     private fun generateNickname(baseName: String): String {
         var nickname = baseName
@@ -130,12 +141,22 @@ class UserService(
     }
 
     /**
-     * 회원탈퇴 (기존 메서드 - 하드코딩 제거)
+     * 회원 탈퇴. 회원이 가진 행은 User cascade 나 외래키(ON DELETE CASCADE)로 함께 지워지는데,
+     * 구독·채용공고 북마크·회사 북마크는 둘 다 아니어서 먼저 지운다. 남아 있으면 외래키 위반으로 탈퇴가 막힌다.
+     * 응답을 받지 못한 앱이 다시 부를 수 있으므로 이미 탈퇴한 회원이면 그대로 끝낸다.
      */
     @Transactional
     fun withdraw() {
-        val currentUserId = securityUtil.getCurrentUserId()
-        userRepository.deleteById(currentUserId)
+        val userId = securityUtil.getCurrentUserId()
+        val user = userRepository.findForUpdateById(userId) ?: return
+
+        subscriptionRepository.deleteAllByUserId(userId)
+        jobBookmarkRepository.deleteAllByUserId(userId)
+        companyBookmarkRepository.deleteAllByUserId(userId)
+        userRepository.delete(user)
+
+        bookmarkedEventIdsCache.evictAfterCommit(userId)
+        user.providerId?.let(firebaseUtil::deleteUserAfterCommit)
     }
 
     /**

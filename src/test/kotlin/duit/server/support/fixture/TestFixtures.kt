@@ -40,7 +40,6 @@ object TestFixtures {
     )
 
     fun user(
-        email: String? = "test@example.com",
         nickname: String = "테스트유저",
         providerType: ProviderType? = ProviderType.GOOGLE,
         providerId: String? = "test-provider-id",
@@ -49,7 +48,6 @@ object TestFixtures {
         deviceTokens: List<String> = emptyList(),
     ): User {
         val user = User(
-            email = email,
             nickname = nickname,
             providerType = providerType,
             providerId = providerId,

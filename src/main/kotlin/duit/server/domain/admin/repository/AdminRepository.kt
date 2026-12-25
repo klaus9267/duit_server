@@ -20,7 +20,7 @@ interface AdminRepository : JpaRepository<Admin, Long> {
     @Query(
         value = """
             SELECT new duit.server.domain.admin.dto.AdminResponse(
-                a.id, a.adminId, u.id, u.nickname, u.email, a.createdAt
+                a.id, a.adminId, u.id, u.nickname, a.createdAt
             )
             FROM Admin a
             JOIN a.user u

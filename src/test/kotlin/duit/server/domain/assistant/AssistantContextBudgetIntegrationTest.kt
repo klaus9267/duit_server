@@ -89,7 +89,7 @@ class AssistantContextBudgetIntegrationTest : IntegrationTestSupport() {
         llm.reset()
         usageService.updateControl(paused = false, pauseMessage = null, clearProviderBlock = true, updatedBy = "test")
         userId = transactionTemplate.execute {
-            TestFixtures.user(email = "budget@assistant.test", nickname = "budget", providerId = "assistant-budget-${System.nanoTime()}")
+            TestFixtures.user(nickname = "budget", providerId = "assistant-budget-${System.nanoTime()}")
                 .also(entityManager::persist).id!!
         }!!
     }

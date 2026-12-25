@@ -215,7 +215,7 @@ class AssistantWidgetInputIntegrationTest : IntegrationTestSupport() {
     }
 
     private fun newUser(name: String): Long = transactionTemplate.execute {
-        TestFixtures.user(email = "$name@widget-input.test", nickname = name, providerId = "widget-input-$name-${System.nanoTime()}")
+        TestFixtures.user(nickname = name, providerId = "widget-input-$name-${System.nanoTime()}")
             .also(entityManager::persist).id!!
     }!!.also(userIds::add)
 

@@ -37,7 +37,6 @@ class HostControllerIntegrationTest : IntegrationTestSupport() {
         nonAdminUser = TestFixtures.user(
             nickname = "일반사용자",
             providerId = "host-non-admin-1",
-            email = "non-admin@example.com",
         )
         entityManager.persist(user)
         entityManager.persist(nonAdminUser)

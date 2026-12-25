@@ -111,7 +111,6 @@ class AuthServiceUnitTest {
 
                 val tokenClaims = FirebaseTokenClaims(
                     uid = providerId,
-                    email = "test@example.com",
                     name = "기존유저",
                     claims = mapOf("firebase" to mapOf("sign_in_provider" to "google.com"))
                 )
@@ -127,7 +126,7 @@ class AuthServiceUnitTest {
                 assertEquals(existingUser.id, result.user.id)
                 assertEquals(existingUser.nickname, result.user.nickname)
                 verify(exactly = 1) { userRepository.findByProviderId(providerId) }
-                verify(exactly = 0) { userService.createUser(any(), any(), any(), any()) }
+                verify(exactly = 0) { userService.createUser(any(), any(), any()) }
             }
 
             @Test
@@ -137,7 +136,6 @@ class AuthServiceUnitTest {
                 val providerId = "existing-uid"
                 every { firebaseTokenVerifier.verifyIdToken(idToken) } returns FirebaseTokenClaims(
                     uid = providerId,
-                    email = null,
                     name = null,
                     claims = mapOf("firebase" to mapOf("sign_in_provider" to "custom"))
                 )
@@ -161,7 +159,6 @@ class AuthServiceUnitTest {
                 val providerId = "apple-user-uid"
                 every { firebaseTokenVerifier.verifyIdToken(idToken) } returns FirebaseTokenClaims(
                     uid = providerId,
-                    email = "user@example.com",
                     name = "애플유저",
                     claims = mapOf("firebase" to mapOf("sign_in_provider" to "google.com"))
                 )
@@ -186,7 +183,6 @@ class AuthServiceUnitTest {
                 val providerId = "kakao:4411799747"
                 every { firebaseTokenVerifier.verifyIdToken(idToken) } returns FirebaseTokenClaims(
                     uid = providerId,
-                    email = null,
                     name = null,
                     claims = mapOf("firebase" to mapOf("sign_in_provider" to "oidc.kakao_rest"))
                 )
@@ -237,14 +233,13 @@ class AuthServiceUnitTest {
 
                 val tokenClaims = FirebaseTokenClaims(
                     uid = providerId,
-                    email = "new@example.com",
                     name = "신규유저",
                     claims = mapOf("firebase" to mapOf("sign_in_provider" to "google.com"))
                 )
 
                 every { firebaseTokenVerifier.verifyIdToken(idToken) } returns tokenClaims
                 every { userRepository.findByProviderId(providerId) } returns null
-                every { userService.createUser(ProviderType.GOOGLE, providerId, "new@example.com", "신규유저") } returns newUser
+                every { userService.createUser(ProviderType.GOOGLE, providerId, "신규유저") } returns newUser
                 every { jwtTokenProvider.createAccessToken(newUser.id!!) } returns "jwt-new-user-token"
 
                 val result = authService.socialLogin(idToken)
@@ -254,7 +249,7 @@ class AuthServiceUnitTest {
                 assertEquals(newUser.id, result.user.id)
                 assertEquals(newUser.nickname, result.user.nickname)
                 verify(exactly = 1) { userRepository.findByProviderId(providerId) }
-                verify(exactly = 1) { userService.createUser(ProviderType.GOOGLE, providerId, "new@example.com", "신규유저") }
+                verify(exactly = 1) { userService.createUser(ProviderType.GOOGLE, providerId, "신규유저") }
             }
         }
 
@@ -291,19 +286,18 @@ class AuthServiceUnitTest {
 
                 val tokenClaims = FirebaseTokenClaims(
                     uid = providerId,
-                    email = "google@example.com",
                     name = "구글유저",
                     claims = mapOf("firebase" to mapOf("sign_in_provider" to "google.com"))
                 )
 
                 every { firebaseTokenVerifier.verifyIdToken(idToken) } returns tokenClaims
                 every { userRepository.findByProviderId(providerId) } returns null
-                every { userService.createUser(ProviderType.GOOGLE, providerId, "google@example.com", "구글유저") } returns newUser
+                every { userService.createUser(ProviderType.GOOGLE, providerId, "구글유저") } returns newUser
                 every { jwtTokenProvider.createAccessToken(newUser.id!!) } returns "jwt-token"
 
                 authService.socialLogin(idToken)
 
-                verify(exactly = 1) { userService.createUser(ProviderType.GOOGLE, providerId, "google@example.com", "구글유저") }
+                verify(exactly = 1) { userService.createUser(ProviderType.GOOGLE, providerId, "구글유저") }
             }
 
             @Test
@@ -320,19 +314,18 @@ class AuthServiceUnitTest {
 
                 val tokenClaims = FirebaseTokenClaims(
                     uid = providerId,
-                    email = "apple@example.com",
                     name = "애플유저",
                     claims = mapOf("firebase" to mapOf("sign_in_provider" to "apple.com"))
                 )
 
                 every { firebaseTokenVerifier.verifyIdToken(idToken) } returns tokenClaims
                 every { userRepository.findByProviderId(providerId) } returns null
-                every { userService.createUser(ProviderType.APPLE, providerId, "apple@example.com", "애플유저") } returns newUser
+                every { userService.createUser(ProviderType.APPLE, providerId, "애플유저") } returns newUser
                 every { jwtTokenProvider.createAccessToken(newUser.id!!) } returns "jwt-token"
 
                 authService.socialLogin(idToken)
 
-                verify(exactly = 1) { userService.createUser(ProviderType.APPLE, providerId, "apple@example.com", "애플유저") }
+                verify(exactly = 1) { userService.createUser(ProviderType.APPLE, providerId, "애플유저") }
             }
 
             @Test
@@ -385,7 +378,6 @@ class AuthServiceUnitTest {
                 val idToken = "valid-token"
                 every { firebaseTokenVerifier.verifyIdToken(idToken) } returns FirebaseTokenClaims(
                     uid = uid,
-                    email = null,
                     name = null,
                     claims = claims
                 )
@@ -395,7 +387,7 @@ class AuthServiceUnitTest {
                 }
                 assertTrue(exception.message!!.contains("지원하지 않는 로그인 방식입니다"))
                 verify(exactly = 0) { userRepository.findByProviderId(any()) }
-                verify(exactly = 0) { userService.createUser(any(), any(), any(), any()) }
+                verify(exactly = 0) { userService.createUser(any(), any(), any()) }
             }
         }
     }
