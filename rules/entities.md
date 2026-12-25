@@ -69,6 +69,7 @@ private val eventHosts: MutableList<EventHost> = mutableListOf()
 - N+1 방지: `@EntityGraph` 또는 `JOIN FETCH` 사용
 - 소유 측: `@ManyToOne(fetch = FetchType.LAZY)` — FK를 가진 엔티티
 - 반대 측: `mappedBy` + `cascade` + `orphanRemoval` 설정
+- **회원을 가리키는 `user`**: `@OnDelete(action = OnDeleteAction.CASCADE)` 를 붙이고 마이그레이션 외래키에도 `ON DELETE CASCADE` 를 쓴다. 빠뜨리면 그 행이 있는 회원은 탈퇴할 수 없다 (`UserWithdrawalIntegrationTest` 가 검사). 그 전에 만든 구독·채용공고 북마크·회사 북마크는 `UserService.withdraw` 가 먼저 지운다
 
 ### 불변/가변 프로퍼티
 - `val`: ID, 생성일, FK 관계(변경되지 않는 것)

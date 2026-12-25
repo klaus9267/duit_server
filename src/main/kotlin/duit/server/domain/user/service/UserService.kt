@@ -1,9 +1,13 @@
 package duit.server.domain.user.service
 
 import duit.server.application.security.SecurityUtil
+import duit.server.domain.bookmark.service.BookmarkedEventIdsCache
 import duit.server.domain.common.dto.pagination.PageInfo
 import duit.server.domain.common.dto.pagination.PageResponse
 import duit.server.domain.common.extensions.findByIdOrThrow
+import duit.server.domain.job.repository.CompanyBookmarkRepository
+import duit.server.domain.job.repository.JobBookmarkRepository
+import duit.server.domain.subscription.repository.SubscriptionRepository
 import duit.server.domain.user.dto.UpdateNicknameRequest
 import duit.server.domain.user.dto.UpdateUserSettingsRequest
 import duit.server.domain.user.dto.UserPaginationParam
@@ -12,6 +16,7 @@ import duit.server.domain.user.entity.ProviderType
 import duit.server.domain.user.entity.User
 import duit.server.domain.user.repository.UserDeviceTokenRepository
 import duit.server.domain.user.repository.UserRepository
+import duit.server.infrastructure.external.firebase.FirebaseUtil
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -20,6 +25,11 @@ import org.springframework.transaction.annotation.Transactional
 class UserService(
     private val userRepository: UserRepository,
     private val userDeviceTokenRepository: UserDeviceTokenRepository,
+    private val subscriptionRepository: SubscriptionRepository,
+    private val jobBookmarkRepository: JobBookmarkRepository,
+    private val companyBookmarkRepository: CompanyBookmarkRepository,
+    private val bookmarkedEventIdsCache: BookmarkedEventIdsCache,
+    private val firebaseUtil: FirebaseUtil,
     private val securityUtil: SecurityUtil
 ) {
 
@@ -130,12 +140,22 @@ class UserService(
     }
 
     /**
-     * 회원탈퇴 (기존 메서드 - 하드코딩 제거)
+     * 회원 탈퇴. 회원이 가진 행은 User cascade 나 외래키(ON DELETE CASCADE)로 함께 지워지는데,
+     * 구독·채용공고 북마크·회사 북마크는 둘 다 아니어서 먼저 지운다. 남아 있으면 외래키 위반으로 탈퇴가 막힌다.
+     * 응답을 받지 못한 앱이 다시 부를 수 있으므로 이미 탈퇴한 회원이면 그대로 끝낸다.
      */
     @Transactional
     fun withdraw() {
-        val currentUserId = securityUtil.getCurrentUserId()
-        userRepository.deleteById(currentUserId)
+        val userId = securityUtil.getCurrentUserId()
+        val user = userRepository.findForUpdateById(userId) ?: return
+
+        subscriptionRepository.deleteAllByUserId(userId)
+        jobBookmarkRepository.deleteAllByUserId(userId)
+        companyBookmarkRepository.deleteAllByUserId(userId)
+        userRepository.delete(user)
+
+        bookmarkedEventIdsCache.evictAfterCommit(userId)
+        user.providerId?.let(firebaseUtil::deleteUserAfterCommit)
     }
 
     /**

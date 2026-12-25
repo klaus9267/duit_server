@@ -161,6 +161,11 @@ fun publicEndpoint() = ...
 - 디바이스 토큰은 path variable로 전달되므로, 서버/프록시 접근 로그 노출 여부를 운영에서 점검해야 한다
   - cloudflared 가 syslog 에 남기는 요청 줄(`dest=…/users/device/{token}`)은 promtail 이 Loki 에 넣기 전에 `***` 로 바꾼다 (`docker/monitoring/promtail.yml`). 서버 로그에는 토큰을 쓰지 않는다 (FCM 실패 로그는 순번만)
 
+### 회원 탈퇴 (`DELETE /api/v1/users`, 2026-12-25~)
+- 회원이 가진 행을 모두 지운다. 구독·채용공고 북마크·회사 북마크는 `UserService.withdraw`, 행사 북마크·알림·기기 토큰·관리자 행은 `User` cascade, 나머지는 외래키 `ON DELETE CASCADE` 가 맡는다
+- 커밋된 뒤 Firebase 계정(`users.provider_id`)도 지운다 (`FirebaseUtil.deleteUserAfterCommit`). 5초까지만 기다리고, 지우지 못해도 204 다. 지우지 못한 계정은 uid 를 error 로그로 남긴다
+- 이미 탈퇴한 회원이 다시 불러도 204 다. 응답을 받지 못한 앱이 다시 부를 수 있다. 앞의 탈퇴가 아직 끝나지 않았으면 회원 행 잠금(`UserRepository.findForUpdateById`)에서 기다린다
+
 ### 채용공고 상세 응답 규칙
 - `GET /api/v1/job-postings/{jobPostingId}`는 목록 DTO 재사용 대신 상세 전용 DTO를 사용한다
 - 고용24 상세 응답은 DB에 저장된 구조화 필드 기준으로 만들고, `corpInfo`는 `company` 연관 엔티티에서 복원한다

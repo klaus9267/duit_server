@@ -1,6 +1,10 @@
 package duit.server.domain.user.service
 
 import duit.server.application.security.SecurityUtil
+import duit.server.domain.bookmark.service.BookmarkedEventIdsCache
+import duit.server.domain.job.repository.CompanyBookmarkRepository
+import duit.server.domain.job.repository.JobBookmarkRepository
+import duit.server.domain.subscription.repository.SubscriptionRepository
 import duit.server.domain.user.dto.UpdateNicknameRequest
 import duit.server.domain.user.dto.UpdateUserSettingsRequest
 import duit.server.domain.user.entity.ProviderType
@@ -8,6 +12,7 @@ import duit.server.domain.user.entity.User
 import duit.server.domain.user.entity.UserDeviceToken
 import duit.server.domain.user.repository.UserDeviceTokenRepository
 import duit.server.domain.user.repository.UserRepository
+import duit.server.infrastructure.external.firebase.FirebaseUtil
 import io.mockk.*
 import jakarta.persistence.EntityNotFoundException
 import org.junit.jupiter.api.*
@@ -20,6 +25,11 @@ class UserServiceUnitTest {
 
     private lateinit var userRepository: UserRepository
     private lateinit var userDeviceTokenRepository: UserDeviceTokenRepository
+    private lateinit var subscriptionRepository: SubscriptionRepository
+    private lateinit var jobBookmarkRepository: JobBookmarkRepository
+    private lateinit var companyBookmarkRepository: CompanyBookmarkRepository
+    private lateinit var bookmarkedEventIdsCache: BookmarkedEventIdsCache
+    private lateinit var firebaseUtil: FirebaseUtil
     private lateinit var securityUtil: SecurityUtil
     private lateinit var userService: UserService
 
@@ -27,8 +37,16 @@ class UserServiceUnitTest {
     fun setUp() {
         userRepository = mockk()
         userDeviceTokenRepository = mockk()
+        subscriptionRepository = mockk(relaxed = true)
+        jobBookmarkRepository = mockk(relaxed = true)
+        companyBookmarkRepository = mockk(relaxed = true)
+        bookmarkedEventIdsCache = mockk(relaxed = true)
+        firebaseUtil = mockk(relaxed = true)
         securityUtil = mockk()
-        userService = UserService(userRepository, userDeviceTokenRepository, securityUtil)
+        userService = UserService(
+            userRepository, userDeviceTokenRepository, subscriptionRepository, jobBookmarkRepository,
+            companyBookmarkRepository, bookmarkedEventIdsCache, firebaseUtil, securityUtil,
+        )
     }
 
     private fun createUser(
@@ -324,14 +342,35 @@ class UserServiceUnitTest {
     inner class WithdrawTests {
 
         @Test
-        @DisplayName("현재 사용자를 삭제한다")
+        @DisplayName("회원의 구독·채용공고 북마크·회사 북마크를 먼저 지운 뒤 회원과 Firebase 계정을 지운다")
         fun deletesCurrentUser() {
+            val user = createUser(providerId = "firebase-uid")
             every { securityUtil.getCurrentUserId() } returns 1L
-            every { userRepository.deleteById(1L) } just runs
+            every { userRepository.findForUpdateById(1L) } returns user
+            every { userRepository.delete(user) } just runs
 
             userService.withdraw()
 
-            verify(exactly = 1) { userRepository.deleteById(1L) }
+            verifyOrder {
+                subscriptionRepository.deleteAllByUserId(1L)
+                jobBookmarkRepository.deleteAllByUserId(1L)
+                companyBookmarkRepository.deleteAllByUserId(1L)
+                userRepository.delete(user)
+            }
+            verify(exactly = 1) { bookmarkedEventIdsCache.evictAfterCommit(1L) }
+            verify(exactly = 1) { firebaseUtil.deleteUserAfterCommit("firebase-uid") }
+        }
+
+        @Test
+        @DisplayName("이미 탈퇴한 회원이면 아무것도 하지 않고 끝낸다")
+        fun ignoresAlreadyWithdrawnUser() {
+            every { securityUtil.getCurrentUserId() } returns 1L
+            every { userRepository.findForUpdateById(1L) } returns null
+
+            assertDoesNotThrow { userService.withdraw() }
+
+            verify(exactly = 0) { userRepository.delete(any()) }
+            verify(exactly = 0) { firebaseUtil.deleteUserAfterCommit(any()) }
         }
     }
 }

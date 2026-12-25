@@ -3,6 +3,7 @@ package duit.server.domain.job.repository
 import duit.server.domain.job.entity.Company
 import duit.server.domain.job.entity.CompanyBookmark
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 
@@ -29,4 +30,8 @@ interface CompanyBookmarkRepository : JpaRepository<CompanyBookmark, Long> {
         @Param("userId") userId: Long,
         @Param("companyIds") companyIds: Collection<Long>,
     ): List<Long>
+
+    @Modifying
+    @Query("DELETE FROM CompanyBookmark cb WHERE cb.user.id = :userId")
+    fun deleteAllByUserId(@Param("userId") userId: Long): Int
 }
