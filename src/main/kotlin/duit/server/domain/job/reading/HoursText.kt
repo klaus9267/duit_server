@@ -109,7 +109,7 @@ internal class HoursText(
         private const val MAX_SHIFTS = 5
 
         private const val PART =
-            """(?:[(\s]{0,4}(?:익일|명일|다음\s?날|오전|오후|정오|자정|새벽|아침|저녁|밤|낮|AM|PM)[)\s]{0,4}:?\s*)*"""
+            """(?:[(\s]{0,4}(?:익일|명일|다음\s?날|오전|오후|정오|자정|새벽|아침|저녁|밤|낮|AM|PM)[)\s]{0,4}:?\s*)*+"""
         private const val CLOCK =
             """(\d{1,2})(?!\d)(?:\s*[:;]\s*(\d{2})(?!\d)(?:\s*분)?|""" +
                 """\s*시(?!간)\s*:?(?:\s*(\d{1,2})\s*분?(?!\d))?)?(?:\s*(AM|PM)(?![A-Za-z0-9_]))?"""
@@ -244,7 +244,7 @@ internal class HoursText(
 
         private val namePattern = appWords(
             """(${WEEKDAY}요일\s?부터\s?${WEEKDAY}요일|""" +
-                """(?<![가-힣\d])$WEEKDAY(?:요일)?(?:\s?[~,/·-]\s?$WEEKDAY(?:요일)?)+|""" +
+                """(?<![가-힣\d])$WEEKDAY(?:요일)?(?:\s?[~,/·-]\s?$WEEKDAY(?:요일)?)++|""" +
                 """월수금|화목토|월화목금|수토|${WEEKDAY}요일|평일|주말|""" +
                 """(?<![가-힣\d])$WEEKDAY(?=[\s:()]*$))|""" +
                 """(미드\s?데이|(?<![a-z])mid\s?-?day)|""" +

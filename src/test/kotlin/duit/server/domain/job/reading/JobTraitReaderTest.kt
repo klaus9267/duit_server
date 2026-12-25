@@ -15,9 +15,9 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.SoftAssertions
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import java.time.Duration
 import java.time.LocalDate
-import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 
 @DisplayName("JobTraitReader 단위 테스트")
 class JobTraitReaderTest {
@@ -150,9 +150,9 @@ class JobTraitReaderTest {
     }
 
     @Test
-    fun `이상하게 긴 글도 오래 붙잡지 않는다`() {
-        assertTimeoutPreemptively(Duration.ofSeconds(20)) {
-            listOf("\n", "가", "- ", "경력 ", "월~", "오전 9:00~").forEach { token ->
+    fun `이상하게 긴 글도 오래 붙잡거나 스택을 넘기지 않는다`() {
+        val reading = FutureTask {
+            listOf("\n", "가", "- ", "1) ", "경력 ", "월~", "오전 ", "오전 9:00~").forEach { token ->
                 read {
                     jobCont = token.repeat(20_000)
                     certificate = token.repeat(20_000)
@@ -160,5 +160,8 @@ class JobTraitReaderTest {
                 }
             }
         }
+        // 스택 기본값은 환경마다 다르다 (리눅스 x64 1MB, ARM 2MB). 어디서 돌려도 넘치는 글을 잡도록 작게 정한다
+        Thread(null, reading, "small-stack", 512 * 1024).apply { isDaemon = true }.start()
+        reading.get(20, TimeUnit.SECONDS)
     }
 }

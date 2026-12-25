@@ -6,6 +6,7 @@ package duit.server.domain.job.reading
 //   $       Java 는 끝에 붙은 줄바꿈 앞에서도 맞는다
 //   ^ $ .   여러 줄 모드와 점이 보는 줄바꿈 문자가 다르다
 // Java 는 뒤돌아보기 안에 길이가 정해지지 않은 반복을 쓸 수 없다. 짧게 제한해 적거나(\s{0,9}) 코드로 확인한다
+// Java 는 묶음의 반복 (…)+ 를 재귀로 돌아 글이 길면 스택이 넘친다. 되돌아가지 않아도 결과가 같은 반복은 (…)++ 로 적는다
 
 /** JavaScript 의 `\s` 에 드는 문자 */
 internal const val BLANKS =
