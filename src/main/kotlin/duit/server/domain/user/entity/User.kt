@@ -25,7 +25,6 @@ class User(
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long? = null,
-    val email: String? = null,
     var nickname: String,
     val providerType: ProviderType? = null,
     val providerId: String? = null,

@@ -240,6 +240,7 @@ class Event(...) {
 - FCM 이 `UNREGISTERED`·`SENDER_ID_MISMATCH` 로 거부한 토큰은 `FCMService` 가 지운다. 일시 오류(`UNAVAILABLE` 등)는 지우지 않는다
 - 사용자 삭제 시 `orphanRemoval = true`로 연결된 디바이스 토큰도 함께 제거한다
 - `users.device_token` 컬럼은 더 이상 매핑하지 않는다. 알림 발송과 테스트 푸시는 모두 `user_device_tokens` 를 쓴다 (컬럼 삭제는 배포 후 별도 마이그레이션)
+- `users.email` 컬럼도 매핑하지 않는다 (2026-12-25~). 이메일은 쓰는 곳이 없어 저장하지 않는다. 새 가입자는 NULL 이고, 그 전에 저장한 값은 그대로 남아 있다. 이메일이 필요해지면 Firebase Admin SDK 가 `users.provider_id` 로 찾아 준다
 
 ## Enum 목록
 

@@ -52,13 +52,11 @@ class UserServiceUnitTest {
     private fun createUser(
         id: Long = 1L,
         nickname: String = "테스트유저",
-        email: String? = "test@example.com",
         providerId: String = "provider-1",
         autoAddBookmarkToCalendar: Boolean = false,
     ) = User(
         id = id,
         nickname = nickname,
-        email = email,
         providerType = ProviderType.GOOGLE,
         providerId = providerId,
         autoAddBookmarkToCalendar = autoAddBookmarkToCalendar,
@@ -73,7 +71,7 @@ class UserServiceUnitTest {
         fun usesBaseNameWhenUnique() {
             every { userRepository.existsByNickname("홍길동") } returns false
             every { userRepository.save(any<User>()) } answers { firstArg() }
-            val result = userService.createUser(ProviderType.GOOGLE, "uid-123", "hong@example.com", "홍길동")
+            val result = userService.createUser(ProviderType.GOOGLE, "uid-123", "홍길동")
             assertEquals("홍길동", result.nickname)
         }
 
@@ -83,7 +81,7 @@ class UserServiceUnitTest {
             every { userRepository.existsByNickname("홍길동") } returns true
             every { userRepository.existsByNickname("홍길동1") } returns false
             every { userRepository.save(any<User>()) } answers { firstArg() }
-            val result = userService.createUser(ProviderType.GOOGLE, "uid-123", "hong@example.com", "홍길동")
+            val result = userService.createUser(ProviderType.GOOGLE, "uid-123", "홍길동")
             assertEquals("홍길동1", result.nickname)
         }
 
@@ -95,27 +93,18 @@ class UserServiceUnitTest {
             every { userRepository.existsByNickname("유저2") } returns true
             every { userRepository.existsByNickname("유저3") } returns false
             every { userRepository.save(any<User>()) } answers { firstArg() }
-            val result = userService.createUser(ProviderType.GOOGLE, "uid-456", "user@example.com", "유저")
+            val result = userService.createUser(ProviderType.GOOGLE, "uid-456", "유저")
             assertEquals("유저3", result.nickname)
         }
 
         @Test
-        @DisplayName("name이 null이면 email 앞부분을 사용한다")
-        fun usesEmailPrefixWhenNameNull() {
-            every { userRepository.existsByNickname("myemail") } returns false
+        @DisplayName("name이 null이면 '사용자' 뒤에 임의 번호를 붙인다")
+        fun usesRandomNumberWhenNameNull() {
+            every { userRepository.existsByNickname(any()) } returns false
             every { userRepository.save(any<User>()) } answers { firstArg() }
-            val result = userService.createUser(ProviderType.GOOGLE, "uid-789", "myemail@example.com", null)
-            assertEquals("myemail", result.nickname)
-        }
-
-        @Test
-        @DisplayName("name과 email 모두 null이면 '사용자'를 사용한다")
-        fun usesDefaultWhenBothNull() {
-            every { userRepository.existsByNickname("사용자") } returns false
-            every { userRepository.save(any<User>()) } answers { firstArg() }
-            val result = userService.createUser(ProviderType.GOOGLE, "uid-000", null, null)
-            assertEquals("사용자", result.nickname)
-            assertEquals("", result.email)
+            val result = userService.createUser(ProviderType.APPLE, "uid-000", null)
+            assertTrue(Regex("사용자\\d{6}").matches(result.nickname), result.nickname)
+            verify(exactly = 1) { userRepository.existsByNickname(any()) }
         }
     }
 

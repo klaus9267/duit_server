@@ -37,7 +37,7 @@ class JobPostingCountIntegrationTest : IntegrationTestSupport() {
 
     @BeforeEach
     fun setUpPostings() {
-        user = TestFixtures.user(email = "job-count@example.com", nickname = "개수유저", providerId = "job-count")
+        user = TestFixtures.user(nickname = "개수유저", providerId = "job-count")
             .also(entityManager::persist)
 
         seoul = persist(TestFixtures.jobPosting(title = "서울 정규직", companyName = "개수서울병원"))

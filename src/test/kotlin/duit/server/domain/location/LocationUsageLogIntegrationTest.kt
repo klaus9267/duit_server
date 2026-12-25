@@ -34,7 +34,7 @@ class LocationUsageLogIntegrationTest : IntegrationTestSupport() {
 
     @BeforeEach
     fun setUpUser() {
-        user = TestFixtures.user(email = "location-usage@example.com", nickname = "위치기록", providerId = "location-usage")
+        user = TestFixtures.user(nickname = "위치기록", providerId = "location-usage")
             .also(entityManager::persist)
         entityManager.flush()
     }

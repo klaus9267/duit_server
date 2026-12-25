@@ -9,7 +9,7 @@
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
  **마지막 작업일**: 2026-12-25
- **진행 중인 작업**: 구독·북마크가 있는 회원의 탈퇴가 409 로 실패하던 문제(마이그레이션·env 없음). 아래 2026-12-25 항목. 그 전: 병원 공고의 등록일이 추정값인지 알려 주는 `postedAtEstimated`(Linear P-21, V24, env 없음. 서퍼 쪽 변경과 순서 상관없이 배포해도 된다). 아래 2026-12-24 항목. 그 전: 채용공고를 기관 종류·경력·근무로 거르는 조건(Linear P-24, V23, env 없음). 아래 2026-12-24 항목. 배포하면 첫 동기화가 시작될 때 진행 중인 공고의 특징을 채운다. 그 전: 조건에 맞는 채용공고 개수 API `GET /api/v1/job-postings/count`(Linear P-23, 마이그레이션·env 없음). 아래 2026-12-24 항목. 그 전: 채용 파트타임 필터에 고용24 시간선택제 포함(Linear P-22). 그 전: 채용 지역 필터의 전남광주통합특별시 코드(12xxx) 처리. 그 전: AI 비서 위젯 입력·실시간 알림(V22, 브랜치 `claude/assistant-live-sync`) — 퀴즈 답·입력칸 값을 위젯마다 저장해 다른 기기에 바로 알리고, 다음 질문 앞에 `[위젯 입력]` 으로 붙인다. 아래 2026-12-22 항목. 그 전: AI 비서 서버(`domain.assistant`, V21)를 2026-12-22 01:43 KST 운영에 켠 채로 배포했다(#229 → #230). 운영 `.env` 에 키·솔트·`ASSISTANT_ENABLED=true` 를 먼저 넣고 CD 한 번으로 올렸다. 자세한 것은 아래 2026-12-20 AI 비서 항목의 "운영 배포". 다음: 앱·웹 화면(SSE·위젯 렌더러, `rules/assistant.md` 의 클라이언트 계약), 첫 주 비용 확인(관리자 `GET usage`). 그 전: 행사 유형 테이블(V18~V20)은 2026-12-20 09:27 KST 운영 배포를 마쳤다(#220). 서퍼가 11:31 에 인턴십·수련 유형을 만들고 진행 중 행사 34건의 유형을 고쳤다. 웹·앱 반영은 아래 2026-12-20 행사 유형 항목의 "운영 반영". 그 전: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 — #213 으로 2026-12-20 04:29 KST main 에 바로 내보냄. 운영 모니터링 설정(포트·promtail)은 아래 2026-12-20 항목의 "운영 반영". 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
+ **진행 중인 작업**: 이메일 저장 중단(마이그레이션·env 없음, 예전에 저장한 값은 그대로 있음). 아래 2026-12-25 항목. 그 전: 구독·북마크가 있는 회원의 탈퇴가 409 로 실패하던 문제(마이그레이션·env 없음). 아래 2026-12-25 항목. 그 전: 병원 공고의 등록일이 추정값인지 알려 주는 `postedAtEstimated`(Linear P-21, V24, env 없음. 서퍼 쪽 변경과 순서 상관없이 배포해도 된다). 아래 2026-12-24 항목. 그 전: 채용공고를 기관 종류·경력·근무로 거르는 조건(Linear P-24, V23, env 없음). 아래 2026-12-24 항목. 배포하면 첫 동기화가 시작될 때 진행 중인 공고의 특징을 채운다. 그 전: 조건에 맞는 채용공고 개수 API `GET /api/v1/job-postings/count`(Linear P-23, 마이그레이션·env 없음). 아래 2026-12-24 항목. 그 전: 채용 파트타임 필터에 고용24 시간선택제 포함(Linear P-22). 그 전: 채용 지역 필터의 전남광주통합특별시 코드(12xxx) 처리. 그 전: AI 비서 위젯 입력·실시간 알림(V22, 브랜치 `claude/assistant-live-sync`) — 퀴즈 답·입력칸 값을 위젯마다 저장해 다른 기기에 바로 알리고, 다음 질문 앞에 `[위젯 입력]` 으로 붙인다. 아래 2026-12-22 항목. 그 전: AI 비서 서버(`domain.assistant`, V21)를 2026-12-22 01:43 KST 운영에 켠 채로 배포했다(#229 → #230). 운영 `.env` 에 키·솔트·`ASSISTANT_ENABLED=true` 를 먼저 넣고 CD 한 번으로 올렸다. 자세한 것은 아래 2026-12-20 AI 비서 항목의 "운영 배포". 다음: 앱·웹 화면(SSE·위젯 렌더러, `rules/assistant.md` 의 클라이언트 계약), 첫 주 비용 확인(관리자 `GET usage`). 그 전: 행사 유형 테이블(V18~V20)은 2026-12-20 09:27 KST 운영 배포를 마쳤다(#220). 서퍼가 11:31 에 인턴십·수련 유형을 만들고 진행 중 행사 34건의 유형을 고쳤다. 웹·앱 반영은 아래 2026-12-20 행사 유형 항목의 "운영 반영". 그 전: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 — #213 으로 2026-12-20 04:29 KST main 에 바로 내보냄. 운영 모니터링 설정(포트·promtail)은 아래 2026-12-20 항목의 "운영 반영". 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
@@ -17,6 +17,31 @@
  **신규 의존성**: quickjs4j-core 0.2.0 (AI 비서 스크립트 샌드박스, QuickJS→WASM→JVM 바이트코드, 네이티브 없음). 이전: jsoup 1.24.1 (VMS 모집글 페이지 읽기)
  **신규 env**: AI 비서 `ASSISTANT_ENABLED`, `OPENGATEWAY_API_KEY`, `ASSISTANT_USER_ID_SALT` (+ 선택 `OPENGATEWAY_BASE_URL`, `ASSISTANT_MODEL`, `ASSISTANT_FALLBACK_MODELS`, `ASSISTANT_REASONING_EFFORT`, `ASSISTANT_DAILY_MESSAGES`, `ASSISTANT_NEW_USER_DAILY_MESSAGES`, `ASSISTANT_DAILY_COST_PER_USER_USD`, `ASSISTANT_GLOBAL_DAILY_COST_USD`, `ASSISTANT_GLOBAL_MONTHLY_COST_USD`). 이전: `V1365_SERVICE_KEY`, `VMS_SERVICE_KEY` (공공데이터포털 일반 인증키 Decoding. 비어 있으면 그 출처 수집을 건너뛴다. 지금은 개발 계정 키 하나를 둘 다에 쓴다). 이전: `JUSO_SEARCH_KEY`·`JUSO_COORD_KEY` (#196)
  **신규 마이그레이션**: V24 `job_postings.posted_at_estimated` (BIT NOT NULL DEFAULT 0). 이전: V23 `job_postings` 에 `facility_type`·`career_bits`·`shift_bits` (NULL 허용). 이전: V22 AI 비서 위젯 입력 (`assistant_widget_inputs` 새 테이블, `assistant_turns.widget_note` NULL 열). 이전: V21 AI 비서 (`assistant_*` 7개 새 테이블, 기존 테이블 변경 없음). 이전: V18 `event_types` (기본 유형 11개) + `events.event_type` ENUM→VARCHAR(30) NOT NULL·외래키, `subscriptions.event_type` 외래키. V17 `admin_login_failures` (관리자 비밀번호 실패). V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+
+## 2026-12-25 (이메일 저장 중단)
+
+**분류**: refactor
+
+### 작업 내용
+- 이메일을 쓰는 기능이 없고, 2026-02-10 `cb7ca10` 뒤로 이메일이 없는 토큰으로 가입한 회원은 빈 값으로 저장되고 있었다. 이제 토큰의 이메일을 읽지 않고 `users.email` 도 매핑하지 않는다. 새 가입자는 NULL
+- 사용자 응답의 `email` 은 항상 빈 문자열, 관리자 목록 응답에서는 뺐다
+- 이름 없이 가입하면 닉네임을 이메일 앞부분으로 짓던 것을 `사용자` + 임의의 여섯 자리 숫자로 바꿨다
+
+### 기술적 결정
+- **예전에 저장한 이메일은 지우지 않았다**: 되돌릴 수 없고, 먼저 정할 것이 있다. 이메일 앞부분이 닉네임이 된 회원은 이메일과 견줘야 찾을 수 있고, 카카오로 가입한 11명은 지금 로그인할 수 없어 따로 안내하려면 이메일이 있어야 한다
+- **사용자 응답의 `email` 필드는 남긴다**: 배포된 앱은 필드가 없거나 null 이면 "?" 를 보여 준다. 관리자 목록을 읽는 서퍼는 없으면 "-" 로 보여 주므로 뺐다
+- **닉네임 번호는 차례가 아니라 임의로**: `사용자1`, `사용자2` 로 붙이면 가입할 때마다 쓰는 번호를 처음부터 모두 조회한다
+- **이메일이 필요해지면** Firebase Admin SDK 로 `users.provider_id` 의 계정을 찾는다. Firebase 에는 계속 저장된다
+
+### 검증
+- `AuthControllerIntegrationTest`(새 가입자 응답의 `email` 이 빈 문자열), `UserControllerIntegrationTest`, `UserServiceUnitTest`(이름 없는 가입)
+- 운영 스키마의 MySQL 8.0 에서 확인: 새 가입자의 `users.email` 은 NULL, 이메일이 저장돼 있던 회원은 닉네임을 바꿔도 값이 그대로
+- 전체 테스트(JDK 17, Linux x64)에서 `JobTraitReaderTest` 의 "이상하게 긴 글도 오래 붙잡지 않는다" 하나가 실패한다. 이 변경 전부터 있던 문제다. "월~" 을 3,000자 되풀이한 글에서 `HoursText.saysMore` 의 정규식이 스택 1MB(Linux x64 기본값)를 넘긴다. 2MB 면 통과한다. `Test` 워크플로는 main 으로 가는 PR 에서만 돌아 아직 드러나지 않았고, 다음 배포 PR 에서 실패할 수 있다
+
+### 남은 일
+- 예전에 저장한 이메일을 지울지 정한다. 지운 뒤에 `users.email` 컬럼을 없앤다
+- 개인정보처리방침(웹 `/privacy`): 예전 이메일까지 지운 뒤에 "이메일은 로그인을 맡은 Firebase 에만 저장된다"고 고칠 수 있다. 수집하지 않는다고 쓰면 안 된다
+- 위의 `JobTraitReaderTest` 실패를 배포 PR 전에 고친다
 
 ## 2026-12-25 (구독·북마크가 있는 회원의 탈퇴가 409 로 실패하던 문제)
 

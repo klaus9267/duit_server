@@ -47,7 +47,7 @@ class AuthService(
         var createUserElapsed = 0L
         val user = existingUser ?: run {
             val createStart = System.currentTimeMillis()
-            val newUser = userService.createUser(providerType, token.uid, token.email, token.name)
+            val newUser = userService.createUser(providerType, token.uid, token.name)
             createUserElapsed = System.currentTimeMillis() - createStart
             newUser
         }

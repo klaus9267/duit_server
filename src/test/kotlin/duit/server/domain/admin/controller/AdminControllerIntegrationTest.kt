@@ -31,8 +31,8 @@ class AdminControllerIntegrationTest : IntegrationTestSupport() {
 
     @BeforeEach
     fun setUp() {
-        firstAdminUser = TestFixtures.user(nickname = "첫관리자", providerId = "admin-p1", email = "first@example.com")
-        secondAdminUser = TestFixtures.user(nickname = "둘째관리자", providerId = "admin-p2", email = null)
+        firstAdminUser = TestFixtures.user(nickname = "첫관리자", providerId = "admin-p1")
+        secondAdminUser = TestFixtures.user(nickname = "둘째관리자", providerId = "admin-p2")
         normalUser = TestFixtures.user(nickname = "일반유저", providerId = "normal-p")
         listOf(firstAdminUser, secondAdminUser, normalUser).forEach(entityManager::persist)
 
@@ -80,10 +80,9 @@ class AdminControllerIntegrationTest : IntegrationTestSupport() {
                     .andExpect(jsonPath("$.content[0].adminId").value("second-admin"))
                     .andExpect(jsonPath("$.content[0].userId").value(secondAdminUser.id!!.toInt()))
                     .andExpect(jsonPath("$.content[0].nickname").value("둘째관리자"))
-                    .andExpect(jsonPath("$.content[0].email").doesNotExist())
                     .andExpect(jsonPath("$.content[0].createdAt").isString)
                     .andExpect(jsonPath("$.content[1].id").value(firstAdmin.id!!.toInt()))
-                    .andExpect(jsonPath("$.content[1].email").value("first@example.com"))
+                    .andExpect(jsonPath("$.content[1].nickname").value("첫관리자"))
                     .andExpect(jsonPath("$.pageInfo.totalElements").value(2))
             }
 

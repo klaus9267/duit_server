@@ -33,7 +33,7 @@ class AlarmControllerIntegrationTest : IntegrationTestSupport() {
         user = TestFixtures.user(nickname = "알람유저", providerId = "alarm-provider")
         entityManager.persist(user)
 
-        otherUser = TestFixtures.user(nickname = "다른유저", providerId = "other-provider", email = "other@example.com")
+        otherUser = TestFixtures.user(nickname = "다른유저", providerId = "other-provider")
         entityManager.persist(otherUser)
 
         host = TestFixtures.host(name = "알람테스트주최")

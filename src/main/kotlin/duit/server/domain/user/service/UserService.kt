@@ -19,6 +19,7 @@ import duit.server.domain.user.repository.UserRepository
 import duit.server.infrastructure.external.firebase.FirebaseUtil
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import kotlin.random.Random
 
 @Service
 @Transactional(readOnly = true)
@@ -34,17 +35,17 @@ class UserService(
 ) {
 
     @Transactional
-    fun createUser(providerType: ProviderType, uid: String, email: String?, name: String?): User {
+    fun createUser(providerType: ProviderType, uid: String, name: String?): User {
         val newUser = User(
-            email = email ?: "",
-            nickname = generateNickname(
-                name ?: email?.substringBefore("@") ?: "사용자"
-            ),
+            nickname = generateNickname(name ?: anonymousName()),
             providerType = providerType,
             providerId = uid
         )
         return userRepository.save(newUser)
     }
+
+    // 소셜 계정에서 이름을 받지 못한 가입자. 번호를 차례로 붙이면 가입할 때마다 앞 번호를 모두 조회하므로 임의로 고른다
+    private fun anonymousName(): String = "사용자${Random.nextInt(100_000, 1_000_000)}"
 
     private fun generateNickname(baseName: String): String {
         var nickname = baseName

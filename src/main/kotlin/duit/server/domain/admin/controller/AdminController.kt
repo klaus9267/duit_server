@@ -28,7 +28,7 @@ class AdminController(
     @GetMapping
     @Operation(
         summary = "관리자 목록 조회 (관리자)",
-        description = "관리자로 등록된 사용자를 페이징하여 조회합니다. 관리자 ID, 사용자 ID, 닉네임, 이메일, 등록 일시를 포함합니다."
+        description = "관리자로 등록된 사용자를 페이징하여 조회합니다. 관리자 ID, 사용자 ID, 닉네임, 등록 일시를 포함합니다."
     )
     @RequireAdmin
     @ResponseStatus(HttpStatus.OK)

@@ -590,7 +590,7 @@ class AssistantConversationIntegrationTest : IntegrationTestSupport() {
     }
 
     private fun newUser(name: String): Long = transactionTemplate.execute {
-        TestFixtures.user(email = "$name@assistant.test", nickname = name, providerId = "assistant-$name-${System.nanoTime()}")
+        TestFixtures.user(nickname = name, providerId = "assistant-$name-${System.nanoTime()}")
             .also(entityManager::persist).id!!
     }!!.also(userIds::add)
 

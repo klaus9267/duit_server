@@ -64,7 +64,6 @@ class AlarmServiceIntegrationTest : IntegrationTestSupport() {
 
         val user2 = TestFixtures.user(
             nickname = "유저2",
-            email = "user2@example.com",
             providerId = "p2",
             deviceToken = "token-2",
             alarmSettings = alarmSettings,
@@ -73,7 +72,6 @@ class AlarmServiceIntegrationTest : IntegrationTestSupport() {
 
         val user3 = TestFixtures.user(
             nickname = "유저3",
-            email = "user3@example.com",
             providerId = "p3",
             deviceToken = "token-3",
             alarmSettings = alarmSettings,
@@ -148,7 +146,6 @@ class AlarmServiceIntegrationTest : IntegrationTestSupport() {
         fun `디바이스 토큰 없으면 알람 생성 대상 제외`() {
             val tokenlessUser = TestFixtures.user(
                 nickname = "토큰없는유저",
-                email = "tokenless@example.com",
                 providerId = "p4",
                 alarmSettings = AlarmSettings(push = true, bookmark = true, calendar = false, marketing = false),
             )
@@ -234,7 +231,7 @@ class AlarmServiceIntegrationTest : IntegrationTestSupport() {
                 val alarmSettings = AlarmSettings(push = true, bookmark = true, calendar = false, marketing = false)
 
                 val u1 = TestFixtures.user(nickname = "동시성유저1", providerId = "cp1", deviceToken = "ct1", alarmSettings = alarmSettings)
-                val u2 = TestFixtures.user(nickname = "동시성유저2", email = "c2@test.com", providerId = "cp2", deviceToken = "ct2", alarmSettings = alarmSettings)
+                val u2 = TestFixtures.user(nickname = "동시성유저2", providerId = "cp2", deviceToken = "ct2", alarmSettings = alarmSettings)
                 entityManager.persist(u1)
                 entityManager.persist(u2)
 
