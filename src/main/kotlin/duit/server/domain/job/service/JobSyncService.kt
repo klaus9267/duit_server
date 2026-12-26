@@ -1,6 +1,7 @@
 package duit.server.domain.job.service
 
 import duit.server.domain.deadline.service.PostingChangeNotificationService
+import duit.server.domain.jobapplication.service.JobApplicationFollower
 import duit.server.infrastructure.external.discord.DiscordService
 import duit.server.infrastructure.external.job.JobFetcher
 import org.slf4j.LoggerFactory
@@ -21,6 +22,7 @@ class JobSyncService(
     fetchers: List<JobFetcher>,
     private val jobSyncWriter: JobSyncWriter,
     private val postingChangeNotificationService: PostingChangeNotificationService,
+    private val jobApplicationFollower: JobApplicationFollower,
     private val discordService: DiscordService,
 ) {
     companion object {
@@ -48,6 +50,9 @@ class JobSyncService(
 
         runCatching { postingChangeNotificationService.notifyJobPostingsChanged(outcomes.flatMap(JobSyncOutcome::changes)) }
             .onFailure { report("JOB_SYNC_CHANGE_NOTIFY_ERROR", "JobSync/change-notify", it) }
+
+        runCatching { jobApplicationFollower.followPostings() }
+            .onFailure { report("JOB_SYNC_APPLICATION_ERROR", "JobSync/applications", it) }
     }
 
     // 배포 직후와 자정에도 도는 동기화의 맨 앞에서 해, 몇 분 걸리는 수집을 기다리지 않고 새 규칙과 새 날짜를 반영한다

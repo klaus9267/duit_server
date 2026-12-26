@@ -9,13 +9,16 @@ import duit.server.domain.duty.entity.DutyDayId
 import duit.server.domain.duty.repository.DutyDayRepository
 import duit.server.domain.sync.service.SyncLedger
 import duit.server.domain.sync.service.SyncPushNotifier
+import duit.server.domain.user.entity.User
 import duit.server.support.CommittedIntegrationTestSupport
 import io.mockk.verify
+import jakarta.persistence.EntityNotFoundException
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
@@ -366,6 +369,13 @@ class SyncIntegrationTest : CommittedIntegrationTestSupport() {
 
             assertThat(response["conflicts"]).isEmpty()
             assertThat(response["changes"]["dutyDays"].single()["value"]["typeId"].textValue()).isEqualTo("E")
+        }
+
+        @Test
+        fun `그사이 탈퇴한 사람이면 고치지 않고 알린다`() {
+            transactionTemplate.executeWithoutResult { entityManager.remove(entityManager.find(User::class.java, userId)) }
+
+            assertThrows<EntityNotFoundException> { fillRoster("D") }
         }
 
         /** 병동 근무표가 바뀐 것처럼 서버가 그날을 채운다 */

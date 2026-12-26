@@ -36,7 +36,11 @@ data class AlarmResponseV2(
     @field:Schema(description = "알림함에 보여 줄 내용", example = "2027년 상반기 신규간호사 채용 · 12월 30일까지", nullable = true)
     val body: String?,
 
-    @field:Schema(description = "대상이 없는 알람을 눌렀을 때 앱에서 열 곳", nullable = true)
+    @field:Schema(
+        description = "눌렀을 때 앱에서 열 곳. 있으면 target 이 있어도 이곳을 연다 (지원 일정, 친구, 병동)",
+        example = "/job-applications/42",
+        nullable = true,
+    )
     val link: String?,
 
     @field:Schema(description = "읽음 여부", example = "false")

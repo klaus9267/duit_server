@@ -28,6 +28,12 @@ enum class AlarmType {
     JOB_CHANGED,                    // 채용공고의 마감이나 지원 자격
     EVENT_CHANGED,                  // 행사의 모집 마감일
 
+    // 지원 일정에 넣은 채용공고. 누르면 Alarm.link 의 지원 일정이 열린다
+    JOB_DOCUMENT_RESULT,            // 오늘 서류 발표
+    JOB_INTERVIEW,                  // 내일 면접
+    JOB_FINAL_RESULT,               // 오늘 최종 발표
+    JOB_APPLICATION_CHANGED,        // 공고에 발표·면접 날짜가 새로 나오거나 바뀜
+
     // 친구 (글 알람)
     FRIEND_REQUEST,                 // 친구 요청을 받음
     FRIEND_ADDED,                   // 상대가 받아 주어 친구가 됨

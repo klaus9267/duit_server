@@ -19,6 +19,7 @@ import duit.server.domain.sync.entity.SyncValue
 import duit.server.domain.sync.entity.SyncedRow
 import duit.server.domain.sync.repository.SyncStateRepository
 import jakarta.persistence.EntityNotFoundException
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.data.domain.Limit
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
@@ -77,6 +78,8 @@ class SyncLedger(
     /**
      * 기기가 아니라 서버가 그 사람의 값을 고친다. [action] 이 고친 줄마다 [SyncEdit.mark] 를 부르면 모든 기기에 알린다.
      * 그 사람을 잠근 뒤에 읽은 것만 믿을 수 있으므로 트랜잭션 밖에서 부르고, 읽는 일도 [action] 안에서 한다
+     *
+     * @throws EntityNotFoundException 그사이 탈퇴했다
      */
     @Transactional
     fun edit(userId: Long, now: Long = System.currentTimeMillis(), action: (SyncEdit) -> Unit) {
@@ -86,11 +89,12 @@ class SyncLedger(
         if (state.revision > revisionBefore) runAfterCommit { syncPushNotifier.changed(userId, deviceId = null) }
     }
 
-    private fun lock(userId: Long, now: Long): SyncState {
+    private fun lock(userId: Long, now: Long): SyncState = try {
         syncStateRepository.insertIfAbsent(userId, epoch = now)
-        return syncStateRepository.findForUpdate(userId)
-            ?: throw EntityNotFoundException("사용자를 찾을 수 없습니다: $userId") // 그사이 탈퇴했다
-    }
+        syncStateRepository.findForUpdate(userId)
+    } catch (_: DataIntegrityViolationException) {
+        null
+    } ?: throw EntityNotFoundException("사용자를 찾을 수 없습니다: $userId") // 그사이 탈퇴했다
 
     /** 이 기기가 받은 마지막 번호. 이 번호들로 셀 수 없는 cursor 면 null 이고, 처음부터 다시 준다 */
     private fun SyncState.seenBy(cursor: SyncCursor?): Long? =

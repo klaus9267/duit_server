@@ -33,6 +33,8 @@ import duit.server.domain.host.entity.Host
 import duit.server.domain.image.entity.PrivateImage
 import duit.server.domain.image.entity.PrivateImageId
 import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.jobapplication.entity.JobApplication
+import duit.server.domain.jobapplication.entity.JobApplicationId
 import duit.server.domain.meetup.entity.Meetup
 import duit.server.domain.meetup.entity.MeetupGuest
 import duit.server.domain.meetup.entity.MeetupPlan
@@ -151,6 +153,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
                 SyncDocument(SyncDocumentId(member.id!!, "dutyMonths", "2026-12"), member),
                 DutyType(DutyTypeId(member.id!!, "D"), member),
                 DutyDay(DutyDayId(member.id!!, LocalDate.of(2026, 12, 26)), member),
+                JobApplication(JobApplicationId(member.id!!, jobPosting.id!!), member, postingSchedule = null),
                 PrivateImage(PrivateImageId(member.id!!, "a".repeat(64)), member, ByteArray(1), now),
                 PublicProfile(user = member),
                 *friendships.toTypedArray(),
@@ -297,7 +300,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
         private const val UID = "withdraw-uid"
         private val OWNED_ENTITIES = listOf(
             "Admin", "Bookmark", "Alarm", "UserDeviceToken", "JobBookmark", "CompanyBookmark", "Subscription", "AssistantThread",
-            "LoginDevice", "DeadlineAlarmSettings", "SyncState", "SyncDocument", "DutyType", "DutyDay", "PrivateImage",
+            "LoginDevice", "DeadlineAlarmSettings", "SyncState", "SyncDocument", "DutyType", "DutyDay", "JobApplication", "PrivateImage",
             "PublicProfile", "Friendship", "FriendGroup", "FriendLink", "UserBlock", "NearbyPerson", "NearbyPress",
             "Meetup", "DutyLink", "WardMember", "WardJoinRequest", "WardRosterFill", "DiaryVault", "DiaryEntry", "DiaryPhoto",
         )

@@ -3,6 +3,7 @@ package duit.server.domain.job.service
 import duit.server.domain.deadline.service.PostingChangeNotificationService
 import duit.server.domain.job.dto.JobPostingChange
 import duit.server.domain.job.entity.SourceType
+import duit.server.domain.jobapplication.service.JobApplicationFollower
 import duit.server.infrastructure.external.discord.DiscordService
 import duit.server.infrastructure.external.job.JobFetcher
 import duit.server.infrastructure.external.job.dto.JobFetchBatch
@@ -21,6 +22,7 @@ class JobSyncServiceTest {
     private lateinit var alioFetcher: JobFetcher
     private lateinit var writer: JobSyncWriter
     private lateinit var postingChangeNotificationService: PostingChangeNotificationService
+    private lateinit var jobApplicationFollower: JobApplicationFollower
     private lateinit var discordService: DiscordService
     private lateinit var syncService: JobSyncService
 
@@ -33,6 +35,7 @@ class JobSyncServiceTest {
         alioFetcher = mockk { every { sourceType } returns SourceType.ALIO }
         writer = mockk(relaxed = true)
         postingChangeNotificationService = mockk(relaxed = true)
+        jobApplicationFollower = mockk(relaxed = true)
         discordService = mockk(relaxed = true)
 
         every { work24Fetcher.fetchAll() } returns work24Batch
@@ -42,7 +45,9 @@ class JobSyncServiceTest {
         every { writer.refreshDuplicates() } returns mapOf(3L to 1L)
 
         // 주입 순서와 상관없이 고용24부터 반영하는지 보려고 잡알리오를 먼저 넣는다
-        syncService = JobSyncService(listOf(alioFetcher, work24Fetcher), writer, postingChangeNotificationService, discordService)
+        syncService = JobSyncService(
+            listOf(alioFetcher, work24Fetcher), writer, postingChangeNotificationService, jobApplicationFollower, discordService,
+        )
     }
 
     private fun changeOf(jobPostingId: Long) = JobPostingChange(jobPostingId, deadline = null, requirementsChanged = true)
@@ -58,6 +63,7 @@ class JobSyncServiceTest {
             writer.notifyCreated(listOf(1L, 2L, 3L), mapOf(3L to 1L))
             // 겹친 공고는 출처를 모두 반영해야 가릴 수 있어 한 번에 넘긴다
             postingChangeNotificationService.notifyJobPostingsChanged(listOf(changeOf(11L), changeOf(12L)))
+            jobApplicationFollower.followPostings(any())
         }
         verify(exactly = 0) { discordService.sendServerErrorNotification(any(), any(), any(), any(), any()) }
     }
@@ -149,16 +155,34 @@ class JobSyncServiceTest {
     }
 
     @Test
-    fun `바뀐 공고 알림이 실패하면 알리고 동기화는 끝낸다`() {
+    fun `바뀐 공고 알림이 실패하면 알리고 지원 일정은 맞춘다`() {
         every { postingChangeNotificationService.notifyJobPostingsChanged(any()) } throws IllegalStateException("change failed")
 
         syncService.syncAll()
 
+        verify(exactly = 1) { jobApplicationFollower.followPostings(any()) }
         verify(exactly = 1) {
             discordService.sendServerErrorNotification(
                 errorCode = "JOB_SYNC_CHANGE_NOTIFY_ERROR",
                 message = "change failed",
                 path = "JobSync/change-notify",
+                timestamp = any(),
+                exception = any(),
+            )
+        }
+    }
+
+    @Test
+    fun `지원 일정을 맞추지 못하면 알리고 동기화는 끝낸다`() {
+        every { jobApplicationFollower.followPostings(any()) } throws IllegalStateException("applications failed")
+
+        syncService.syncAll()
+
+        verify(exactly = 1) {
+            discordService.sendServerErrorNotification(
+                errorCode = "JOB_SYNC_APPLICATION_ERROR",
+                message = "applications failed",
+                path = "JobSync/applications",
                 timestamp = any(),
                 exception = any(),
             )
