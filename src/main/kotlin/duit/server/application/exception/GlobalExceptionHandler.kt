@@ -1,5 +1,7 @@
 package duit.server.application.exception
 
+import com.fasterxml.jackson.core.JsonProcessingException
+import com.fasterxml.jackson.databind.JsonMappingException
 import duit.server.application.common.ErrorCode
 import duit.server.domain.common.dto.ErrorResponse
 import duit.server.domain.common.dto.FieldError
@@ -185,7 +187,7 @@ class GlobalExceptionHandler(
             path = request.requestURI,
         )
         
-        log.warn("Validation failed for request: {} - {}", request.requestURI, ex.message)
+        log.warn("Validation failed for request: {} - {}", request.requestURI, reasonsOf(fieldErrors))
         return ResponseEntity.badRequest().body(errorResponse)
     }
     
@@ -220,7 +222,7 @@ class GlobalExceptionHandler(
             path = request.requestURI,
         )
         
-        log.warn("Binding failed for request: {} - {}", request.requestURI, ex.message)
+        log.warn("Binding failed for request: {} - {}", request.requestURI, reasonsOf(fieldErrors))
         return ResponseEntity.badRequest().body(errorResponse)
     }
 
@@ -311,6 +313,15 @@ class GlobalExceptionHandler(
         )
     }
     
+    // 거절한 까닭만 로그에 남긴다. 예외 메시지에는 사용자가 보낸 글(메모, 이름)이 섞여 있다
+    private fun reasonsOf(fieldErrors: List<FieldError>): String = fieldErrors.joinToString { "${it.field}: ${it.message}" }
+
+    private fun reasonOf(ex: Exception): String? = when (val cause = ex.cause) {
+        is JsonMappingException -> "${cause.javaClass.simpleName} ${cause.path.joinToString(".") { it.fieldName ?: "[${it.index}]" }}"
+        is JsonProcessingException -> cause.javaClass.simpleName
+        else -> ex.message
+    }
+
     private fun buildErrorResponse(
         errorCode: ErrorCode,
         message: String?,
@@ -328,7 +339,7 @@ class GlobalExceptionHandler(
         when (errorCode.httpStatus.value()) {
             404 -> log.info("Not found: {}", request.requestURI)
             401, 403 -> log.info("Access denied: {} - {}", request.requestURI, errorCode.name)
-            in 400..499 -> log.warn("Client error: {} - {}", request.requestURI, ex.message)
+            in 400..499 -> log.warn("Client error: {} - {}", request.requestURI, reasonOf(ex))
             in 500..599 -> {
                 log.error("Server error: {} - {}", request.requestURI, ex.message, ex)
 
