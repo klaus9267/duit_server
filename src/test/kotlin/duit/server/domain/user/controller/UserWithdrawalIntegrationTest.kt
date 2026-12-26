@@ -14,6 +14,8 @@ import duit.server.domain.duty.entity.DutyType
 import duit.server.domain.duty.entity.DutyTypeId
 import duit.server.domain.event.entity.Event
 import duit.server.domain.host.entity.Host
+import duit.server.domain.image.entity.PrivateImage
+import duit.server.domain.image.entity.PrivateImageId
 import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.subscription.entity.Subscription
 import duit.server.domain.subscription.entity.SubscriptionType
@@ -106,6 +108,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
                 SyncDocument(SyncDocumentId(member.id!!, "dutyMonths", "2026-12"), member),
                 DutyType(DutyTypeId(member.id!!, "D"), member),
                 DutyDay(DutyDayId(member.id!!, LocalDate.of(2026, 12, 26)), member),
+                PrivateImage(PrivateImageId(member.id!!, "a".repeat(64)), member, ByteArray(1), LocalDateTime.now()),
             ).forEach(entityManager::persist)
             member.deviceTokens.single().loginDevice = loginDevice
         }
@@ -229,7 +232,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
         private const val UID = "withdraw-uid"
         private val OWNED_ENTITIES = listOf(
             "Admin", "Bookmark", "Alarm", "UserDeviceToken", "JobBookmark", "CompanyBookmark", "Subscription", "AssistantThread",
-            "LoginDevice", "DeadlineAlarmSettings", "SyncState", "SyncDocument", "DutyType", "DutyDay",
+            "LoginDevice", "DeadlineAlarmSettings", "SyncState", "SyncDocument", "DutyType", "DutyDay", "PrivateImage",
         )
     }
 }

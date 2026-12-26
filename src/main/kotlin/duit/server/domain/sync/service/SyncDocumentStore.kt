@@ -1,18 +1,22 @@
 package duit.server.domain.sync.service
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import duit.server.domain.image.repository.PrivateImageRepository
 import duit.server.domain.sync.entity.SyncDocument
 import duit.server.domain.sync.entity.SyncDocumentId
+import duit.server.domain.sync.entity.SyncImageValue
 import duit.server.domain.sync.entity.SyncValue
 import duit.server.domain.sync.repository.SyncDocumentRepository
 import duit.server.domain.user.entity.User
 import org.springframework.data.domain.Limit
 import org.springframework.stereotype.Component
+import java.time.LocalDateTime
 
 @Component
 class SyncDocumentStore(
     types: List<SyncDocumentType<*>>,
     private val syncDocumentRepository: SyncDocumentRepository,
+    private val privateImageRepository: PrivateImageRepository,
     private val objectMapper: ObjectMapper,
 ) : SyncStore<SyncValue, SyncDocument> {
 
@@ -20,6 +24,10 @@ class SyncDocumentStore(
 
     override val collections: Set<String>
         get() = types.keys
+
+    /** 그림을 곁들이는 종류 */
+    val imageCollections: Set<String> =
+        types.filter { SyncImageValue::class.java.isAssignableFrom(it.valueType) }.mapTo(HashSet()) { it.collection }
 
     override fun valueType(collection: String): Class<out SyncValue> = types.getValue(collection).valueType
 
@@ -39,5 +47,12 @@ class SyncDocumentStore(
 
     override fun write(row: SyncDocument, value: SyncValue?) {
         row.body = value?.let(objectMapper::writeValueAsString) ?: SyncDocument.EMPTY_BODY
+        changeImage(row, (value as? SyncImageValue)?.image)
+    }
+
+    private fun changeImage(row: SyncDocument, image: String?) {
+        if (image == row.imageHash) return
+        privateImageRepository.touch(row.getId().userId, listOfNotNull(row.imageHash, image), LocalDateTime.now())
+        row.imageHash = image
     }
 }
