@@ -9,14 +9,42 @@
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
  **마지막 작업일**: 2026-12-27
- **진행 중인 작업**: 근무 공간 서버. 마감 알림(V26, env 없음)까지 했고 다음은 근무표를 기기끼리 맞추는 API. 아래 2026-12-27 항목. 그 전: 기기별 로그인(V25). 아래 2026-12-26 항목. 그 전: 채용 공고를 낸 곳을 사용자에게 "회사"라고 부르지 않기(마이그레이션·env 없음). 아래 2026-12-26 항목. 그 전: 같은 말이 길게 되풀이된 공고 글에서 정규식이 스택을 넘기던 문제(마이그레이션·env 없음). 아래 2026-12-25 항목. 그 전: 이메일 저장 중단(마이그레이션·env 없음, 예전에 저장한 값은 그대로 있음). 아래 2026-12-25 항목. 그 전: 구독·북마크가 있는 회원의 탈퇴가 409 로 실패하던 문제(마이그레이션·env 없음). 아래 2026-12-25 항목. 그 전: 병원 공고의 등록일이 추정값인지 알려 주는 `postedAtEstimated`(Linear P-21, V24, env 없음. 서퍼 쪽 변경과 순서 상관없이 배포해도 된다). 아래 2026-12-24 항목. 그 전: 채용공고를 기관 종류·경력·근무로 거르는 조건(Linear P-24, V23, env 없음). 아래 2026-12-24 항목. 배포하면 첫 동기화가 시작될 때 진행 중인 공고의 특징을 채운다. 그 전: 조건에 맞는 채용공고 개수 API `GET /api/v1/job-postings/count`(Linear P-23, 마이그레이션·env 없음). 아래 2026-12-24 항목. 그 전: 채용 파트타임 필터에 고용24 시간선택제 포함(Linear P-22). 그 전: 채용 지역 필터의 전남광주통합특별시 코드(12xxx) 처리. 그 전: AI 비서 위젯 입력·실시간 알림(V22, 브랜치 `claude/assistant-live-sync`) — 퀴즈 답·입력칸 값을 위젯마다 저장해 다른 기기에 바로 알리고, 다음 질문 앞에 `[위젯 입력]` 으로 붙인다. 아래 2026-12-22 항목. 그 전: AI 비서 서버(`domain.assistant`, V21)를 2026-12-22 01:43 KST 운영에 켠 채로 배포했다(#229 → #230). 운영 `.env` 에 키·솔트·`ASSISTANT_ENABLED=true` 를 먼저 넣고 CD 한 번으로 올렸다. 자세한 것은 아래 2026-12-20 AI 비서 항목의 "운영 배포". 다음: 앱·웹 화면(SSE·위젯 렌더러, `rules/assistant.md` 의 클라이언트 계약), 첫 주 비용 확인(관리자 `GET usage`). 그 전: 행사 유형 테이블(V18~V20)은 2026-12-20 09:27 KST 운영 배포를 마쳤다(#220). 서퍼가 11:31 에 인턴십·수련 유형을 만들고 진행 중 행사 34건의 유형을 고쳤다. 웹·앱 반영은 아래 2026-12-20 행사 유형 항목의 "운영 반영". 그 전: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 — #213 으로 2026-12-20 04:29 KST main 에 바로 내보냄. 운영 모니터링 설정(포트·promtail)은 아래 2026-12-20 항목의 "운영 반영". 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
+ **진행 중인 작업**: 근무 공간 서버 (규칙과 앱과의 약속은 `rules/duty-space.md`). 기기별 로그인(V25), 마감 알림(V26), 기기끼리 맞추기와 근무표·공휴일(V27~V29)까지 했다. 다음은 꾸민 달력과 알람 설정. 아래 2026-12-27 항목. 그 전: 채용 공고를 낸 곳을 사용자에게 "회사"라고 부르지 않기(마이그레이션·env 없음). 아래 2026-12-26 항목. 그 전: 같은 말이 길게 되풀이된 공고 글에서 정규식이 스택을 넘기던 문제(마이그레이션·env 없음). 아래 2026-12-25 항목. 그 전: 이메일 저장 중단(마이그레이션·env 없음, 예전에 저장한 값은 그대로 있음). 아래 2026-12-25 항목. 그 전: 구독·북마크가 있는 회원의 탈퇴가 409 로 실패하던 문제(마이그레이션·env 없음). 아래 2026-12-25 항목. 그 전: 병원 공고의 등록일이 추정값인지 알려 주는 `postedAtEstimated`(Linear P-21, V24, env 없음. 서퍼 쪽 변경과 순서 상관없이 배포해도 된다). 아래 2026-12-24 항목. 그 전: 채용공고를 기관 종류·경력·근무로 거르는 조건(Linear P-24, V23, env 없음). 아래 2026-12-24 항목. 배포하면 첫 동기화가 시작될 때 진행 중인 공고의 특징을 채운다. 그 전: 조건에 맞는 채용공고 개수 API `GET /api/v1/job-postings/count`(Linear P-23, 마이그레이션·env 없음). 아래 2026-12-24 항목. 그 전: 채용 파트타임 필터에 고용24 시간선택제 포함(Linear P-22). 그 전: 채용 지역 필터의 전남광주통합특별시 코드(12xxx) 처리. 그 전: AI 비서 위젯 입력·실시간 알림(V22, 브랜치 `claude/assistant-live-sync`) — 퀴즈 답·입력칸 값을 위젯마다 저장해 다른 기기에 바로 알리고, 다음 질문 앞에 `[위젯 입력]` 으로 붙인다. 아래 2026-12-22 항목. 그 전: AI 비서 서버(`domain.assistant`, V21)를 2026-12-22 01:43 KST 운영에 켠 채로 배포했다(#229 → #230). 운영 `.env` 에 키·솔트·`ASSISTANT_ENABLED=true` 를 먼저 넣고 CD 한 번으로 올렸다. 자세한 것은 아래 2026-12-20 AI 비서 항목의 "운영 배포". 다음: 앱·웹 화면(SSE·위젯 렌더러, `rules/assistant.md` 의 클라이언트 계약), 첫 주 비용 확인(관리자 `GET usage`). 그 전: 행사 유형 테이블(V18~V20)은 2026-12-20 09:27 KST 운영 배포를 마쳤다(#220). 서퍼가 11:31 에 인턴십·수련 유형을 만들고 진행 중 행사 34건의 유형을 고쳤다. 웹·앱 반영은 아래 2026-12-20 행사 유형 항목의 "운영 반영". 그 전: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 — #213 으로 2026-12-20 04:29 KST main 에 바로 내보냄. 운영 모니터링 설정(포트·promtail)은 아래 2026-12-20 항목의 "운영 반영". 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
  **브랜치**: dev
  **신규 의존성**: quickjs4j-core 0.2.0 (AI 비서 스크립트 샌드박스, QuickJS→WASM→JVM 바이트코드, 네이티브 없음). 이전: jsoup 1.24.1 (VMS 모집글 페이지 읽기)
  **신규 env**: AI 비서 `ASSISTANT_ENABLED`, `OPENGATEWAY_API_KEY`, `ASSISTANT_USER_ID_SALT` (+ 선택 `OPENGATEWAY_BASE_URL`, `ASSISTANT_MODEL`, `ASSISTANT_FALLBACK_MODELS`, `ASSISTANT_REASONING_EFFORT`, `ASSISTANT_DAILY_MESSAGES`, `ASSISTANT_NEW_USER_DAILY_MESSAGES`, `ASSISTANT_DAILY_COST_PER_USER_USD`, `ASSISTANT_GLOBAL_DAILY_COST_USD`, `ASSISTANT_GLOBAL_MONTHLY_COST_USD`). 이전: `V1365_SERVICE_KEY`, `VMS_SERVICE_KEY` (공공데이터포털 일반 인증키 Decoding. 비어 있으면 그 출처 수집을 건너뛴다. 지금은 개발 계정 키 하나를 둘 다에 쓴다). 이전: `JUSO_SEARCH_KEY`·`JUSO_COORD_KEY` (#196)
- **신규 마이그레이션**: V26 마감 알림 (`deadline_alarm_settings`·`deadline_alarm_runs` 새 테이블, `job_postings.application_start_on` 과 `alarms.title`·`body`·`link` NULL 열). 이전: V25 `login_devices` 새 테이블, `user_device_tokens.login_device_id` (NULL 허용). 이전: V24 `job_postings.posted_at_estimated` (BIT NOT NULL DEFAULT 0). 이전: V23 `job_postings` 에 `facility_type`·`career_bits`·`shift_bits` (NULL 허용). 이전: V22 AI 비서 위젯 입력 (`assistant_widget_inputs` 새 테이블, `assistant_turns.widget_note` NULL 열). 이전: V21 AI 비서 (`assistant_*` 7개 새 테이블, 기존 테이블 변경 없음). 이전: V18 `event_types` (기본 유형 11개) + `events.event_type` ENUM→VARCHAR(30) NOT NULL·외래키, `subscriptions.event_type` 외래키. V17 `admin_login_failures` (관리자 비밀번호 실패). V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+ **신규 마이그레이션**: V27 `sync_states`·`sync_documents`, V28 `duty_types`·`duty_days`, V29 `holidays`(2025~2027년 65행). 모두 새 테이블. 이전: V26 마감 알림 (`deadline_alarm_settings`·`deadline_alarm_runs` 새 테이블, `job_postings.application_start_on` 과 `alarms.title`·`body`·`link` NULL 열). 이전: V25 `login_devices` 새 테이블, `user_device_tokens.login_device_id` (NULL 허용). 이전: V24 `job_postings.posted_at_estimated` (BIT NOT NULL DEFAULT 0). 이전: V23 `job_postings` 에 `facility_type`·`career_bits`·`shift_bits` (NULL 허용). 이전: V22 AI 비서 위젯 입력 (`assistant_widget_inputs` 새 테이블, `assistant_turns.widget_note` NULL 열). 이전: V21 AI 비서 (`assistant_*` 7개 새 테이블, 기존 테이블 변경 없음). 이전: V18 `event_types` (기본 유형 11개) + `events.event_type` ENUM→VARCHAR(30) NOT NULL·외래키, `subscriptions.event_type` 외래키. V17 `admin_login_failures` (관리자 비밀번호 실패). V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+
+## 2026-12-27 (근무표를 기기끼리 맞추기)
+
+**분류**: feat
+
+### 작업 내용
+- 폰에서 바꾼 것을 보내고 다른 기기에서 바뀐 것을 받는 `POST /api/v1/sync`. 하루의 근무, 근무 종류, 달마다 적는 것(희망 오프 마감), 근무 공간 설정(역할, 첫 화면)을 맞춘다. 앞으로 꾸민 달력, 알람 설정, 지원 일정도 여기에 종류만 더한다
+- 바뀐 것이 저장되면 다른 기기의 앱을 화면에 뜨지 않는 푸시(`type=sync`)로 깨운다
+- 공휴일 `GET /api/v1/holidays`(공개)와 관리자 API. 2025~2027년이 들어 있다
+- 요청을 거절할 때 로그에 어느 칸이 왜 걸렸는지만 남긴다. 예외 메시지를 그대로 적으면 메모나 이름 같은 보낸 글이 로그에 남는다
+- 앱과의 약속은 `rules/duty-space.md`
+
+### 기술적 결정
+- **종류마다 주소를 만들지 않고 하나로**: 앱이 끊겼다 이어질 때 할 일이 요청 하나다. 순서, 겹침, 다시 보내기를 한 곳(`SyncLedger`)에서만 다룬다. 달력 옮겨 오기도 날마다의 변경으로 보낸다
+- **시각이 아니라 번호로 "그 뒤에 바뀐 것" 을 찾는다**: 회원마다 변경에 번호를 매긴다. 시각으로 찾으면 늦게 커밋된 변경을 빠뜨린다
+- **보낸 시각은 겹쳤을 때만 견준다**: 받아 본 값을 고친 것이면 기기 시계가 뒤로 가 있어도 고친 대로 남는다
+- **처음부터 다시 줄 때도 지운 것을 함께 준다**: 빼면 다른 기기에서 지운 날이 이 기기에는 남는다. 무작위 시험(`SyncConvergenceTest`)을 짜다가 찾았다
+- **받을 칸을 클래스로 적어 둔다**: JSON 을 그대로 저장하면 앱이 잘못 보낸 급여 같은 값까지 남는다
+- **푸시는 10초 조용해지면 한 번**: 근무표를 넣는 동안에는 변경이 몇 초마다 온다. 자주 깨우면 폰이 푸시를 버린다. 기다리던 것은 메모리에만 있어 서버가 갑자기 꺼지면 빠지지만, 앱이 켜질 때 스스로 받아 간다
+- **근무 종류를 지워도 내용은 남긴다**: 그 종류를 쓰던 지난 근무표가 이름과 시간을 잃지 않는다
+
+### 검증
+- `SyncConvergenceTest`: 시계가 다른 기기 셋이 무작위로 고치고, 끊기고, 응답을 잃고, 서버가 백업으로 돌아가도 마지막에는 모두 같아진다
+- `SyncLedgerMySqlTest`: 운영 스키마의 MySQL 8.0 에서 한 사람의 기기 여섯이 한꺼번에 보내도 번호가 겹치거나 빠지지 않는다
+- `SyncIntegrationTest`(겹침, 거절, 나눠 보내기, 다시 보내기), `SyncPushNotifierTest`, `HolidaySeedMigrationTest`, `RejectedRequestLogTest`
+
+### 남은 일
+- 2028년 공휴일은 월력요항이 나오면(2027년 6월쯤) 관리자 API 로 더한다
 
 ## 2026-12-27 (마감 알림)
 

@@ -29,6 +29,9 @@ api/v{version}/{resource}
 | AuthController | `api/v1/auth` | v1 | 1 | 없음 (공개) |
 | AuthControllerV2 | `api/v2/auth` | v2 | 1 | 없음 (공개) |
 | LoginDeviceController | `api/v1/devices` | v1 | 3 | 전부 |
+| SyncController | `api/v1/sync` | v1 | 1 | 전부 (기기별 로그인 토큰만) |
+| HolidayController | `api/v1/holidays` | v1 | 1 | 없음 (공개) |
+| AdminHolidayController | `api/v1/admin/holidays` | v1 | 2 | 관리자·API 키 |
 | BookmarkController | `api/v1/bookmarks` | v1 | 2 | 전부 |
 | AlarmController | `api/v1/alarms` | v1 | 7 | 전부 |
 | AlarmControllerV2 | `api/v2/alarms` | v2 | 1 | 전부 |
@@ -132,6 +135,9 @@ fun publicEndpoint() = ...
 
 - 기기 목록 `GET /api/v1/devices`(지금 기기가 맨 앞, 나머지는 최근에 연 순서), 다른 기기 로그아웃 `DELETE /api/v1/devices/{deviceId}`, 지금 기기 로그아웃 `DELETE /api/v1/devices/current`. 로그아웃하면 그 기기의 토큰·푸시·AI 비서 실시간 연결이 모두 끊긴다. 다른 기기를 로그아웃시키면 그 기기로 화면에 뜨지 않는 푸시(`type=device_signed_out`)를 보낸다
 - v1 로그인(`/api/v1/auth/social`)도 로그아웃한 기기가 쓰던 소셜 로그인이면 401 `DEVICE_SIGNED_OUT` 이다. v1 로 받은 토큰에는 기기가 없어 `/devices/current` 는 409 이고 기기 목록에도 나오지 않는다
+
+### 기기끼리 맞추기 (`POST /api/v1/sync`, 2026-12-26~)
+- 한 번에 보내고 받는다. 요청·응답, 앱이 지킬 순서, 종류별 값은 `rules/duty-space.md`
 
 ### 화면에 뜨지 않는 푸시 (`SilentPushSender`, 2026-12-26~)
 - data 의 `type` 만 보낸다 (`SilentPushType`). 폰이 절전 중이거나 앱을 강제로 껐으면 늦게 오거나 오지 않으므로, 앱이 켜질 때 스스로 확인하는 것을 앞당기는 데에만 쓴다. 꺼져 있던 폰에는 종류마다 마지막 하나만 간다

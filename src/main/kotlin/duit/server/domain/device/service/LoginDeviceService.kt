@@ -102,6 +102,11 @@ class LoginDeviceService(
             ?: throw ApiException(ErrorCode.DEVICE_SIGNED_OUT)
     }
 
+    /** 사람이 앱을 열었다. 앱이 오래 떠 있으면 다시 로그인하지 않으므로 여는 때마다 앱이 알린다 */
+    @Transactional
+    fun markOpened(deviceId: Long, now: LocalDateTime = LocalDateTime.now()) =
+        loginDeviceRepository.updateOpenedAt(deviceId, now, before = now.minusMinutes(OPENED_AT_PRECISION_MINUTES))
+
     fun findSignedOutSince(since: LocalDateTime): List<SignedOutDeviceRow> = loginDeviceRepository.findSignedOutSince(since)
 
     private fun signOut(device: LoginDevice, now: LocalDateTime) {
@@ -128,5 +133,8 @@ class LoginDeviceService(
     companion object {
         const val MAX_SIGNED_IN_DEVICES = 20
         const val MAX_SIGNED_OUT_DEVICES = 50
+
+        /** 앱을 자주 여닫아도 이보다 자주 적지 않는다 */
+        private const val OPENED_AT_PRECISION_MINUTES = 5L
     }
 }

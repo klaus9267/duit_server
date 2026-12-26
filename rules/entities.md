@@ -69,11 +69,13 @@ private val eventHosts: MutableList<EventHost> = mutableListOf()
 - N+1 방지: `@EntityGraph` 또는 `JOIN FETCH` 사용
 - 소유 측: `@ManyToOne(fetch = FetchType.LAZY)` — FK를 가진 엔티티
 - 반대 측: `mappedBy` + `cascade` + `orphanRemoval` 설정
+- **대소문자를 구분하는 짧은 값** (번호, 주소에 넣는 값, 해시): 마이그레이션에서 `COLLATE utf8mb4_bin` 을 쓴다. `CHARACTER SET ascii` 로 두면 사용자가 보낸 한글과 견줄 때 MySQL 이 빈 결과 대신 오류를 내어, 404 여야 할 요청이 500 이 된다. H2 에서는 드러나지 않으므로 `MySqlIntegrationTestSupport` 로 확인한다
 - **회원을 가리키는 `user`**: `@OnDelete(action = OnDeleteAction.CASCADE)` 를 붙이고 마이그레이션 외래키에도 `ON DELETE CASCADE` 를 쓴다. 빠뜨리면 그 행이 있는 회원은 탈퇴할 수 없다 (`UserWithdrawalIntegrationTest` 가 검사). 그 전에 만든 구독·채용공고 북마크·회사 북마크는 `UserService.withdraw` 가 먼저 지운다
 
 ### 행 잠금 (`@Lock(PESSIMISTIC_WRITE)`, 2026-12-26~)
 - **회원처럼 다른 엔티티의 id 로 찾는 잠금 조회는 `@Query` 로 직접 쓴다** (`WHERE d.user.id = :userId`). 메서드 이름으로 만든 쿼리(`findBy...UserId...`)는 `users` 를 조인하고, `FOR UPDATE` 가 회원 행까지 잠가 그 회원의 다른 insert(외래키 확인)와 서로 기다린다
 - **없으면 만들고 잠그기**: 있는지 보통 조회로 보고 → 없으면 `INSERT … ON DUPLICATE KEY UPDATE <키 컬럼> = <키 컬럼>` → 잠금 조회. `INSERT IGNORE` 는 겹친 요청들이 공유 잠금을 함께 쥔 채 잠금 조회의 배타 잠금을 서로 기다린다. 없는 행을 잠금 조회하면 빈 자리(gap)가 잠겨 다른 회원의 insert 까지 막는다
+- **잠금 뒤에 읽어야 할 것이 있으면 잠금이 트랜잭션의 첫 문장이어야 한다**: 보통 조회를 먼저 하면 그때의 스냅숏이 굳어, 잠금을 기다리는 사이에 커밋된 것이 뒤의 조회에 보이지 않는다. 없을 수도 있는 행이면 확인하지 말고 바로 `INSERT … ON DUPLICATE KEY UPDATE` 부터 한다 (`SyncStateRepository`)
 - 잠금과 동시 요청은 H2 가 아니라 `MySqlIntegrationTestSupport` 로 운영 스키마의 MySQL 에서 확인한다. 겹치는 요청은 셋 이상으로 시험한다 (둘로는 위의 교착이 드러나지 않는다)
 
 ### 불변/가변 프로퍼티
@@ -130,6 +132,11 @@ class Event(...) {
 | User | users | O (created, updated) | updateNickname(), updateSettings(), registerDeviceToken(), takeOverDeviceToken(), unregisterDeviceToken() | OneToMany(Bookmark, Alarm, UserDeviceToken), OneToOne(Admin) |
 | UserDeviceToken | user_device_tokens | O (created, updated) | markRegistered(), transferTo() | ManyToOne(User), ManyToOne(LoginDevice?, `ON DELETE SET NULL`) |
 | LoginDevice | login_devices | O (created, updated) | signIn(), signOut(), accepts() | ManyToOne(User, `ON DELETE CASCADE`). 로그인한 기기 (V25). `uk_login_devices_user_key`(user_id, device_key) = 앱이 설치될 때 만든 값으로 같은 기기를 알아본다. `session_no` = 토큰에 넣는 번호, 로그아웃하면 +1. `auth_time` = 이 기기가 쓴 소셜 로그인 시각(epoch 초). 로그아웃한 행도 남긴다. 규칙은 아래 "로그인한 기기" |
+| SyncState | sync_states | X | nextRevision() | OneToOne(User, `ON DELETE CASCADE`, PK 공유). 회원의 변경에 번호를 매기는 행 (V27). 쓰는 트랜잭션은 이 행을 가장 먼저 잠근다 |
+| SyncDocument | sync_documents | X (바꾼 시각은 `SyncStamp`) | 없음 | `SyncedRow` 상속. PK(user_id, collection, item_key). 서버가 읽지 않고 전해 주기만 하는 값 (V27) |
+| DutyType | duty_types | X (〃) | 없음 | `SyncedRow` 상속. PK(user_id, type_id), `type_id` 는 대소문자 구분. 내용은 `DutyTypeDetail` (V28) |
+| DutyDay | duty_days | X (〃) | 없음 | `SyncedRow` 상속. PK(user_id, duty_date) = 한 사람의 하루에 한 행. 내용은 `DutyDayDetail`. `type_id` 에 외래키가 없다: 앱이 하루를 종류보다 먼저 보내거나 고치지 않은 기본 종류는 보내지 않는다 (V28) |
+| Holiday | holidays | X | 없음 | 없음. PK = 날짜. V29 에 2025~2027년이 들어 있다 |
 | Host | hosts | **X (미구현)** | 없음 | OneToMany(EventHost). 행사 삭제·주최 교체 뒤 남은 행사와 구독이 없으면 삭제된다 (`HostService.deleteHostsWithoutEvents`) |
 | View | views | **X (미구현)** | 없음 | OneToOne(Event) |
 | Bookmark | bookmarks | O (created, updated) | 없음 | ManyToOne(User, Event) |
@@ -257,6 +264,12 @@ class Event(...) {
 - `users.device_token` 컬럼은 더 이상 매핑하지 않는다. 알림 발송과 테스트 푸시는 모두 `user_device_tokens` 를 쓴다 (컬럼 삭제는 배포 후 별도 마이그레이션)
 - `users.email` 컬럼도 매핑하지 않는다 (2026-12-25~). 이메일은 쓰는 곳이 없어 저장하지 않는다. 새 가입자는 NULL 이고, 그 전에 저장한 값은 그대로 남아 있다. 이메일이 필요해지면 Firebase Admin SDK 가 `users.provider_id` 로 찾아 준다
 
+## 기기끼리 맞추는 행 (`SyncedRow`, 2026-12-26~)
+
+- 회원 ID 와 앱이 정한 키가 기본 키다. 한 사람의 행이 디스크에 모여 있어 한 달을 읽을 때 몇 쪽만 읽는다. 키를 DB 가 정하지 않으므로 `Persistable` 로 새 행임을 알린다
+- `SyncStamp`(`revision`, `changed_at`, `changed_by`, `deleted`)와 `idx_<테이블>_user_revision`(user_id, revision)이 언제나 함께 있다. 지운 행도 남긴다
+- 앱과 주고받는 값은 `SyncValue` 를 구현한 `data class` 하나다. `@Embeddable` 이면 칸으로, 아니면 `sync_documents.body` 에 JSON 으로 저장한다. 새 종류를 더하는 순서는 `rules/duty-space.md`
+
 ## 로그인한 기기 (`LoginDevice`, 2026-12-26~)
 
 - 같은 사람이 같은 기기로 다시 로그인하면 같은 행을 쓴다. 앱을 지웠다 깔면 새 기기다
@@ -269,6 +282,7 @@ class Event(...) {
 | Enum | 값 | 사용처 |
 |------|---|-------|
 | DevicePlatform | IPHONE, IPAD, ANDROID_PHONE, ANDROID_TABLET, WEB | LoginDevice.platform |
+| DutyKind | DAY, EVENING, NIGHT, EDUCATION, OFF, LEAVE, CALL, UNKNOWN | DutyType.kind |
 | EventStatus | PENDING, RECRUITMENT_WAITING, RECRUITING, EVENT_WAITING, ACTIVE, FINISHED | Event.status |
 | EventStatusGroup | PENDING, ACTIVE, FINISHED | Event.statusGroup |
 | LegacyEventType | CONFERENCE, SEMINAR, WEBINAR, WORKSHOP, CONTEST, CONTINUING_EDUCATION, EDUCATION, VOLUNTEER, TRAINING, SUPPORTERS, ETC | 옛 앱이 아는 기본 유형 (EventType.legacyCode 의 값). 행사 유형 자체는 2026-12-20 부터 테이블(`event_types`)이라 enum 이 아니다 |

@@ -8,11 +8,18 @@ import duit.server.domain.assistant.entity.AssistantThread
 import duit.server.domain.deadline.entity.DeadlineAlarmSettings
 import duit.server.domain.device.entity.DevicePlatform
 import duit.server.domain.device.entity.LoginDevice
+import duit.server.domain.duty.entity.DutyDay
+import duit.server.domain.duty.entity.DutyDayId
+import duit.server.domain.duty.entity.DutyType
+import duit.server.domain.duty.entity.DutyTypeId
 import duit.server.domain.event.entity.Event
 import duit.server.domain.host.entity.Host
 import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.subscription.entity.Subscription
 import duit.server.domain.subscription.entity.SubscriptionType
+import duit.server.domain.sync.entity.SyncDocument
+import duit.server.domain.sync.entity.SyncDocumentId
+import duit.server.domain.sync.entity.SyncState
 import duit.server.domain.user.entity.User
 import duit.server.domain.user.repository.UserRepository
 import duit.server.support.IntegrationTestSupport
@@ -31,6 +38,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
@@ -94,6 +102,10 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
                     applicationStart = true,
                     postingChanged = true,
                 ),
+                SyncState(user = member, epoch = 1),
+                SyncDocument(SyncDocumentId(member.id!!, "dutyMonths", "2026-12"), member),
+                DutyType(DutyTypeId(member.id!!, "D"), member),
+                DutyDay(DutyDayId(member.id!!, LocalDate.of(2026, 12, 26)), member),
             ).forEach(entityManager::persist)
             member.deviceTokens.single().loginDevice = loginDevice
         }
@@ -217,7 +229,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
         private const val UID = "withdraw-uid"
         private val OWNED_ENTITIES = listOf(
             "Admin", "Bookmark", "Alarm", "UserDeviceToken", "JobBookmark", "CompanyBookmark", "Subscription", "AssistantThread",
-            "LoginDevice", "DeadlineAlarmSettings",
+            "LoginDevice", "DeadlineAlarmSettings", "SyncState", "SyncDocument", "DutyType", "DutyDay",
         )
     }
 }

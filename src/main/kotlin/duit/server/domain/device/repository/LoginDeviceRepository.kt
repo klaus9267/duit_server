@@ -57,6 +57,11 @@ interface LoginDeviceRepository : JpaRepository<LoginDevice, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     fun findForUpdateById(id: Long): LoginDevice?
 
+    /** 앱을 연 시각을 적는다. [before] 뒤에 이미 적었으면 그대로 둔다 */
+    @Modifying
+    @Query("UPDATE LoginDevice d SET d.openedAt = :now WHERE d.id = :deviceId AND d.openedAt < :before")
+    fun updateOpenedAt(@Param("deviceId") deviceId: Long, @Param("now") now: LocalDateTime, @Param("before") before: LocalDateTime)
+
     /** [since] 부터 로그아웃한 적이 있는 기기. 그 뒤 다시 로그인한 기기도 예전 토큰을 가려내야 하므로 함께 준다 */
     @Query(
         "SELECT new duit.server.domain.device.repository.SignedOutDeviceRow(d.id, d.sessionNo, d.signedOutAt) " +

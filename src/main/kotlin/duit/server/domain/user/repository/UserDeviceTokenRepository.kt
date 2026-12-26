@@ -22,6 +22,13 @@ interface UserDeviceTokenRepository : JpaRepository<UserDeviceToken, Long> {
     )
     fun findAllByUserIdIn(@Param("userIds") userIds: Collection<Long>): List<UserTokenRow>
 
+    /** 기기별로 로그인한 앱의 토큰만. 배포된 앱은 화면에 뜨지 않는 푸시를 모른다 */
+    @Query(
+        "SELECT new duit.server.domain.user.repository.LoginDeviceTokenRow(t.user.id, t.loginDevice.id, t.token) " +
+            "FROM UserDeviceToken t WHERE t.user.id IN :userIds AND t.loginDevice.id IS NOT NULL"
+    )
+    fun findAllOfLoginDevices(@Param("userIds") userIds: Collection<Long>): List<LoginDeviceTokenRow>
+
     @Modifying
     @Query("DELETE FROM UserDeviceToken t WHERE t.loginDevice.id = :loginDeviceId")
     fun deleteAllByLoginDeviceId(@Param("loginDeviceId") loginDeviceId: Long): Int
@@ -32,3 +39,5 @@ interface UserDeviceTokenRepository : JpaRepository<UserDeviceToken, Long> {
 }
 
 data class UserTokenRow(val userId: Long, val token: String)
+
+data class LoginDeviceTokenRow(val userId: Long, val loginDeviceId: Long, val token: String)

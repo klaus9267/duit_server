@@ -10,6 +10,9 @@ import java.util.concurrent.Executor
 enum class SilentPushType(val value: String) {
     /** 이 기기를 다른 기기에서 로그아웃시켰다 */
     DEVICE_SIGNED_OUT("device_signed_out"),
+
+    /** 다른 기기에서 바뀐 것이 있다. `POST /api/v1/sync` 로 받아 간다 */
+    SYNC("sync"),
 }
 
 /**
