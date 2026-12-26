@@ -43,7 +43,7 @@ class AlarmService(
      * 기존 V1 클라이언트의 응답 스키마가 event 필드를 non-null 로 가정하고, 나중에 더한 행사 알람 종류는 모르기 때문에 필터링.
      */
     fun getAlarms(param: AlarmPaginationParam): PageResponse<AlarmResponse> {
-        val alarms = findInbox(param, V1_INBOX_ALARM_TYPES)
+        val alarms = findInbox(param, V1_INBOX_ALARM_TYPES, saysTomorrow = true)
         val types = eventTypesOf(alarms.content)
         val alarmResponses = alarms.content.map { AlarmResponse.from(it, types) }
 
@@ -65,14 +65,11 @@ class AlarmService(
         includeVolunteer: Boolean = false,
         includeAll: Boolean = false,
     ): PageResponse<AlarmResponseV2> {
-        val alarms = findInbox(
-            param,
-            when {
-                includeAll -> AlarmType.entries.toSet()
-                includeVolunteer -> V2_VOLUNTEER_INBOX_ALARM_TYPES
-                else -> V2_INBOX_ALARM_TYPES
-            },
-        )
+        val alarms = when {
+            includeAll -> findInbox(param, AlarmType.entries.toSet())
+            includeVolunteer -> findInbox(param, V2_VOLUNTEER_INBOX_ALARM_TYPES)
+            else -> findInbox(param, V2_INBOX_ALARM_TYPES, saysTomorrow = true)
+        }
         val types = eventTypesOf(alarms.content)
         return PageResponse(
             content = alarms.content.map { AlarmResponseV2.from(it, types) },
@@ -80,11 +77,14 @@ class AlarmService(
         )
     }
 
-    /** 알림함은 올라온 때 순이다. 다시 올린 알람([Alarm.raiseAgain])은 ID 가 그대로라 ID 순이면 옛 자리에 묻힌다 */
-    private fun findInbox(param: AlarmPaginationParam, types: Set<AlarmType>): Page<Alarm> {
+    /**
+     * 알림함은 올라온 때 순이다. 다시 올린 알람([Alarm.raiseAgain])은 ID 가 그대로라 ID 순이면 옛 자리에 묻힌다.
+     * @param saysTomorrow 봉사 화면이 생기기 전의 앱인지. 그런 앱은 행사의 모집 시작·마감을 늘 "내일" 이라고 적는다
+     */
+    private fun findInbox(param: AlarmPaginationParam, types: Set<AlarmType>, saysTomorrow: Boolean = false): Page<Alarm> {
         val page = param.toPageableUnsorted()
         val latestFirst = PageRequest.of(page.pageNumber, page.pageSize, Sort.by(param.sortDirection, "createdAt", "id"))
-        return alarmRepository.findInbox(securityUtil.getCurrentUserId(), types, param.isRead, latestFirst)
+        return alarmRepository.findInbox(securityUtil.getCurrentUserId(), types, param.isRead, saysTomorrow, latestFirst)
     }
 
     /** 알람의 행사 유형 이름을 한 번에 찾는다 */

@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers.print
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 @DisplayName("Alarm API 통합 테스트")
@@ -248,16 +249,48 @@ class AlarmControllerIntegrationTest : IntegrationTestSupport() {
         }
 
         @Test
+        fun `모집 시작과 마감을 늘 내일이라고 적는 앱에는 그 말이 맞는 것만 준다`() {
+            val today = LocalDate.now()
+            fun alarm(type: AlarmType, startsOn: LocalDate? = null, endsOn: LocalDate, title: String?): Long {
+                val target = DeadlineFixtures.openEvent(
+                    host = entityManager.getReference(Host::class.java, host.id),
+                    recruitmentStartAt = startsOn?.atTime(10, 0),
+                    recruitmentEndAt = endsOn.atTime(18, 0),
+                ).also(entityManager::persist)
+                val owner = entityManager.getReference(User::class.java, user.id)
+                return Alarm(user = owner, event = target, type = type, title = title).also(entityManager::persist).id!!
+            }
+
+            val dayBefore = alarm(AlarmType.RECRUITMENT_END, endsOn = today.plusDays(1), title = "세미나 마감 하루 전")
+            // 글이 없는 알람은 모두 하루 전에 올리던 때의 것이다
+            val formerly = alarm(AlarmType.RECRUITMENT_END, endsOn = today.minusDays(20), title = null)
+            val wronglyTomorrow = listOf(
+                alarm(AlarmType.RECRUITMENT_END, endsOn = today.plusDays(3), title = "세미나 마감 3일 전"),
+                alarm(AlarmType.RECRUITMENT_END, endsOn = today, title = "세미나 오늘 마감"),
+                alarm(AlarmType.RECRUITMENT_START, startsOn = today, endsOn = today.plusDays(1), title = "세미나 접수가 시작됐어요"),
+            )
+            entityManager.flush()
+            entityManager.clear()
+
+            fun ResultActions.andExpectEventAlarms(ids: List<Long>) = this
+                .andExpect(jsonPath("$.content[?(@.type =~ /RECRUITMENT_.*/)].id", containsInAnyOrder(*(ids + readAlarm.id!!).map(Long::toInt).toTypedArray())))
+
+            request("/api/v1/alarms").andExpectEventAlarms(listOf(dayBefore, formerly))
+            request("/api/v2/alarms").andExpectEventAlarms(listOf(dayBefore, formerly))
+            request("/api/v2/alarms", "includeVolunteer" to "true").andExpectEventAlarms(listOf(dayBefore, formerly) + wronglyTomorrow)
+        }
+
+        @Test
         fun `다시 올린 알람이 맨 위에 온다`() {
             entityManager.find(Alarm::class.java, readAlarm.id).raiseAgain(LocalDateTime.now().plusMinutes(1), "중환자간호 세미나 마감 하루 전")
             entityManager.flush()
             entityManager.clear()
 
-            request("/api/v2/alarms")
+            request("/api/v2/alarms", "includeVolunteer" to "true")
                 .andExpect(jsonPath("$.content[0].id").value(readAlarm.id))
                 .andExpect(jsonPath("$.content[0].isRead").value(false))
                 .andExpect(jsonPath("$.content[0].title").value("중환자간호 세미나 마감 하루 전"))
-            request("/api/v2/alarms", "sortDirection" to "ASC").andExpect(jsonPath("$.content[2].id").value(readAlarm.id))
+            request("/api/v2/alarms", "includeVolunteer" to "true", "sortDirection" to "ASC").andExpect(jsonPath("$.content[4].id").value(readAlarm.id))
         }
 
         @Test

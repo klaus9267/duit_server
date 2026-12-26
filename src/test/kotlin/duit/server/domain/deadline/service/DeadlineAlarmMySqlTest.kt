@@ -214,15 +214,21 @@ class DeadlineAlarmMySqlTest : IntegrationTestSupport() {
         val posting = posting(closesOn = today.plusDays(3))
         data.save(Alarm(user = nurse, jobPosting = posting, type = AlarmType.JOB_SUBSCRIPTION_KEYWORD, isRead = true))
         data.save(Alarm(user = nurse, jobPosting = posting, type = AlarmType.JOB_CHANGED, title = "지원 자격이 바뀌었어요"))
+        for (daysBefore in listOf(3L, 1L)) {
+            val event = event(recruitmentEndAt = today.plusDays(daysBefore).atTime(18, 0))
+            data.save(Alarm(user = nurse, event = event, type = AlarmType.RECRUITMENT_END, title = "세미나 마감 ${daysBefore}일 전"))
+        }
 
         fun inbox(vararg params: Pair<String, String>) = mockMvc.perform(
             get("/api/v2/alarms").header("Authorization", authHeader(nurse.id!!)).apply { params.forEach { (name, value) -> param(name, value) } }
         ).andExpect(status().isOk)
 
-        inbox("includeAll" to "true").andExpect(jsonPath("$.content[*].type", contains("JOB_CHANGED", "JOB_SUBSCRIPTION_KEYWORD")))
-        inbox("includeAll" to "true", "isRead" to "false").andExpect(jsonPath("$.content[*].type", contains("JOB_CHANGED")))
+        inbox("includeAll" to "true").andExpect(jsonPath("$.content[*].type", contains("RECRUITMENT_END", "RECRUITMENT_END", "JOB_CHANGED", "JOB_SUBSCRIPTION_KEYWORD")))
+        inbox("includeAll" to "true", "isRead" to "false").andExpect(jsonPath("$.content[*].type", contains("RECRUITMENT_END", "RECRUITMENT_END", "JOB_CHANGED")))
         inbox("isRead" to "true").andExpect(jsonPath("$.content[*].type", contains("JOB_SUBSCRIPTION_KEYWORD")))
-        inbox().andExpect(jsonPath("$.content[*].type", contains("JOB_SUBSCRIPTION_KEYWORD")))
+        // 기본 요청은 모집 마감을 늘 "내일" 이라고 적는 앱이 보낸다
+        inbox().andExpect(jsonPath("$.content[*].type", contains("RECRUITMENT_END", "JOB_SUBSCRIPTION_KEYWORD")))
+            .andExpect(jsonPath("$.content[0].title").value("세미나 마감 1일 전"))
     }
 
     @Test

@@ -64,13 +64,29 @@ interface AlarmRepository : JpaRepository<Alarm, Long> {
     // 알림함
     // ─────────────────────────────────────────────────────────────────────
 
-    /** 알림함 한 쪽. [types] 는 요청한 앱이 그릴 수 있는 종류다 (앱은 모르는 종류를 받으면 업데이트 안내를 띄운다) */
+    /**
+     * 알림함 한 쪽. [types] 는 요청한 앱이 그릴 수 있는 종류다 (앱은 모르는 종류를 받으면 업데이트 안내를 띄운다).
+     * @param saysTomorrow 행사의 모집 시작·마감을 늘 "내일" 이라고 적는 앱이면 true. 마감 하루 전에 올린 것만 줘서 그 말이 틀리지 않게 한다.
+     *   글([Alarm.title])이 없는 알람은 모두 하루 전에 올리던 때의 것이라 그대로 준다
+     */
     @EntityGraph(attributePaths = ["event", "event.view", "jobPosting", "jobPosting.company", "volunteerProgram", "volunteerProgram.organization"])
-    @Query("SELECT a FROM Alarm a WHERE a.user.id = :userId AND a.type IN :types AND (:isRead IS NULL OR a.isRead = :isRead)")
+    @Query(
+        """
+        SELECT a FROM Alarm a
+        WHERE a.user.id = :userId AND a.type IN :types AND (:isRead IS NULL OR a.isRead = :isRead)
+          AND (:saysTomorrow = FALSE OR a.title IS NULL
+            OR a.type NOT IN (duit.server.domain.alarm.entity.AlarmType.RECRUITMENT_START, duit.server.domain.alarm.entity.AlarmType.RECRUITMENT_END)
+            OR (a.type = duit.server.domain.alarm.entity.AlarmType.RECRUITMENT_END AND EXISTS (
+              SELECT 1 FROM Event e
+              WHERE e.id = a.event.id AND CAST(e.recruitmentEndAt AS LocalDate) = CAST(a.createdAt AS LocalDate) + 1 day
+            )))
+        """
+    )
     fun findInbox(
         @Param("userId") userId: Long,
         @Param("types") types: Collection<AlarmType>,
         @Param("isRead") isRead: Boolean?,
+        @Param("saysTomorrow") saysTomorrow: Boolean,
         pageable: Pageable,
     ): Page<Alarm>
 

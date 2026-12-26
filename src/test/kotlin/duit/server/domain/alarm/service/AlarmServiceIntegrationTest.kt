@@ -197,8 +197,8 @@ class AlarmServiceIntegrationTest : IntegrationTestSupport() {
             entityManager.flush()
             entityManager.clear()
 
-            val v1 = alarmRepository.findInbox(user.id!!, V1_INBOX_ALARM_TYPES, null, PageRequest.of(0, 10))
-            val v2 = alarmRepository.findInbox(user.id!!, V2_INBOX_ALARM_TYPES, null, PageRequest.of(0, 10))
+            val v1 = alarmRepository.findInbox(user.id!!, V1_INBOX_ALARM_TYPES, null, true, PageRequest.of(0, 10))
+            val v2 = alarmRepository.findInbox(user.id!!, V2_INBOX_ALARM_TYPES, null, true, PageRequest.of(0, 10))
 
             assertEquals(1, v1.totalElements)
             assertEquals(2, v2.totalElements)
