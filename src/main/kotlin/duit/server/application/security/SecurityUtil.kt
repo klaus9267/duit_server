@@ -42,4 +42,8 @@ class SecurityUtil {
             else -> null
         }
     }
+
+    /** 지금 요청을 보낸 기기의 로그인 정보. 기기 정보를 보내지 않는 앱이거나 비로그인이면 null */
+    fun getCurrentDeviceOrNull(): DeviceSession? =
+        SecurityContextHolder.getContext().authentication?.details as? DeviceSession
 }

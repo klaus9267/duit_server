@@ -2,6 +2,7 @@ package duit.server.domain.user.service
 
 import duit.server.application.security.SecurityUtil
 import duit.server.domain.bookmark.service.BookmarkedEventIdsCache
+import duit.server.domain.device.service.LoginDeviceService
 import duit.server.domain.job.repository.CompanyBookmarkRepository
 import duit.server.domain.job.repository.JobBookmarkRepository
 import duit.server.domain.subscription.repository.SubscriptionRepository
@@ -25,6 +26,7 @@ class UserServiceUnitTest {
 
     private lateinit var userRepository: UserRepository
     private lateinit var userDeviceTokenRepository: UserDeviceTokenRepository
+    private lateinit var loginDeviceService: LoginDeviceService
     private lateinit var subscriptionRepository: SubscriptionRepository
     private lateinit var jobBookmarkRepository: JobBookmarkRepository
     private lateinit var companyBookmarkRepository: CompanyBookmarkRepository
@@ -37,6 +39,7 @@ class UserServiceUnitTest {
     fun setUp() {
         userRepository = mockk()
         userDeviceTokenRepository = mockk()
+        loginDeviceService = mockk { every { lockCurrentDeviceOrNull() } returns null }
         subscriptionRepository = mockk(relaxed = true)
         jobBookmarkRepository = mockk(relaxed = true)
         companyBookmarkRepository = mockk(relaxed = true)
@@ -44,7 +47,7 @@ class UserServiceUnitTest {
         firebaseUtil = mockk(relaxed = true)
         securityUtil = mockk()
         userService = UserService(
-            userRepository, userDeviceTokenRepository, subscriptionRepository, jobBookmarkRepository,
+            userRepository, userDeviceTokenRepository, loginDeviceService, subscriptionRepository, jobBookmarkRepository,
             companyBookmarkRepository, bookmarkedEventIdsCache, firebaseUtil, securityUtil,
         )
     }

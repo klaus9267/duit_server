@@ -71,6 +71,7 @@ class SecurityConfig(
                     .requestMatchers(
                         HttpMethod.POST,
                         "/api/v1/auth/social",
+                        "/api/v2/auth/social",
                         "/api/v1/auth/token",
                         "/api/v1/auth/id-token",
                         "/api/v1/events",

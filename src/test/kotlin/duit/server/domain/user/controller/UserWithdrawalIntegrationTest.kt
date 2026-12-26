@@ -5,6 +5,8 @@ import com.google.api.core.ApiFutures
 import com.google.firebase.auth.FirebaseAuth
 import com.zaxxer.hikari.HikariDataSource
 import duit.server.domain.assistant.entity.AssistantThread
+import duit.server.domain.device.entity.DevicePlatform
+import duit.server.domain.device.entity.LoginDevice
 import duit.server.domain.event.entity.Event
 import duit.server.domain.host.entity.Host
 import duit.server.domain.job.entity.JobPosting
@@ -28,6 +30,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.LocalDateTime
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -66,6 +69,10 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
             member = TestFixtures.user(nickname = "탈퇴회원", providerId = UID, deviceToken = "withdraw-token")
                 .also(entityManager::persist)
             val company = jobPosting.company!!
+            val loginDevice = LoginDevice(
+                user = member, deviceKey = "withdraw-device-key", name = "iPhone", platform = DevicePlatform.IPHONE,
+                authTime = 0, openedAt = LocalDateTime.now(),
+            )
             listOf(
                 TestFixtures.admin(user = member, adminId = "withdraw-admin"),
                 TestFixtures.bookmark(user = member, event = event),
@@ -75,7 +82,9 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
                 Subscription(user = member, type = SubscriptionType.JOB_COMPANY, company = company),
                 Subscription(user = member, type = SubscriptionType.JOB_KEYWORD, keyword = "간호사"),
                 AssistantThread(user = member),
+                loginDevice,
             ).forEach(entityManager::persist)
+            member.deviceTokens.single().loginDevice = loginDevice
         }
         stubFirebaseDeletion { ApiFutures.immediateFuture(null) }
     }
@@ -197,6 +206,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
         private const val UID = "withdraw-uid"
         private val OWNED_ENTITIES = listOf(
             "Admin", "Bookmark", "Alarm", "UserDeviceToken", "JobBookmark", "CompanyBookmark", "Subscription", "AssistantThread",
+            "LoginDevice",
         )
     }
 }

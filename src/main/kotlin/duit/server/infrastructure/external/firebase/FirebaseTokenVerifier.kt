@@ -88,18 +88,19 @@ class FirebaseTokenVerifier(
         cachedDecoder = decoder
     }
 
+    /** @throws InvalidIdTokenException 만료됐거나 잘못된 토큰 */
     fun verifyIdToken(idToken: String): FirebaseTokenClaims {
         return try {
             val jwt = activeDecoder.decode(idToken)
             FirebaseTokenClaims(
-                uid = jwt.subject ?: throw IllegalArgumentException("토큰에 uid(sub)가 없습니다."),
+                uid = jwt.subject ?: throw InvalidIdTokenException("토큰에 uid(sub)가 없습니다."),
                 name = jwt.getClaimAsString("name"),
                 claims = jwt.claims
             )
         } catch (e: JwtValidationException) {
-            throw IllegalArgumentException("Firebase 토큰 검증 실패: ${e.message}", e)
+            throw InvalidIdTokenException("Firebase 토큰 검증 실패: ${e.message}", e)
         } catch (e: JwtException) {
-            throw IllegalArgumentException("유효하지 않은 토큰 형식입니다. 올바른 Firebase ID 토큰을 전달해주세요.", e)
+            throw InvalidIdTokenException("유효하지 않은 토큰 형식입니다. 올바른 Firebase ID 토큰을 전달해주세요.", e)
         }
     }
 }
