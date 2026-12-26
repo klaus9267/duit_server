@@ -13,8 +13,15 @@ import org.testcontainers.containers.MySQLContainer
 abstract class MySqlIntegrationTestSupport : CommittedIntegrationTestSupport() {
 
     companion object {
+        /**
+         * 표 크기 통계를 갱신하지 않게 해, MySQL 이 언제나 막 만든 빈 표로 알게 한다. 통계가 언제 갱신되느냐에 따라 읽는 방법과 잠그는 행이 달라져
+         * 같은 시험이 될 때도 있고 안 될 때도 있었다. 이러면 늘 가장 넓게 잠그는 쪽으로 시험한다. 새 표를 배포한 직후와 같다
+         */
         private val mysql: MySQLContainer<*> by lazy {
-            MySQLContainer("mysql:8.0").withInitScript("db/baseline/mysql-schema-v12.sql").apply { start() }
+            MySQLContainer("mysql:8.0")
+                .withInitScript("db/baseline/mysql-schema-v12.sql")
+                .withCommand("--innodb-stats-auto-recalc=OFF")
+                .apply { start() }
         }
 
         @DynamicPropertySource
