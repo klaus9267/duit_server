@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
+import java.time.LocalDateTime
 
 interface AlarmRepository : JpaRepository<Alarm, Long> {
 
@@ -60,32 +61,65 @@ interface AlarmRepository : JpaRepository<Alarm, Long> {
     fun clearPushPending(@Param("ids") ids: Collection<Long>): Int
 
     // ─────────────────────────────────────────────────────────────────────
-    // V1 호환용 — 이벤트 알람만 (event IS NOT NULL)
+    // 알림함
     // ─────────────────────────────────────────────────────────────────────
-    @EntityGraph(attributePaths = ["event"])
-    fun findByUserIdAndEventIsNotNull(userId: Long, pageable: Pageable): Page<Alarm>
 
-    @EntityGraph(attributePaths = ["event"])
-    fun findByUserIdAndEventIsNotNullAndIsRead(userId: Long, isRead: Boolean, pageable: Pageable): Page<Alarm>
-
-    // ─────────────────────────────────────────────────────────────────────
-    // V2 — 모든 알람 (event, jobPosting, volunteerProgram).
-    // 봉사 알람은 봉사 화면이 있는 앱만 받는다 (includeVolunteer) — 옛 앱은 대상이 없는 알람을 그리지 못한다
-    // ─────────────────────────────────────────────────────────────────────
-    @EntityGraph(attributePaths = ["event", "jobPosting", "jobPosting.company", "volunteerProgram", "volunteerProgram.organization"])
-    fun findByUserId(userId: Long, pageable: Pageable): Page<Alarm>
-
-    @EntityGraph(attributePaths = ["event", "jobPosting", "jobPosting.company", "volunteerProgram", "volunteerProgram.organization"])
-    fun findByUserIdAndIsRead(userId: Long, isRead: Boolean, pageable: Pageable): Page<Alarm>
-
-    @EntityGraph(attributePaths = ["event", "jobPosting", "jobPosting.company"])
-    fun findByUserIdAndVolunteerProgramIsNull(userId: Long, pageable: Pageable): Page<Alarm>
-
-    @EntityGraph(attributePaths = ["event", "jobPosting", "jobPosting.company"])
-    fun findByUserIdAndIsReadAndVolunteerProgramIsNull(userId: Long, isRead: Boolean, pageable: Pageable): Page<Alarm>
+    /** 알림함 한 쪽. [types] 는 요청한 앱이 그릴 수 있는 종류다 (앱은 모르는 종류를 받으면 업데이트 안내를 띄운다) */
+    @EntityGraph(attributePaths = ["event", "event.view", "jobPosting", "jobPosting.company", "volunteerProgram", "volunteerProgram.organization"])
+    @Query("SELECT a FROM Alarm a WHERE a.user.id = :userId AND a.type IN :types AND (:isRead IS NULL OR a.isRead = :isRead)")
+    fun findInbox(
+        @Param("userId") userId: Long,
+        @Param("types") types: Collection<AlarmType>,
+        @Param("isRead") isRead: Boolean?,
+        pageable: Pageable,
+    ): Page<Alarm>
 
     @EntityGraph(attributePaths = ["event", "jobPosting", "jobPosting.company"])
     fun findByUserIdAndId(userId: Long, id: Long): Alarm?
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Alarm a SET a.isRead = true WHERE a.user.id = :userId AND a.isRead = false")
+    fun markAllAsRead(@Param("userId") userId: Long): Int
+
+    // ─────────────────────────────────────────────────────────────────────
+    // 북마크 알람 — 한 사용자에게 같은 대상의 같은 종류 알람은 한 행. 있던 알람을 찾아 다시 올린다.
+    // 사용자까지 IN 으로 걸지 않는다: 사용자와 대상을 짝지은 범위가 너무 많아지면 MySQL 이 인덱스를 버리고 표를 모두 읽는다
+    // ─────────────────────────────────────────────────────────────────────
+    @Query(
+        "SELECT new duit.server.domain.alarm.repository.RaisedAlarm(a.id, a.user.id, a.type, a.event.id, a.createdAt) " +
+            "FROM Alarm a WHERE a.event.id IN :eventIds AND a.type IN :types"
+    )
+    fun findRaisedByEventIdIn(
+        @Param("eventIds") eventIds: Collection<Long>,
+        @Param("types") types: Collection<AlarmType>,
+    ): List<RaisedAlarm>
+
+    @Query(
+        "SELECT new duit.server.domain.alarm.repository.RaisedAlarm(a.id, a.user.id, a.type, a.jobPosting.id, a.createdAt) " +
+            "FROM Alarm a WHERE a.jobPosting.id IN :jobPostingIds AND a.type IN :types"
+    )
+    fun findRaisedByJobPostingIdIn(
+        @Param("jobPostingIds") jobPostingIds: Collection<Long>,
+        @Param("types") types: Collection<AlarmType>,
+    ): List<RaisedAlarm>
+
+    @Query(
+        "SELECT new duit.server.domain.alarm.repository.RaisedAlarm(a.id, a.user.id, a.type, a.volunteerProgram.id, a.createdAt) " +
+            "FROM Alarm a WHERE a.volunteerProgram.id IN :programIds AND a.type IN :types"
+    )
+    fun findRaisedByVolunteerProgramIdIn(
+        @Param("programIds") programIds: Collection<Long>,
+        @Param("types") types: Collection<AlarmType>,
+    ): List<RaisedAlarm>
+
+    @Query("SELECT a FROM Alarm a WHERE a.event.id = :eventId AND a.type = :type")
+    fun findAllByEventIdAndType(@Param("eventId") eventId: Long, @Param("type") type: AlarmType): List<Alarm>
+
+    @Query("SELECT a FROM Alarm a WHERE a.jobPosting.id IN :jobPostingIds AND a.type = :type")
+    fun findAllByJobPostingIdInAndType(
+        @Param("jobPostingIds") jobPostingIds: Collection<Long>,
+        @Param("type") type: AlarmType,
+    ): List<Alarm>
 
     // ─────────────────────────────────────────────────────────────────────
     // 봉사 알람 — 한 사용자에게 같은 카드의 구독 알람은 한 건 (다시 열리면 그 알람을 다시 올린다)
@@ -111,6 +145,16 @@ interface AlarmRepository : JpaRepository<Alarm, Long> {
 }
 
 data class UserJobPostingKey(val userId: Long, val jobPostingId: Long)
+
+/** 이미 올린 알람. [targetId] 는 행사·채용공고·봉사 카드 중 물어본 대상의 ID 다 */
+data class RaisedAlarm(
+    val alarmId: Long,
+    val userId: Long,
+    val type: AlarmType,
+    val targetId: Long,
+    /** 만든 때를 남기지 않은 예전 알람은 null */
+    val createdAt: LocalDateTime?,
+)
 
 interface EventAlarmUser {
     val eventId: Long

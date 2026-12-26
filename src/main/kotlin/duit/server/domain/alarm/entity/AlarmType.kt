@@ -17,8 +17,16 @@ enum class AlarmType {
     VOLUNTEER_SUBSCRIPTION_ORGANIZATION, // 구독 기관의 봉사 모집 시작
     VOLUNTEER_SUBSCRIPTION_KEYWORD,      // 키워드 매칭 봉사 모집 시작
     VOLUNTEER_SUBSCRIPTION_REGION,       // 구독 지역의 간호·의료 봉사 모집 시작
-    VOLUNTEER_RECRUITMENT_END,           // 북마크한 봉사 모집 마감 하루 전
-    VOLUNTEER_RECRUITMENT_START,         // 북마크한 봉사 모집이 다시 열림
+    VOLUNTEER_RECRUITMENT_END,           // 북마크한 봉사 모집 마감 (며칠 전·당일)
+    VOLUNTEER_RECRUITMENT_START,         // 북마크한 봉사 모집이 시작되거나 다시 열림
+
+    // 북마크한 채용공고. 행사는 RECRUITMENT_END·START, 봉사는 VOLUNTEER_RECRUITMENT_END·START 로 알린다
+    JOB_RECRUITMENT_END,            // 접수 마감 (며칠 전·당일)
+    JOB_RECRUITMENT_START,          // 접수 시작
+
+    // 북마크한 공고의 내용이 바뀜. 무엇이 바뀌었는지는 Alarm.title·body 에 남긴다
+    JOB_CHANGED,                    // 채용공고의 마감이나 지원 자격
+    EVENT_CHANGED,                  // 행사의 모집 마감일
 }
 
 /** 구독이 만든 알람 (북마크 알람 제외) */
@@ -37,5 +45,35 @@ val EVENT_SUBSCRIPTION_ALARM_TYPES: Set<AlarmType> = SUBSCRIPTION_ALARM_TYPES.fi
 val JOB_SUBSCRIPTION_ALARM_TYPES: Set<AlarmType> = SUBSCRIPTION_ALARM_TYPES.filterTo(mutableSetOf()) { it.name.startsWith("JOB_") }
 val VOLUNTEER_SUBSCRIPTION_ALARM_TYPES: Set<AlarmType> = SUBSCRIPTION_ALARM_TYPES.filterTo(mutableSetOf()) { it.name.startsWith("VOLUNTEER_") }
 
-/** 봉사 카드 알람 (구독 + 북마크) */
-val VOLUNTEER_ALARM_TYPES: Set<AlarmType> = AlarmType.entries.filterTo(mutableSetOf()) { it.name.startsWith("VOLUNTEER_") }
+/** 북마크한 공고의 내용이 바뀐 알람 */
+val CHANGE_ALARM_TYPES: Set<AlarmType> = setOf(AlarmType.JOB_CHANGED, AlarmType.EVENT_CHANGED)
+
+/*
+ * 알림함 API 가 앱에 주는 종류. 앱은 모르는 종류를 받으면 업데이트 안내를 띄우므로, 이미 배포된 앱이 아는 종류만 적어 둔다.
+ * 새 종류는 아래 집합에 더하지 않는다. includeAll=true 를 보낸 앱은 종류를 거르지 않고 모두 받는다
+ */
+
+/** 첫 알림함(V1)이 아는 종류: 행사 */
+val V1_INBOX_ALARM_TYPES: Set<AlarmType> = setOf(
+    AlarmType.EVENT_START,
+    AlarmType.RECRUITMENT_START,
+    AlarmType.RECRUITMENT_END,
+    AlarmType.EVENT_SUBSCRIPTION_KEYWORD,
+    AlarmType.EVENT_SUBSCRIPTION_HOST,
+    AlarmType.EVENT_SUBSCRIPTION_TYPE,
+)
+
+/** V2 알림함이 기본으로 주는 종류: 행사와 채용 구독 */
+val V2_INBOX_ALARM_TYPES: Set<AlarmType> = V1_INBOX_ALARM_TYPES + setOf(
+    AlarmType.JOB_SUBSCRIPTION_KEYWORD,
+    AlarmType.JOB_SUBSCRIPTION_COMPANY,
+)
+
+/** 봉사 화면이 있는 앱(includeVolunteer=true)에 주는 종류 */
+val V2_VOLUNTEER_INBOX_ALARM_TYPES: Set<AlarmType> = V2_INBOX_ALARM_TYPES + setOf(
+    AlarmType.VOLUNTEER_SUBSCRIPTION_ORGANIZATION,
+    AlarmType.VOLUNTEER_SUBSCRIPTION_KEYWORD,
+    AlarmType.VOLUNTEER_SUBSCRIPTION_REGION,
+    AlarmType.VOLUNTEER_RECRUITMENT_END,
+    AlarmType.VOLUNTEER_RECRUITMENT_START,
+)

@@ -28,7 +28,7 @@ class AlarmControllerV2(
     @Operation(
         summary = "알림 목록 조회 (V2)",
         description = """
-현재 인증 사용자의 알림을 페이징하여 반환한다.
+현재 인증 사용자의 알림을 올라온 때 순으로 페이징하여 반환한다.
 **이벤트 알림 + 채용공고 알림 모두 포함** (V1 은 이벤트 전용).
 
 **응답 (200 OK):** [PageResponse]<[AlarmResponseV2]>. 각 알람은 다음 구조:
@@ -37,13 +37,21 @@ class AlarmControllerV2(
   - 북마크 기반: EVENT_START / RECRUITMENT_START / RECRUITMENT_END
   - 구독 기반: EVENT_SUBSCRIPTION_KEYWORD / _HOST / _TYPE, JOB_SUBSCRIPTION_KEYWORD / _COMPANY
   - 봉사 (includeVolunteer=true 일 때만): VOLUNTEER_SUBSCRIPTION_ORGANIZATION / _KEYWORD / _REGION,
-    VOLUNTEER_RECRUITMENT_END (북마크한 봉사 마감 하루 전), VOLUNTEER_RECRUITMENT_START (북마크한 봉사가 다시 열림)
+    VOLUNTEER_RECRUITMENT_END (북마크한 봉사 마감), VOLUNTEER_RECRUITMENT_START (북마크한 봉사의 모집 시작·다시 열림)
+  - 그 밖 (includeAll=true 일 때만): JOB_RECRUITMENT_END (북마크한 채용공고 마감), JOB_RECRUITMENT_START (접수 시작),
+    JOB_CHANGED (북마크한 채용공고의 마감·지원 자격이 바뀜), EVENT_CHANGED (북마크한 행사의 모집 마감일이 바뀜)
 - target: [AlarmTargetResponse] sealed (oneOf):
   - targetType=EVENT        → event: EventResponse (행사 정보)
   - targetType=JOB_POSTING  → jobPosting: JobPostingResponse (채용공고 정보)
-  - targetType=VOLUNTEER_PROGRAM → volunteerProgram: VolunteerSummaryResponse (봉사 카드, includeVolunteer=true 일 때만)
+  - targetType=VOLUNTEER_PROGRAM → volunteerProgram: VolunteerSummaryResponse (봉사 카드)
+  - null → 글만 있는 알림 (includeAll=true 일 때만)
+- title, body: 알림함에 그대로 보여 줄 글 (nullable)
+- link: 대상이 없는 알림을 눌렀을 때 앱에서 열 곳 (nullable)
 
-봉사 알람은 includeVolunteer=true 로 요청한 경우에만 준다 (기존 앱은 모르는 대상의 알람을 그리지 못한다).
+**어떤 종류를 주나:** 앱이 모르는 종류를 그리지 못하는 일이 없도록, 앱이 그릴 수 있다고 알린 종류만 준다.
+- 기본: 행사와 채용 구독 알림
+- includeVolunteer=true: 봉사 알림도
+- includeAll=true: 앞으로 더할 종류까지 모두. 앱이 모르는 type 이면 title·body 를 그대로 보여 준다 (앞으로 더하는 종류는 항상 title 을 채운다)
 
 **예외:**
 - 401 UNAUTHORIZED: 인증 없음
@@ -56,5 +64,7 @@ class AlarmControllerV2(
         param: AlarmPaginationParam,
         @Parameter(description = "봉사 알람도 함께 받는다 (기본 false)")
         @RequestParam(defaultValue = "false") includeVolunteer: Boolean,
-    ): PageResponse<AlarmResponseV2> = alarmService.getAlarmsV2(param, includeVolunteer)
+        @Parameter(description = "모든 종류의 알람을 받는다 (기본 false). 모르는 종류를 title·body 로 보여 줄 수 있는 앱만 보낸다")
+        @RequestParam(defaultValue = "false") includeAll: Boolean,
+    ): PageResponse<AlarmResponseV2> = alarmService.getAlarmsV2(param, includeVolunteer, includeAll)
 }

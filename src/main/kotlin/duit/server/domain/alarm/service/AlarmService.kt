@@ -6,6 +6,9 @@ import duit.server.domain.alarm.dto.AlarmResponse
 import duit.server.domain.alarm.dto.AlarmResponseV2
 import duit.server.domain.alarm.entity.Alarm
 import duit.server.domain.alarm.entity.AlarmType
+import duit.server.domain.alarm.entity.V1_INBOX_ALARM_TYPES
+import duit.server.domain.alarm.entity.V2_INBOX_ALARM_TYPES
+import duit.server.domain.alarm.entity.V2_VOLUNTEER_INBOX_ALARM_TYPES
 import duit.server.domain.alarm.repository.AlarmRepository
 import duit.server.domain.bookmark.repository.BookmarkRepository
 import duit.server.domain.common.dto.pagination.PageInfo
@@ -16,7 +19,9 @@ import duit.server.domain.eventtype.service.EventTypeCatalog
 import duit.server.domain.eventtype.service.EventTypeSnapshot
 import duit.server.infrastructure.external.firebase.FCMService
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -36,15 +41,10 @@ class AlarmService(
      * 알람 목록 조회 (V1) — 이벤트 알람만 반환.
      *
      * 채용/구독 알람(event IS NULL) 은 V2 엔드포인트(폴리모픽 응답)에서 노출.
-     * 기존 V1 클라이언트의 응답 스키마가 event 필드를 non-null 로 가정하기 때문에 필터링.
+     * 기존 V1 클라이언트의 응답 스키마가 event 필드를 non-null 로 가정하고, 나중에 더한 행사 알람 종류는 모르기 때문에 필터링.
      */
     fun getAlarms(param: AlarmPaginationParam): PageResponse<AlarmResponse> {
-        val currentUserId = securityUtil.getCurrentUserId()
-        val alarms = if (param.isRead != null) {
-            alarmRepository.findByUserIdAndEventIsNotNullAndIsRead(currentUserId, param.isRead, param.toPageable())
-        } else {
-            alarmRepository.findByUserIdAndEventIsNotNull(currentUserId, param.toPageable())
-        }
+        val alarms = findInbox(param, V1_INBOX_ALARM_TYPES)
         val types = eventTypesOf(alarms.content)
         val alarmResponses = alarms.content.map { AlarmResponse.from(it, types) }
 
@@ -56,21 +56,36 @@ class AlarmService(
 
     /**
      * 알람 목록 조회 (V2) — 이벤트 + 채용 알람 모두 폴리모픽 응답으로 반환.
+     *
+     * 앱은 모르는 종류를 받으면 업데이트 안내를 띄우므로, 기본으로는 이미 배포된 앱이 아는 종류만 준다.
+     * @param includeVolunteer 봉사 알람도 준다 (봉사 화면이 있는 앱)
+     * @param includeAll 종류를 거르지 않는다 (모르는 종류를 title·body 로 보여 주는 앱)
      */
-    fun getAlarmsV2(param: AlarmPaginationParam, includeVolunteer: Boolean = false): PageResponse<AlarmResponseV2> {
-        val currentUserId = securityUtil.getCurrentUserId()
-        val pageable = param.toPageable()
-        val alarms = when {
-            includeVolunteer && param.isRead != null -> alarmRepository.findByUserIdAndIsRead(currentUserId, param.isRead, pageable)
-            includeVolunteer -> alarmRepository.findByUserId(currentUserId, pageable)
-            param.isRead != null -> alarmRepository.findByUserIdAndIsReadAndVolunteerProgramIsNull(currentUserId, param.isRead, pageable)
-            else -> alarmRepository.findByUserIdAndVolunteerProgramIsNull(currentUserId, pageable)
-        }
+    fun getAlarmsV2(
+        param: AlarmPaginationParam,
+        includeVolunteer: Boolean = false,
+        includeAll: Boolean = false,
+    ): PageResponse<AlarmResponseV2> {
+        val alarms = findInbox(
+            param,
+            when {
+                includeAll -> AlarmType.entries.toSet()
+                includeVolunteer -> V2_VOLUNTEER_INBOX_ALARM_TYPES
+                else -> V2_INBOX_ALARM_TYPES
+            },
+        )
         val types = eventTypesOf(alarms.content)
         return PageResponse(
             content = alarms.content.map { AlarmResponseV2.from(it, types) },
             pageInfo = PageInfo.from(alarms),
         )
+    }
+
+    /** 알림함은 올라온 때 순이다. 다시 올린 알람([Alarm.raiseAgain])은 ID 가 그대로라 ID 순이면 옛 자리에 묻힌다 */
+    private fun findInbox(param: AlarmPaginationParam, types: Set<AlarmType>): Page<Alarm> {
+        val page = param.toPageableUnsorted()
+        val latestFirst = PageRequest.of(page.pageNumber, page.pageSize, Sort.by(param.sortDirection, "createdAt", "id"))
+        return alarmRepository.findInbox(securityUtil.getCurrentUserId(), types, param.isRead, latestFirst)
     }
 
     /** 알람의 행사 유형 이름을 한 번에 찾는다 */
@@ -95,11 +110,7 @@ class AlarmService(
      */
     @Transactional
     fun markAllAsRead() {
-        val currentUserId = securityUtil.getCurrentUserId()
-        val alarms = alarmRepository.findByUserId(currentUserId, PageRequest.of(0, Int.MAX_VALUE))
-
-        alarms.content.forEach { it.isRead = true }
-        alarmRepository.saveAll(alarms.content)
+        alarmRepository.markAllAsRead(securityUtil.getCurrentUserId())
     }
 
     /**
@@ -229,6 +240,12 @@ class AlarmService(
             AlarmType.VOLUNTEER_RECRUITMENT_END,
             AlarmType.VOLUNTEER_RECRUITMENT_START ->
                 error("봉사 알람($alarmType) 은 행사 알람이 아닙니다 — VolunteerNotificationService 사용")
+
+            AlarmType.JOB_RECRUITMENT_END,
+            AlarmType.JOB_RECRUITMENT_START,
+            AlarmType.JOB_CHANGED,
+            AlarmType.EVENT_CHANGED ->
+                error("알람($alarmType) 은 AlarmService 가 만들지 않습니다")
         }
     }
 }

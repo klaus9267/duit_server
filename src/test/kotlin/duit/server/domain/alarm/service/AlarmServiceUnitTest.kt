@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.dao.DataIntegrityViolationException
-import org.springframework.data.domain.PageImpl
 import java.time.LocalDateTime
 import java.util.Optional
 
@@ -101,20 +100,14 @@ class AlarmServiceUnitTest {
     inner class MarkAllAsReadTests {
 
         @Test
-        @DisplayName("모든 알람을 isRead=true로 설정한다")
+        @DisplayName("현재 사용자의 알람을 읽어 들이지 않고 한 문장으로 읽음 처리한다")
         fun marksAllAsRead() {
-            val alarm1 = Alarm(id = 1L, user = user, event = event, type = AlarmType.EVENT_START, isRead = false)
-            val alarm2 = Alarm(id = 2L, user = user, event = event, type = AlarmType.RECRUITMENT_END, isRead = false)
-            val page = PageImpl(listOf(alarm1, alarm2))
-
             every { securityUtil.getCurrentUserId() } returns 1L
-            every { alarmRepository.findByUserId(1L, any()) } returns page
-            every { alarmRepository.saveAll(any<List<Alarm>>()) } answers { firstArg() }
+            every { alarmRepository.markAllAsRead(1L) } returns 2
 
             alarmService.markAllAsRead()
 
-            assertTrue(alarm1.isRead)
-            assertTrue(alarm2.isRead)
+            verify(exactly = 1) { alarmRepository.markAllAsRead(1L) }
         }
     }
 
