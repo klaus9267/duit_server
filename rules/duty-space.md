@@ -86,14 +86,24 @@
 | `dutyTypes` | 근무 종류 ID | `DutyTypeDetail`: `letter`, `name`, `kind`, `startMinute`·`endMinute`(끝이 이르면 다음 날), `leaveQuarters`(연차에서 빠지는 양, 하루 4·반차 2·반반차 1), `sleepLeaveNights`, `emergencyOff`, `countsWholeStandby`(대기 시간을 모두 근무로 셈), `archived`, `sortOrder` | `duty_types` (지운 것까지 200개) |
 | `dutyMonths` | 달 (`2026-12`) | `DutyMonth`: `wishDeadline`(희망 오프 신청 마감일) | `sync_documents` |
 | `dutySpaceSettings` | `main` | `DutySpaceSettings`: `role`(NURSE·STUDENT·WAITING), `opensFirst` | `sync_documents` |
+| `decorDays` | 날짜 | `DecorDay`: `sticker`(그날 놓은 소품), `tapePattern`·`tapeDays`·`tapeText`(그날 시작하는 테이프나 메모. 뗄 때는 셋 다 null) | `sync_documents` |
+| `decorMonths` | 달 | `DecorMonth`: `title`, `titlePattern` | `sync_documents` |
+| `decorSettings` | `main` | `DecorSettings`: `paper`(속지), `paperLight`(낮·밤으로 고정), `handwriting` | `sync_documents` |
+| `dDays` | `main` | `DDay`: `date`, `name`, `image`(곁들인 사진) | `sync_documents` |
+| `wakeAlarmSettings` | `main` | `WakeAlarmSettings`: 준비·이동·일찍 도착, 근무마다 켜고 끄기와 앞뒤로 맞춘 시간, 끄는 방법, 태블릿이 대신 울리기 | `sync_documents` |
+| `wakeAlarmDays` | 근무한 날짜 | `WakeAlarmDay`: 이번 한 번만 끈 알람 `skipsWake`·`skipsNap`·`skipsAfterNight` | `sync_documents` |
 
 - **근무 종류 ID**: 처음부터 있는 종류는 `D E N O V T em hf sl sk` 다. 사용자가 만든 종류는 임의의 영문·숫자 8자로 짓는다. 글자를 ID 로 쓰면 두 기기에서 따로 만든 종류가 하나로 합쳐진다. 대소문자를 구분한다
 - 근무 종류의 글자는 앱에서 3자, 이름은 12자까지 받는다 (서버는 16자·50자까지)
 
+- **꾸민 달력은 역할과 상관없이 하나다**: 간호학생이 간호사로 바꿔도 꾸민 날이 그대로 남는다
+- 소품·속지·무늬는 앱 안에 있는 그림이라 이름(영문·숫자 32자까지)만 주고받는다. 서버는 어떤 이름이 있는지 모른다. 모르는 이름을 받은 옛 앱은 그 자리를 비워 두고, 고치지 않은 칸을 보내지 않으면 이름이 그대로 남는다
+- 알람은 폰이 근무표와 이 설정으로 시각을 셈해 울린다. 배터리·권한을 살핀 결과와 찍어 둔 바코드는 그 폰에만 둔다
+
 ### 새 종류를 더할 때
 
 - 서버가 읽거나 찾는 값이면 테이블을 만들고 `SyncedRow` 를 상속한 엔티티와 `SyncStore` 빈을 더한다. 전해 주기만 하는 값이면 `SyncDocumentType` 빈 하나면 된다
-- 받을 칸은 모두 기본값이 있는 `data class … : SyncValue` 로 적고 `requireValid()` 에서 한도를 확인한다. 이미 저장된 값을 읽을 때는 확인하지 않으므로 한도를 줄여도 있던 값은 남는다. 있던 칸의 타입은 바꾸지 않는다
+- 받을 칸은 모두 기본값이 있는 `data class … : SyncValue` 로 적고, 칸 안에 칸을 두지 않는다 (보내지 않은 칸을 남기는 것은 바깥 칸까지다). `requireValid()` 에서 한도를 확인한다. 이미 저장된 값을 읽을 때는 확인하지 않으므로 한도를 줄여도 있던 값은 남는다. 있던 칸의 타입은 바꾸지 않는다
 - 키가 날짜나 달처럼 정해져 있지 않으면 한 사람이 만들 수 있는 수를 정한다
 - 회원을 가리키므로 `UserWithdrawalIntegrationTest` 에 행을 하나 더한다
 
@@ -101,6 +111,18 @@
 
 - 백업에서 되살려 번호가 뒤로 갔으면 서버를 켜기 전에 `UPDATE sync_states SET epoch = UNIX_TIMESTAMP(NOW(3)) * 1000` 을 한다. 기기들이 폰에 있는 것을 다시 보내 스스로 맞춘다. 1을 더하지 않고 지금 시각을 넣는 것은, 같은 백업에서 두 번 되살려도 앞에서 쓴 번호와 겹치지 않게 하려는 것이다
 - 쓰는 트랜잭션은 언제나 `sync_states` 의 그 회원 행을 가장 먼저 잠근다 (`SyncStateRepository.insertIfAbsent` → `findForUpdate`). 이유는 entities.md "행 잠금"
+
+## 내 그림 (`/api/v1/my-images/{hash}`)
+
+디데이 사진처럼 올린 사람만 보는 작은 webp. `hash` 는 내용의 SHA-256 이다.
+
+1. 앱이 만든 webp(200KB까지)를 `PUT /api/v1/my-images/{hash}` 로 올린다. 본문은 그림 그대로다
+2. 204 를 받은 뒤에 그림을 쓰는 줄을 `sync` 로 보낸다. 값의 `image` 칸에 해시를 적는다. 예전에 올린 그림을 다시 쓸 때도 1번부터 한다. 되돌리려는 그림이 폰에 없으면(다른 기기에서 올린 그림) 1번을 건너뛴다. 그만 쓴 지 7일까지는 서버에 있다
+3. 다른 기기는 받은 줄의 `image` 로 `GET /api/v1/my-images/{hash}` 를 한 번 받아 폰에 둔다
+
+- 쓰는 줄이 없는 그림은 마지막으로 올렸거나 그만 쓴 때부터 7일 뒤에 지운다. 지우는 요청은 따로 없다
+- 처음부터 다시 보낼 때(`reset`)는 폰에 있는 그림도 함께 올린다
+- 그림을 쓰는 종류를 더하려면 값의 클래스가 `SyncImageValue` 를 구현하면 된다
 
 ## 공휴일 (`GET /api/v1/holidays`)
 
