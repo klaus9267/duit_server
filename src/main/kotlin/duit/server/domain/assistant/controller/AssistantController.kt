@@ -137,7 +137,7 @@ heartbeatSeconds 마다 ping 주석이 온다. 연결은 30분 뒤 닫히니 다
         // 앞단 프록시(nginx)가 이벤트를 모아 보내지 않게 한다
         response.setHeader("X-Accel-Buffering", "no")
         val emitter = SseEmitter(properties.run.liveTimeout.toMillis())
-        val connection = SseLiveConnection(emitter, objectMapper)
+        val connection = SseLiveConnection(securityUtil.getCurrentDeviceOrNull(), emitter, objectMapper)
         val close = Runnable {
             connection.markClosed()
             liveHub.disconnect(userId, connection)
