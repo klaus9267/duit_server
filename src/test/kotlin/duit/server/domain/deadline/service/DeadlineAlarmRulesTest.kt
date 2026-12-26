@@ -2,10 +2,13 @@ package duit.server.domain.deadline.service
 
 import duit.server.domain.alarm.dto.AlarmTargetType
 import duit.server.domain.alarm.entity.AlarmType
+import duit.server.domain.deadline.dto.AppliedPosting
 import duit.server.domain.deadline.dto.BookmarkedDeadline
 import duit.server.domain.deadline.dto.DeadlineTarget
 import duit.server.domain.deadline.dto.isDeadlinePassed
 import duit.server.domain.deadline.entity.DeadlineAlarmPreference
+import duit.server.domain.job.entity.SelectionDay
+import duit.server.domain.job.entity.SelectionSchedule
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
@@ -193,6 +196,45 @@ class DeadlineAlarmRulesTest {
 
             assertThat(alarms.map { it.userId to it.target })
                 .containsExactlyInAnyOrder(1L to work24, 2L to alio, 1L to hospital)
+        }
+    }
+
+    @Nested
+    @DisplayName("지원한 곳")
+    inner class Applied {
+
+        private val document = closingDay.plusDays(4)
+        private val interview = closingDay.plusDays(9)
+        private val final = closingDay.plusDays(20)
+
+        private fun alarms(schedule: SelectionSchedule) = DeadlineAlarmRules.plan(listOf(AppliedPosting(1L, 10L, schedule)))
+
+        @Test
+        fun `발표는 그날 아침 9시, 면접은 전날 저녁 8시에 알린다`() {
+            val alarms = alarms(SelectionSchedule(document, interview, interviewUntil = null, final))
+
+            assertThat(alarms.map { it.type to it.at }).containsExactly(
+                AlarmType.JOB_DOCUMENT_RESULT to document.atTime(9, 0),
+                AlarmType.JOB_INTERVIEW to interview.minusDays(1).atTime(20, 0),
+                AlarmType.JOB_FINAL_RESULT to final.atTime(9, 0),
+            )
+            assertThat(alarms).allSatisfy {
+                assertThat(it.userId).isEqualTo(1L)
+                assertThat(it.target).isEqualTo(DeadlineTarget(AlarmTargetType.JOB_POSTING, 10L))
+            }
+        }
+
+        @Test
+        fun `면접이 며칠에 걸치면 첫날 전날에 한 번 알린다`() {
+            val alarm = alarms(SelectionSchedule(interviewOn = interview, interviewUntil = interview.plusDays(2))).single()
+
+            assertThat(alarm.at).isEqualTo(interview.minusDays(1).atTime(20, 0))
+            assertThat(alarm.day).isEqualTo(SelectionDay(interview, interview.plusDays(2)))
+        }
+
+        @Test
+        fun `모르는 날은 알리지 않는다`() {
+            assertThat(alarms(SelectionSchedule())).isEmpty()
         }
     }
 

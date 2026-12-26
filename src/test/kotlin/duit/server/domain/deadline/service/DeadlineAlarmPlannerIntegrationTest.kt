@@ -9,6 +9,9 @@ import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
 import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.jobapplication.entity.JobApplication
+import duit.server.domain.jobapplication.entity.JobApplicationDetail
+import duit.server.domain.jobapplication.entity.JobApplicationId
 import duit.server.domain.user.entity.AlarmSettings
 import duit.server.domain.user.entity.User
 import duit.server.domain.volunteer.entity.VolunteerBookmark
@@ -100,7 +103,7 @@ class DeadlineAlarmPlannerIntegrationTest : IntegrationTestSupport() {
     }
 
     private fun DeadlineAlarmSlotPlan.sent(): List<Triple<Long?, DeadlineTarget, Int?>> =
-        drafts.map { Triple(it.alarm.userId, it.alarm.target, it.alarm.daysBefore) }
+        drafts.map { Triple(it.alarm.userId, it.alarm.target, (it.alarm as BookmarkAlarm).daysBefore) }
 
     private val Event.target get() = DeadlineTarget(AlarmTargetType.EVENT, id!!)
     private val JobPosting.target get() = DeadlineTarget(AlarmTargetType.JOB_POSTING, id!!)
@@ -374,7 +377,69 @@ class DeadlineAlarmPlannerIntegrationTest : IntegrationTestSupport() {
             val plan = slot(9)
             assertThat(plan.sent()).containsExactlyInAnyOrder(Triple(both.id, event.target, 0), Triple(cardOnly.id, card.target, 0))
             // 카드에는 날짜만 있지만 시각은 행사에서 가져온다
-            assertThat(plan.drafts.map { it.alarm.bookmark.closesAt }).containsOnly(today.atTime(15, 0))
+            assertThat(plan.drafts.map { (it.alarm as BookmarkAlarm).bookmark.closesAt }).containsOnly(today.atTime(15, 0))
+        }
+    }
+
+    @Nested
+    @DisplayName("지원한 곳")
+    inner class Applied {
+
+        private fun User.applyTo(posting: JobPosting, detail: JobApplicationDetail): JobPosting = posting.also {
+            persist(DeadlineFixtures.application(this, it, detail))
+        }
+
+        private fun sentAt(hour: Int, date: LocalDate = today): List<Triple<Long?, DeadlineTarget, AlarmType>> =
+            slot(hour, date).drafts.map { Triple(it.alarm.userId, it.alarm.target, it.alarm.type) }
+
+        private val announcedToday = JobApplicationDetail(appliedOn = today, documentResultOn = today)
+
+        @Test
+        fun `발표는 그날 9시 회차에, 면접은 전날 20시 회차에 알린다`() {
+            val nurse = user()
+            val document = nurse.applyTo(jobClosing(today), announcedToday)
+            val interview = nurse.applyTo(jobClosing(today), JobApplicationDetail(appliedOn = today, interviewOn = today.plusDays(1), interviewUntil = today.plusDays(3)))
+            val final = nurse.applyTo(jobClosing(today), JobApplicationDetail(appliedOn = today, documentResultOn = today.minusDays(9), finalResultOn = today))
+
+            assertThat(sentAt(9)).containsExactlyInAnyOrder(
+                Triple(nurse.id, document.target, AlarmType.JOB_DOCUMENT_RESULT),
+                Triple(nurse.id, final.target, AlarmType.JOB_FINAL_RESULT),
+            )
+            assertThat(sentAt(12)).isEmpty()
+            assertThat(sentAt(20)).containsExactly(Triple(nurse.id, interview.target, AlarmType.JOB_INTERVIEW))
+            assertThat(sentAt(20, today.plusDays(1))).isEmpty()
+        }
+
+        @Test
+        fun `마감하고 내려간 공고도, 북마크 알림을 꺼 둔 사람에게도 알린다`() {
+            val nurse = user(AlarmSettings(bookmark = false, calendar = false), hasDevice = false)
+            val closed = nurse.applyTo(persist(TestFixtures.jobPosting(expiresAt = today.minusDays(5).atStartOfDay(), isActive = false)), announcedToday)
+
+            assertThat(sentAt(9)).containsExactly(Triple(nurse.id, closed.target, AlarmType.JOB_DOCUMENT_RESULT))
+        }
+
+        @Test
+        fun `지원하기 전이거나, 알림을 껐거나, 목록에서 뺐거나, 푸시를 껐거나, 공고가 지워졌으면 알리지 않는다`() {
+            val nurse = user()
+            nurse.applyTo(jobClosing(today), announcedToday.copy(appliedOn = null))
+            nurse.applyTo(jobClosing(today), announcedToday.copy(alarm = false))
+            persist(DeadlineFixtures.application(nurse, jobClosing(today), announcedToday).apply { stamp.mark(2, 2, 1, deleted = true) })
+            persist(JobApplication(JobApplicationId(nurse.id!!, 999_999_999L), nurse, null, announcedToday))
+            user(AlarmSettings(push = false)).applyTo(jobClosing(today), announcedToday)
+            user(settings = null).applyTo(jobClosing(today), announcedToday)
+
+            assertThat(sentAt(9)).isEmpty()
+        }
+
+        @Test
+        fun `북마크한 공고에 지원했으면 마감과 발표를 따로 알린다`() {
+            val nurse = user()
+            val posting = nurse.applyTo(jobClosing(today.plusDays(1)), announcedToday).also { nurse.bookmark(it) }
+
+            assertThat(sentAt(9)).containsExactlyInAnyOrder(
+                Triple(nurse.id, posting.target, AlarmType.JOB_RECRUITMENT_END),
+                Triple(nurse.id, posting.target, AlarmType.JOB_DOCUMENT_RESULT),
+            )
         }
     }
 
@@ -460,6 +525,28 @@ class DeadlineAlarmPlannerIntegrationTest : IntegrationTestSupport() {
 
             assertThat(upcoming(nurse, now = today.atTime(0, 0))).containsExactlyInAnyOrderElementsOf(sent)
             assertThat(sent).hasSize(14)
+        }
+
+        @Test
+        fun `지원한 곳의 발표와 면접도 마감과 함께 가까운 것부터 준다`() {
+            val nurse = user()
+            val bookmarked = jobClosing(today.plusDays(4)).also { nurse.bookmark(it) }
+            val applied = jobClosing(today)
+            val schedule = JobApplicationDetail(
+                appliedOn = today, documentResultOn = today, interviewOn = today.plusDays(2), finalResultOn = today.plusDays(30),
+            )
+            persist(DeadlineFixtures.application(nurse, applied, schedule))
+            persist(DeadlineFixtures.application(nurse, jobClosing(today), schedule.copy(alarm = false)))
+            persist(DeadlineFixtures.application(user(), jobClosing(today), schedule))
+
+            assertThat(upcoming(nurse, now = today.atTime(8, 0))).containsExactly(
+                today.atTime(9, 0) to applied.target,
+                today.plusDays(1).atTime(9, 0) to bookmarked.target,
+                today.plusDays(1).atTime(20, 0) to applied.target,
+                today.plusDays(3).atTime(9, 0) to bookmarked.target,
+                today.plusDays(30).atTime(9, 0) to applied.target,
+            )
+            assertThat(upcoming(nurse, now = today.atTime(9, 0)).first().second).isEqualTo(bookmarked.target)
         }
 
         @Test

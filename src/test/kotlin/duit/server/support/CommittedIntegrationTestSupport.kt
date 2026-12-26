@@ -8,6 +8,7 @@ import duit.server.domain.duty.entity.DutyDay
 import duit.server.domain.duty.entity.DutyDayDetail
 import duit.server.domain.duty.entity.DutyDayId
 import duit.server.domain.friend.entity.Friendship
+import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.user.entity.User
 import duit.server.support.fixture.TestFixtures
 import org.junit.jupiter.api.AfterEach
@@ -25,7 +26,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * 요청마다 실제로 커밋하는 통합 테스트. 커밋 뒤에 하는 일, 요청 사이에 남는 상태, 동시 요청을 확인한다.
- * 만든 회원은 테스트가 끝날 때 지운다. 회원을 가리키는 행은 함께 지워진다
+ * 만든 회원과 공고는 테스트가 끝날 때 지운다. 회원을 가리키는 행은 함께 지워진다
  */
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 abstract class CommittedIntegrationTestSupport : IntegrationTestSupport() {
@@ -34,6 +35,7 @@ abstract class CommittedIntegrationTestSupport : IntegrationTestSupport() {
     protected lateinit var transactionTemplate: TransactionTemplate
 
     private val userIds = mutableListOf<Long>()
+    private val jobPostings = mutableListOf<JobPosting>()
 
     protected fun createUser(nickname: String = "회원"): Long {
         val name = "$nickname-${UUID.randomUUID().toString().take(8)}"
@@ -75,6 +77,11 @@ abstract class CommittedIntegrationTestSupport : IntegrationTestSupport() {
         }
     }
 
+    protected fun createJobPosting(posting: JobPosting): Long {
+        transactionTemplate.executeWithoutResult { entityManager.persist(posting) }
+        return posting.id!!.also { jobPostings += posting }
+    }
+
     /** [userId] 의 알림함에 들어온 글 알람 (온 순서) */
     protected fun messagesTo(userId: Long): List<Alarm> = transactionTemplate.execute {
         entityManager.createQuery("SELECT a FROM Alarm a WHERE a.user.id = :userId AND a.title IS NOT NULL ORDER BY a.id", Alarm::class.java)
@@ -82,16 +89,24 @@ abstract class CommittedIntegrationTestSupport : IntegrationTestSupport() {
     }!!
 
     @AfterEach
-    fun deleteCreatedUsers() {
+    fun deleteCreated() {
         transactionTemplate.executeWithoutResult {
             userIds.forEach { userId ->
                 // 앞의 세 테이블의 외래키에는 ON DELETE CASCADE 가 없다
-                listOf("alarms WHERE user_id", "user_device_tokens WHERE user_id", "admins WHERE user_id", "users WHERE id").forEach {
-                    entityManager.createNativeQuery("DELETE FROM $it = :id").setParameter("id", userId).executeUpdate()
-                }
+                listOf("alarms WHERE user_id", "user_device_tokens WHERE user_id", "admins WHERE user_id", "users WHERE id")
+                    .forEach { deleteWhere(it, userId) }
+            }
+            jobPostings.forEach { posting ->
+                deleteWhere("job_postings WHERE id", posting.id!!)
+                posting.company?.let { deleteWhere("companies WHERE id", it.id!!) }
             }
         }
         userIds.clear()
+        jobPostings.clear()
+    }
+
+    private fun deleteWhere(target: String, id: Long) {
+        entityManager.createNativeQuery("DELETE FROM $target = :id").setParameter("id", id).executeUpdate()
     }
 
     /** [count] 개의 스레드가 한꺼번에 [action] 을 한다. 결과(실패하면 예외)를 모두 모아 준다 */

@@ -5,11 +5,13 @@ import duit.server.domain.deadline.dto.BookmarkedDeadline
 import duit.server.domain.deadline.dto.DeadlineTarget
 import duit.server.domain.deadline.dto.DeadlineTargetLabel
 import duit.server.domain.deadline.entity.DeadlineAlarmPreference
+import duit.server.domain.job.entity.SelectionDay
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 @DisplayName("DeadlineAlarmTexts - 마감 알림 문구")
@@ -25,7 +27,7 @@ class DeadlineAlarmTextsTest {
         closesAt: LocalDateTime? = LocalDateTime.of(2026, 12, 30, 0, 0),
         opensAt: LocalDateTime? = null,
         id: Long = 1L,
-    ) = PlannedAlarm(
+    ) = BookmarkAlarm(
         bookmark = BookmarkedDeadline(
             userId = 1L,
             target = DeadlineTarget(type, id),
@@ -40,6 +42,9 @@ class DeadlineAlarmTextsTest {
         at = now,
         daysBefore = daysBefore,
     )
+
+    private fun applied(kind: DeadlineAlarmKind, day: SelectionDay) =
+        SelectionAlarm(userId = 1L, target = DeadlineTarget(AlarmTargetType.JOB_POSTING, 1L), kind = kind, at = now, day = day)
 
     @ParameterizedTest(name = "{0}일 전 → {1} / {2}")
     @CsvSource(
@@ -104,6 +109,32 @@ class DeadlineAlarmTextsTest {
         assertThat(DeadlineAlarmTexts.digestBody(closing[0], hospital, others = 2)).isEqualTo("가람대학교병원 하루 전 외 2건")
         assertThat(DeadlineAlarmTexts.digestBody(closing[2], seminar, others = 2)).isEqualTo("중환자간호 실무 세미나 오늘 마감 외 2건")
         assertThat(DeadlineAlarmTexts.digestBody(opening, hospital, others = 1)).isEqualTo("가람대학교병원 접수 시작 외 1건")
+    }
+
+    @ParameterizedTest(name = "{0} → {1} / {2}")
+    @CsvSource(
+        "DOCUMENT_RESULT, 가람대학교병원 서류 발표 날, 서류 발표 날",
+        "INTERVIEW, 가람대학교병원 내일 면접, 내일 면접",
+        "FINAL_RESULT, 가람대학교병원 최종 발표 날, 최종 발표 날",
+    )
+    fun `지원한 곳은 무슨 날인지와 날짜, 공고 제목을 적는다`(kind: DeadlineAlarmKind, title: String, summary: String) {
+        val alarm = applied(kind, SelectionDay(LocalDate.of(2027, 1, 8)))
+
+        assertThat(DeadlineAlarmTexts.title(alarm, hospital, now)).isEqualTo(title)
+        assertThat(DeadlineAlarmTexts.summary(alarm)).isEqualTo(summary)
+        assertThat(DeadlineAlarmTexts.body(alarm, hospital)).isEqualTo("1월 8일 · 2027년 상반기 신규간호사 채용")
+        assertThat(DeadlineAlarmTexts.body(alarm, hospital.copy(detail = null))).isEqualTo("1월 8일")
+    }
+
+    @ParameterizedTest(name = "{0} ~ {1} → {2}")
+    @CsvSource(
+        "2027-01-14, , 1월 14일",
+        "2027-01-14, 2027-01-15, 1월 14일~15일",
+        "2027-01-30, 2027-02-02, 1월 30일~2월 2일",
+        "2026-12-31, 2027-01-02, 12월 31일~1월 2일",
+    )
+    fun `며칠에 걸친 면접은 마지막 날까지 적는다`(on: LocalDate, until: LocalDate?, expected: String) {
+        assertThat(DeadlineAlarmTexts.dayText(SelectionDay(on, until))).isEqualTo(expected)
     }
 
     @Test

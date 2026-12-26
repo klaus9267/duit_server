@@ -10,6 +10,7 @@ import duit.server.domain.deadline.entity.DeadlineAlarmRun
 import duit.server.domain.deadline.repository.DeadlineAlarmRunRepository
 import duit.server.domain.event.entity.Event
 import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.jobapplication.entity.JobApplication
 import duit.server.domain.subscription.service.push.SubscriptionPush
 import duit.server.domain.subscription.service.push.SubscriptionPushComposer
 import duit.server.domain.user.entity.User
@@ -20,8 +21,9 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
 
 /**
- * 마감 알림을 알림함에 올리고 사용자당 푸시 한 건을 보낸다. 부르는 쪽([DeadlineAlarmService])이 사용자를 나눠 트랜잭션을 짧게 한다.
+ * 마감 알림을 알림함에 올리고 푸시한다. 부르는 쪽([DeadlineAlarmService])이 사용자를 나눠 트랜잭션을 짧게 한다.
  * 같은 공고의 같은 알람이 있으면 그 행을 다시 올린다 (3일 전에 만든 알람이 하루 전에 알림함 맨 위로 온다).
+ * 북마크한 공고는 사용자당 한 건으로 묶는다. 지원한 곳은 폰이 곳마다 수험번호를 붙여 보여 주도록 묶지 않는다.
  */
 @Service
 class DeadlineAlarmWriter(
@@ -45,7 +47,8 @@ class DeadlineAlarmWriter(
         // 받는 사람은 고를 때 이미 푸시를 켠 사용자로 걸렀다.
         // 밤에 보내지 않는 것은 부르는 쪽이 지킨다. 여기서 아침으로 미루면 "오늘 마감" 이 틀린 말이 된다
         alarmDelivery.deliver(draftsByAlarm.keys.toList(), urgent = true, allowsPush = { true }) { userId, alarms ->
-            listOf(pushOf(userId, alarms.map { it to draftsByAlarm.getValue(it) }))
+            val (applied, bookmarked) = alarms.map { it to draftsByAlarm.getValue(it) }.partition { (_, draft) -> draft.alarm is SelectionAlarm }
+            applied.map { (alarm, draft) -> single(alarm, draft).copy(completedByApp = true) } + listOfNotNull(bookmarkPush(userId, bookmarked))
         }
     }
 
@@ -65,24 +68,25 @@ class DeadlineAlarmWriter(
         type = planned.type,
         title = title,
         body = body,
+        link = if (planned is SelectionAlarm) JobApplication.linkOf(planned.target.id) else null,
     )
 
     private fun <T> referenceIf(type: AlarmTargetType, target: DeadlineTarget, entity: Class<T>): T? =
         if (target.type == type) entityManager.getReference(entity, target.id) else null
 
+    private fun single(alarm: Alarm, draft: DeadlineAlarmDraft) =
+        SubscriptionPush(draft.alarm.userId, alarm.title!!, alarm.body!!, targetData(alarm, draft))
+
     /** 한 건이면 그 공고를, 여러 건이면 가장 급한 것을 대표로 묶는다 */
-    private fun pushOf(userId: Long, alarms: List<Pair<Alarm, DeadlineAlarmDraft>>): SubscriptionPush {
-        val planned = alarms.map { (_, draft) -> draft.alarm }
-        if (alarms.size == 1) {
-            val (alarm, draft) = alarms.single()
-            return SubscriptionPush(userId, alarm.title!!, alarm.body!!, targetData(alarm, draft))
-        }
-        val (_, first) = alarms.minWith(compareBy(DeadlineAlarmTexts.BY_URGENCY) { (_, draft) -> draft.alarm })
+    private fun bookmarkPush(userId: Long, alarms: List<Pair<Alarm, DeadlineAlarmDraft>>): SubscriptionPush? {
+        if (alarms.size < 2) return alarms.firstOrNull()?.let { (alarm, draft) -> single(alarm, draft) }
+        val planned = alarms.map { (_, draft) -> draft.alarm as BookmarkAlarm to draft.label }
+        val (first, label) = planned.minWith(compareBy(DeadlineAlarmTexts.BY_URGENCY) { it.first })
         return SubscriptionPush(
             userId = userId,
-            title = DeadlineAlarmTexts.digestTitle(planned),
-            body = DeadlineAlarmTexts.digestBody(first.alarm, first.label, others = alarms.size - 1),
-            data = SubscriptionPushComposer.digestData(alarms.size, planned.mapTo(mutableSetOf()) { it.target.type }.singleOrNull()),
+            title = DeadlineAlarmTexts.digestTitle(planned.map { it.first }),
+            body = DeadlineAlarmTexts.digestBody(first, label, others = alarms.size - 1),
+            data = SubscriptionPushComposer.digestData(alarms.size, planned.mapTo(mutableSetOf()) { it.first.target.type }.singleOrNull()),
         )
     }
 
@@ -94,6 +98,7 @@ class DeadlineAlarmWriter(
             eventId = if (target.type == AlarmTargetType.EVENT) target.id else draft.label.eventId,
             jobPostingId = target.id.takeIf { target.type == AlarmTargetType.JOB_POSTING },
             volunteerProgramId = target.id.takeIf { target.type == AlarmTargetType.VOLUNTEER_PROGRAM },
+            link = alarm.link,
         )
     }
 

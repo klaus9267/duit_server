@@ -12,6 +12,8 @@ data class SubscriptionPush(
     val title: String,
     val body: String,
     val data: Map<String, String>,
+    /** 서버에 없는 값(수험번호)을 폰이 글에 더해서 띄운다. 이것을 모르는 배포된 앱에는 그냥 보낸다 */
+    val completedByApp: Boolean = false,
 )
 
 /**
@@ -23,7 +25,7 @@ data class SubscriptionPush(
  * 앱은 data.type 으로 탭했을 때 열 화면을 고른다.
  *  - 알람 한 건: type = 알람 종류 소문자(예: job_subscription_keyword), eventId·jobPostingId·volunteerProgramId 중 하나, alarmId → 해당 상세
  *    봉사 카드에 DU-IT 행사가 있으면 eventId 도 함께 보낸다 (봉사 화면이 없는 옛 앱은 행사 상세를 연다. 새 앱은 volunteerProgramId 를 먼저 본다)
- *    대상이 없는 글 알람은 link → 앱의 그 화면
+ *    link 가 있으면 대상보다 먼저 본다 → 앱의 그 화면
  *  - 여러 건: type = [DIGEST_TYPE], count, tab(job | event | volunteer | all) → 알림함의 해당 탭
  */
 object SubscriptionPushComposer {

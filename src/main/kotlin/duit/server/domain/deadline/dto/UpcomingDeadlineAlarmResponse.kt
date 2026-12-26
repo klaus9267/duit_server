@@ -12,7 +12,11 @@ data class UpcomingDeadlineAlarmResponse(
     @field:Schema(description = "알림이 오는 때", example = "2026-12-27T09:00:00")
     val at: LocalDateTime,
 
-    @field:Schema(description = "DEADLINE(마감 며칠 전·당일) 또는 APPLICATION_START(접수 시작)", example = "DEADLINE")
+    @field:Schema(
+        description = "DEADLINE(마감 며칠 전·당일), APPLICATION_START(접수 시작). " +
+            "지원한 곳은 DOCUMENT_RESULT(서류 발표 날), INTERVIEW(면접 전날), FINAL_RESULT(최종 발표 날)",
+        example = "DEADLINE",
+    )
     val kind: DeadlineAlarmKind,
 
     @field:Schema(description = "기관 이름(채용공고) 또는 행사·봉사 제목", example = "가람대학교병원")

@@ -9,6 +9,7 @@ import duit.server.domain.deadline.entity.DeadlineAlarmRun
 import duit.server.domain.deadline.repository.DeadlineAlarmRunRepository
 import duit.server.domain.deadline.support.CommittedDeadlineData
 import duit.server.domain.deadline.support.DeadlineFixtures
+import duit.server.domain.jobapplication.entity.JobApplicationDetail
 import duit.server.domain.subscription.service.push.PushQuietHours
 import duit.server.domain.subscription.service.push.SubscriptionPush
 import duit.server.domain.subscription.service.push.SubscriptionPushSender
@@ -126,6 +127,61 @@ class DeadlineAlarmServiceIntegrationTest : IntegrationTestSupport() {
                 data = mapOf("type" to "subscription_digest", "count" to "3", "tab" to "all"),
             )
         )
+    }
+
+    @Test
+    fun `지원한 곳은 북마크와 묶지 않고 곳마다, 폰이 글을 더할 수 있게 보낸다`() {
+        val nurse = data.user()
+        data.bookmark(nurse, jobClosing(today.plusDays(1)))
+        data.bookmark(nurse, jobClosing(today.plusDays(3)))
+        val applied = listOf("나래병원", "다온병원").map { jobClosing(today.minusDays(5), companyName = it) }
+        applied.forEach { data.application(nurse, it, JobApplicationDetail(appliedOn = today.minusDays(9), documentResultOn = today)) }
+
+        runAt(today.atTime(9, 0))
+
+        val alarms = alarmsOf(nurse).filter { it.type == AlarmType.JOB_DOCUMENT_RESULT }
+        assertThat(alarms.map { it.title }).containsExactlyInAnyOrder("나래병원 서류 발표 날", "다온병원 서류 발표 날")
+        assertThat(alarms.map { it.body }).containsOnly("${dateText(today)} · 신규간호사 채용")
+        assertThat(alarms.map { it.link }).containsExactlyInAnyOrderElementsOf(applied.map { "/job-applications/${it.id}" })
+
+        val (completed, others) = pushes.partition { it.completedByApp }
+        assertThat(others.map { it.title }).containsExactly("다가오는 마감 2건")
+        assertThat(completed).containsExactlyInAnyOrderElementsOf(
+            alarms.map {
+                SubscriptionPush(
+                    userId = nurse.id!!,
+                    title = it.title!!,
+                    body = it.body!!,
+                    data = mapOf(
+                        "type" to "job_document_result",
+                        "jobPostingId" to it.link!!.substringAfterLast('/'),
+                        "link" to it.link!!,
+                        "alarmId" to it.id.toString(),
+                    ),
+                    completedByApp = true,
+                )
+            }
+        )
+    }
+
+    @Test
+    fun `면접 날이 바뀌면 있던 알람을 새 날짜로 다시 올린다`() {
+        val nurse = data.user()
+        val posting = jobClosing(today.minusDays(5), companyName = "나래병원")
+        val application = data.application(nurse, posting, JobApplicationDetail(appliedOn = today.minusDays(9), interviewOn = today.plusDays(1)))
+        runAt(today.atTime(20, 0))
+        val first = alarmsOf(nurse).single()
+
+        val postponed = today.plusDays(8)
+        data.inTransaction { entityManager.merge(application.apply { detail = detail.copy(interviewOn = postponed) }) }
+        runAt(postponed.minusDays(1).atTime(20, 0))
+
+        val again = alarmsOf(nurse).single()
+        assertThat(again.id).isEqualTo(first.id)
+        assertThat(first.body).startsWith(dateText(today.plusDays(1)))
+        assertThat(again.title).isEqualTo("나래병원 내일 면접")
+        assertThat(again.body).startsWith(dateText(postponed))
+        assertThat(pushes).hasSize(2)
     }
 
     @Test

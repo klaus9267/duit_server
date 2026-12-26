@@ -137,6 +137,13 @@ interface AlarmRepository : JpaRepository<Alarm, Long> {
         @Param("type") type: AlarmType,
     ): List<Alarm>
 
+    @Query("SELECT a FROM Alarm a WHERE a.user.id = :userId AND a.jobPosting.id IN :jobPostingIds AND a.type = :type")
+    fun findAllByUserIdAndJobPostingIdInAndType(
+        @Param("userId") userId: Long,
+        @Param("jobPostingIds") jobPostingIds: Collection<Long>,
+        @Param("type") type: AlarmType,
+    ): List<Alarm>
+
     // ─────────────────────────────────────────────────────────────────────
     // 봉사 알람 — 한 사용자에게 같은 카드의 구독 알람은 한 건 (다시 열리면 그 알람을 다시 올린다)
     // ─────────────────────────────────────────────────────────────────────

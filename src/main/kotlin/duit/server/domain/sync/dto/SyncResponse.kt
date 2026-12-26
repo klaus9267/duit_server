@@ -13,7 +13,9 @@ data class SyncResponse(
     @field:Schema(description = "받을 것이 더 남았으면 true. 새 cursor 로 바로 다시 요청한다")
     val more: Boolean,
 
-    @field:Schema(description = "종류별로 다른 기기에서 바뀐 것. 앱이 모르는 종류는 무시한다")
+    @field:Schema(
+        description = "종류별로 다른 기기나 서버가 바꾼 것. 이번에 보낸 것도 폰이 모르던 값에 합쳐 적었으면 합친 값이 온다. 앱이 모르는 종류는 무시한다"
+    )
     val changes: Map<String, List<SyncChangeResponse>>,
 
     @field:Schema(description = "다른 기기에서도 바꾼 것을 보내서 한쪽만 남은 것")
@@ -26,7 +28,7 @@ data class SyncResponse(
 data class SyncChangeResponse(
     val key: String,
 
-    @field:Schema(description = "바꾼 시각 (epoch 밀리초)")
+    @field:Schema(description = "사람이 바꾼 시각 (epoch 밀리초). 서버만 바꾼 것이면 0")
     val changedAt: Long,
 
     @field:Schema(description = "바뀐 값. null 이면 지운 것이다", nullable = true)
@@ -43,7 +45,7 @@ data class SyncConflictResponse(
     @field:Schema(description = "남지 않은 쪽의 값. 되돌리려면 이 값을 다시 보낸다. null 이면 지운 것이다", nullable = true)
     val other: SyncValue?,
 
-    @field:Schema(description = "먼저 바꾼 기기의 이름. 병동 근무표처럼 서버가 바꿨거나 지워진 기기면 null", nullable = true)
+    @field:Schema(description = "먼저 바꾼 기기의 이름. 지워진 기기면 null", nullable = true)
     val deviceName: String?,
 )
 

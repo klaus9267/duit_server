@@ -7,6 +7,7 @@ import com.querydsl.jpa.JPAExpressions
 import com.querydsl.jpa.impl.JPAQueryFactory
 import duit.server.domain.alarm.dto.AlarmTargetType
 import duit.server.domain.bookmark.entity.QBookmark
+import duit.server.domain.deadline.dto.AppliedPosting
 import duit.server.domain.deadline.dto.BookmarkedDeadline
 import duit.server.domain.deadline.dto.DeadlineTarget
 import duit.server.domain.deadline.dto.DeadlineTargetLabel
@@ -20,7 +21,9 @@ import duit.server.domain.host.entity.QHost
 import duit.server.domain.job.entity.QCompany
 import duit.server.domain.job.entity.QJobBookmark
 import duit.server.domain.job.entity.QJobPosting
+import duit.server.domain.job.entity.SelectionSchedule
 import duit.server.domain.job.repository.JobPostingListing
+import duit.server.domain.jobapplication.entity.QJobApplication
 import duit.server.domain.user.entity.QUser
 import duit.server.domain.user.entity.QUserDeviceToken
 import duit.server.domain.volunteer.entity.QVolunteerBookmark
@@ -33,10 +36,11 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
- * 마감 알림을 받을 사람과 그 사람이 북마크한 공고를 찾는다. 회차 발송(모든 사용자)과 "다음에 올 알림"(한 사용자)이 같은 조건을 쓴다.
+ * 마감 알림을 받을 사람과 그 사람이 북마크하거나 지원한 공고를 찾는다. 회차 발송(모든 사용자)과 "다음에 올 알림"(한 사용자)이 같은 조건을 쓴다.
  *
  * - 행사: 승인된 행사 중 끝나지 않은 것. 받는 사람은 행사 시작 알림과 같다 (`BookmarkRepository.findEligibleUsersForAlarms`).
  * - 채용공고: 진행 중인 간호사 공고. 봉사: 봉사 목록에 보이는 카드. 받는 사람은 푸시와 북마크 알림을 켠 사용자.
+ * - 지원한 곳: 지원했다고 적고 알림을 켜 둔 공고. 마감해서 내려간 공고도 알린다. 받는 사람은 푸시를 켠 사용자.
  *
  * 같은 공고를 여러 출처에서 북마크했으면 모두 돌려준다. 어느 것으로 알릴지는 규칙이 정한다.
  * SQL 수는 사용자나 공고 수와 상관없다. 엔티티 대신 필요한 값만 읽는다.
@@ -60,6 +64,7 @@ class DeadlineAlarmQueryRepository(
     private val programEvent = QEvent("programEvent")
     private val organization = QVolunteerOrganization.volunteerOrganization
     private val session = QVolunteerPosting.volunteerPosting
+    private val application = QJobApplication.jobApplication
 
     private val wantsBookmarkAlarms: BooleanExpression =
         user.alarmSettings().push.isTrue.and(user.alarmSettings().bookmark.isTrue)
@@ -107,6 +112,23 @@ class DeadlineAlarmQueryRepository(
         events(today, user.id.eq(userId), eventNotOpened(today)) +
             jobPostings(user.id.eq(userId), jobPostingNotOpened(today)) +
             volunteerPrograms(user.id.eq(userId), program.recruitStartDate.goe(today), opensForFirstTime(today))
+
+    /** 지원한 곳 중 오늘 발표하거나 내일 면접을 보는 것 */
+    fun findApplied(today: LocalDate): List<AppliedPosting> {
+        val detail = application.detail()
+        return applied(
+            detail.documentResultOn.eq(today).or(detail.finalResultOn.eq(today)).or(detail.interviewOn.eq(today.plusDays(1)))
+        )
+    }
+
+    /** [userId] 가 지원한 곳 중 기다리는 날이 남은 것 */
+    fun findAppliedOf(userId: Long, today: LocalDate): List<AppliedPosting> {
+        val detail = application.detail()
+        return applied(
+            user.id.eq(userId),
+            detail.documentResultOn.goe(today).or(detail.finalResultOn.goe(today)).or(detail.interviewOn.gt(today)),
+        )
+    }
 
     /** 바뀐 공고를 북마크하고, 공고가 바뀌면 알려 달라고 한 사람. 그 사이 내려간 공고는 뺀다 */
     fun findJobChangeReceivers(jobPostingIds: Collection<Long>): List<JobChangeReceiver> =
@@ -267,6 +289,32 @@ class DeadlineAlarmQueryRepository(
             ).notExists()
         )
     )
+
+    private fun applied(vararg conditions: BooleanExpression): List<AppliedPosting> {
+        val detail = application.detail()
+        return queryFactory
+            .select(user.id, jobPosting.id, detail.documentResultOn, detail.interviewOn, detail.interviewUntil, detail.finalResultOn)
+            .from(application)
+            .join(application.user(), user)
+            .join(jobPosting).on(jobPosting.id.eq(application.id().jobPostingId))
+            .where(
+                application.stamp().deleted.isFalse, detail.appliedOn.isNotNull, detail.alarm.isTrue,
+                user.alarmSettings().push.isTrue, *conditions,
+            )
+            .fetch()
+            .map { row ->
+                AppliedPosting(
+                    userId = row.get(user.id)!!,
+                    jobPostingId = row.get(jobPosting.id)!!,
+                    schedule = SelectionSchedule(
+                        documentResultOn = row.get(detail.documentResultOn),
+                        interviewOn = row.get(detail.interviewOn),
+                        interviewUntil = row.get(detail.interviewUntil),
+                        finalResultOn = row.get(detail.finalResultOn),
+                    ),
+                )
+            }
+    }
 
     private fun eventLabels(ids: Collection<Long>): List<Pair<Long, DeadlineTargetLabel>> = queryFactory
         .select(event.id, event.title, host.name)

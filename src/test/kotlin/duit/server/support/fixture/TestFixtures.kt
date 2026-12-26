@@ -164,6 +164,7 @@ object TestFixtures {
         closeType: CloseType = CloseType.FIXED,
         isActive: Boolean = true,
         workHoursPerWeek: Int? = 40,
+        etcHopeCont: String? = null,
     ): JobPosting = JobPosting(
         wantedAuthNo = wantedAuthNo,
         isActive = isActive,
@@ -196,6 +197,7 @@ object TestFixtures {
                 empTpCd = employmentType?.name,
                 salTpCd = salaryType?.name,
                 workdayWorkhrCont = workHoursPerWeek?.let { "주 ${it}시간" },
+                etcHopeCont = etcHopeCont,
             ),
             company = Company(corpNm = companyName)
         )

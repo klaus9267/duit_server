@@ -54,6 +54,7 @@ api/v{version}/{resource}
 | AlarmController | `api/v1/alarms` | v1 | 7 | 전부 |
 | AlarmControllerV2 | `api/v2/alarms` | v2 | 1 | 전부 |
 | DeadlineAlarmController | `api/v1/deadline-alarms` | v1 | 3 | 전부 |
+| JobApplicationController | `api/v1/job-applications` | v1 | 1 | 전부 |
 | SubscriptionController | `api/v1/subscriptions` | v1 | 3 | 전부 |
 | CompanyController | `api/v1/companies` | v1 | 3 | `bookmarked` 만 |
 | CompanyBookmarkController | `api/v1/company-bookmarks` | v1 | 1 | 전부 |
@@ -297,6 +298,8 @@ data class EventCreateRequest(
 | `@field:Size(min, max)` | 문자열 길이 | nickname(2~20), password(8~100) |
 | `@field:Min` / `@field:Max` | 숫자 범위 | year, month |
 | `@ValidDateRange` | 날짜 교차 검증 (`EventScheduleSource` 구현 클래스에) | EventCreateRequest, EventUpdateRequest |
+
+- 목록에 null 이 섞인 요청은 400 이다 (`JacksonConfig`, 2026-12-27~). 목록이나 맵 안에 든 목록까지는 보지 않으므로 그런 요청은 받는 쪽에서 확인한다 (`SyncService`)
 
 ---
 
@@ -553,6 +556,7 @@ fun createEvent(
 - "진행 중 공고" 수(`activeJobPostingCount`)는 채용 목록과 같은 노출 기준(`JobPostingListing`: 활성, 간호 직종, 우선 출처와 겹친 공고 숨김, 마감 전)으로 센다. 회사 화면의 공고 수와 `companyId` 로 거른 목록이 어긋나지 않게 하기 위해서다
 - 채용공고 상세(`GET /api/v1/job-postings/{id}`)의 `company.isBookmarked` 는 로그인 사용자 기준으로 정확하다. 목록·알림에 임베딩된 `company.isBookmarked` 는 항상 false
 - 채용공고 응답의 `applicationStartOn` = 접수를 시작하는 날 (모르면 null. 병원 채용 페이지 공고만 알 수 있다)
+- 채용공고 응답의 `selectionSchedule` = 공고 글에서 읽은 서류 발표·면접·최종 발표 날짜. 상세에서만 준다. 읽은 날짜가 없으면 null 이고 대부분의 공고가 그렇다. 읽는 규칙은 `duty-space.md` "지원 일정"
 - 채용공고 응답의 `checkedAt` = 공고가 아직 진행 중인 것을 마지막으로 확인한 때, 곧 그 출처를 마지막으로 빠짐없이 읽은 때(`job_sync_states.last_full_sync_at`). 상세에서만 준다 (목록·알림은 늘 null). 내려간 공고이거나 출처를 빠짐없이 읽은 적이 없으면 null
 - 북마크는 `POST /api/v1/company-bookmarks/{companyId}` 토글. 새 공고 알림은 북마크와 따로 `POST /api/v1/subscriptions` (`JOB_COMPANY`) / `DELETE /api/v1/subscriptions/{id}`
 
@@ -570,28 +574,32 @@ fun createEvent(
   - v1: 행사 알람 (`V1_INBOX_ALARM_TYPES`). v2 기본: 행사와 채용 구독 (`V2_INBOX_ALARM_TYPES`). v2 `includeVolunteer=true`: 봉사 알람도 (`V2_VOLUNTEER_INBOX_ALARM_TYPES`)
   - v2 `includeAll=true`: 앞으로 더할 종류까지 모두. 모르는 종류를 글로 보여 줄 수 있는 앱만 보낸다
 - 봉사 화면이 생기기 전의 앱(v1 과 v2 기본 요청)은 행사의 모집 시작·마감 알람에 날짜와 상관없이 "내일 …" 이라고 적는다. 그래서 이 두 요청에는 마감 하루 전에 올린 `RECRUITMENT_END` 만 준다 (`AlarmRepository.findInbox` 의 `saysTomorrow`). 3일 전이나 당일 마감, 접수 시작은 푸시로만 가고, `includeVolunteer=true` 나 `includeAll=true` 로 물으면 모두 준다
-- v2 응답의 `title`·`body` = 알림함에 그대로 보여 줄 글, `link` = 대상이 없는 알람을 눌렀을 때 앱에서 열 곳 (모두 null 가능)
+- v2 응답의 `title`·`body` = 알림함에 그대로 보여 줄 글, `link` = 눌렀을 때 앱에서 열 곳. 있으면 `target` 이 있어도 이곳을 연다 (모두 null 가능)
   - 앱: 모르는 `type` 이면 `title`·`body` 를 그대로 보여 준다. `target` 은 `includeAll=true` 일 때만 null 일 수 있다
   - 서버: 새로 더하는 종류는 `title` 을 늘 채운다. 예전부터 있던 종류는 null 일 수 있고, 그때는 앱이 `type` 과 `target` 으로 문구를 만든다
 - 올라온 때(`createdAt`, 같으면 `id`) 순이다. 다시 올린 알람(`Alarm.raiseAgain`)은 ID 가 그대로라 ID 순이면 옛 자리에 묻힌다
 
 ### 마감 알림 (2026-12-26~)
-- 북마크한 행사·채용공고·봉사의 접수 시작과 마감을 한 가지 규칙으로 알린다 (`domain.deadline`). 언제 알릴지는 `DeadlineAlarmRules`, 누구의 어떤 북마크인지는 `DeadlineAlarmQueryRepository` 가 정하고, 회차 발송과 "다음에 올 알림" 이 이 둘을 함께 쓴다. 조건을 다른 곳에 따로 적으면 화면과 실제 알림이 어긋난다
+- 북마크한 행사·채용공고·봉사의 접수 시작과 마감, 지원한 곳의 발표와 면접을 한 가지 규칙으로 알린다 (`domain.deadline`). 언제 알릴지는 `DeadlineAlarmRules`, 누구의 어떤 북마크와 지원인지는 `DeadlineAlarmQueryRepository` 가 정하고, 회차 발송과 "다음에 올 알림" 이 이 둘을 함께 쓴다. 조건을 다른 곳에 따로 적으면 화면과 실제 알림이 어긋난다
 - 설정 `GET`·`PUT /api/v1/deadline-alarms/settings`: `{daysBefore, hour, applicationStart, postingChanged}`. 저장한 적 없는 사용자는 기본값(3일 전·하루 전, 9시, 접수 시작과 공고 변경 켬)이다. PUT 은 네 값을 모두 받아 통째로 바꾼다. `daysBefore` 는 7·3·1·0 중 여러 개(비우면 마감 알림을 끈다), `hour` 는 9·12·20 중 하나이고, 다른 값은 400
 - 받는 사람: 채용공고·봉사는 푸시와 북마크 알림을 켠 사용자. 행사는 행사 시작 알림과 같다 (북마크 알림을 껐어도 캘린더 알림을 켜고 캘린더에 담은 행사는 알린다. 기기를 등록한 사용자만)
 - 마감: 고른 날마다 고른 시각에 알린다. 마감 시각이 0시면 날짜만 아는 것이라 그날 하루 종일로 보고, 당일 알림은 마감이 고른 시각과 같은 시이거나 더 이르면 보내지 않는다. 마감을 모르거나 채용시까지·상시인 공고, 내려간 공고, 승인 대기이거나 끝난 행사, 목록에 보이지 않는 봉사 카드는 빠진다
 - 접수 시작: `hour` 와 상관없이 여는 날 아침 9시에 알린다. 연 뒤에 북마크했으면 알리지 않는다. 봉사 카드는 회차를 모은 것이라 처음 열릴 때만 알리고, 마감했다 다시 열린 카드는 봉사 알림이 따로 알린다
+- 지원한 곳(`duty-space.md` "지원 일정"): `hour` 와 상관없이 서류 발표와 최종 발표는 그날 아침 9시, 면접은 전날 저녁 8시에 알린다. 지원했다고 적고 그 줄의 알림을 켜 둔 것만이고, 마감해서 내려간 공고도 알린다. 받는 사람은 푸시를 켠 사용자다 (북마크 알림을 꺼도 온다)
 - 같은 공고를 여러 출처에서 북마크했으면 우선 출처 것으로 한 번만 알린다 (`duplicateOfId`. 봉사 카드와 이어진 DU-IT 행사는 행사 쪽). 출처마다 마감이 며칠 다를 수 있어 날짜가 달라도 한 공고로 본다
-- 한 사용자에게 같은 공고의 같은 종류 알람은 한 행이고, 하루 전에는 3일 전에 만든 알람을 다시 올린다. 종류는 행사 `RECRUITMENT_END/START`, 채용공고 `JOB_RECRUITMENT_END/START`, 봉사 `VOLUNTEER_RECRUITMENT_END/START`
+- 한 사용자에게 같은 공고의 같은 종류 알람은 한 행이고, 하루 전에는 3일 전에 만든 알람을 다시 올린다. 종류는 행사 `RECRUITMENT_END/START`, 채용공고 `JOB_RECRUITMENT_END/START`, 봉사 `VOLUNTEER_RECRUITMENT_END/START`, 지원한 곳 `JOB_DOCUMENT_RESULT`·`JOB_INTERVIEW`·`JOB_FINAL_RESULT`
 - 회차는 하루 세 번(9·12·20시)이다. `DeadlineAlarmScheduler` 가 09:00 부터 20:55 까지 5분마다 돌며 오늘 지난 회차 중 `deadline_alarm_runs` 에 없는 것을 차례로 한다. 제시각에 서버가 꺼져 있었어도 켜지면 그날 안에 보내고, 21시부터는 하지 않는다
   - DB 임대 `deadline-alarm` 을 잡은 서버만 돈다. 사용자 500명씩 커밋하고, 실패한 묶음이 있으면 나머지를 보낸 뒤 회차를 끝낸 것으로 적지 않는다. 다음 실행은 오늘 이미 올린 알람을 건너뛰고 남은 사람에게만 보낸다. 실패는 회차마다 한 번 Discord 로 알린다 (`DEADLINE_ALARM_ERROR`)
-- 다음에 올 알림 `GET /api/v1/deadline-alarms/upcoming?size`(1~20, 기본 5): 가까운 것부터 `[{at, kind, title, body, target: {targetType, id}}]`. `kind` 는 `DEADLINE` 또는 `APPLICATION_START`, `title` 은 기관이나 행사 이름, `body` 는 `채용 마감 3일 전` 같은 짧은 설명
+- 다음에 올 알림 `GET /api/v1/deadline-alarms/upcoming?size`(1~20, 기본 5): 가까운 것부터 `[{at, kind, title, body, target: {targetType, id}}]`. `kind` 는 `DEADLINE`, `APPLICATION_START`, 지원한 곳이면 `DOCUMENT_RESULT`·`INTERVIEW`·`FINAL_RESULT`, `title` 은 기관이나 행사 이름, `body` 는 `채용 마감 3일 전` 같은 짧은 설명
 - 공고가 바뀔 때(`PostingChangeNotificationService`): 채용공고의 마감이나 지원 자격(무엇을 바뀐 것으로 보는지는 entities "JobPosting 상세 저장 규칙"의 "바뀐 공고"), 승인된 행사의 모집 마감 날짜가 바뀌면 바로 알린다 (`JOB_CHANGED`·`EVENT_CHANGED`). 조용한 시간이면 아침으로 미루고, `postingChanged` 를 끈 사람에게는 보내지 않는다
   - 무엇이 바뀌었는지는 `title`·`body` 에 남긴다. 또 바뀌면 같은 알람을 새 글로 다시 올린다
   - 행사는 시각만 바뀐 것, 마감일이 새로 생기거나 없어진 것, 이미 지난 날로 바뀐 것을 알리지 않는다. 봉사 카드는 회차에 따라 마감일이 자주 움직여 알리지 않는다
-- 푸시는 한 회차에 사용자당 한 건이다. 알림이 하나면 `type`(알람 종류 소문자)·대상 ID·`alarmId`, 여럿이면 구독 알림과 같은 묶음(`type=subscription_digest`, `count`, `tab`)이고 가장 급한 것이 대표다
+- 북마크한 공고의 푸시는 한 회차에 사용자당 한 건이다. 알림이 하나면 `type`(알람 종류 소문자)·대상 ID·`alarmId`, 여럿이면 구독 알림과 같은 묶음(`type=subscription_digest`, `count`, `tab`)이고 가장 급한 것이 대표다
+- 지원한 곳의 푸시는 묶지 않고 곳마다 한 건이다. `link` 는 `/job-applications/{공고 ID}`. 수험번호는 폰에만 있으므로 **폰이 글 뒤에 `· 수험번호 …` 를 붙여 띄운다** (`SubscriptionPush.completedByApp`, `FCMService.sendAlarmsToComplete`)
+  - iOS: `mutable-content` 가 켜진 알림이다. 알림 확장이 글을 고치고, 고치지 못하면 보낸 글이 그대로 뜬다
+  - 안드로이드: `notification` 없이 `data` 만 간다. 앱이 `data.title`·`data.body` 로 **직접 띄우지 않으면 아무것도 보이지 않는다**. 그래서 기기별 로그인(`POST /api/v2/auth/social`)을 한 기기에만 이렇게 보내고, 배포된 앱에는 보통 알림으로 보낸다. 기기별로 로그인하는 앱은 이 처리를 함께 넣어야 한다
 - 글 알람: 행사·공고·봉사를 가리키지 않는 알림은 `MessageAlarmService.send(messages, urgent)` 로 보낸다. 부르는 쪽 트랜잭션과 함께 커밋되고 푸시는 커밋 뒤에 나간다. 푸시를 끈 사용자는 알림함에만 남고, 조용한 시간이면 아침으로 미룬다 (`urgent` 는 바로 보낸다). 푸시 데이터는 `type`·`link`·`alarmId` + 받은 `data` 인데, 아침으로 미룬 푸시에는 `data` 가 없으므로 화면을 여는 데 필요한 값은 `link` 에 담는다
-- 이전 이미지(V26 전)로 되돌릴 때: 이전 서버는 새 종류의 알람을 읽지 못해 그런 알람을 받은 사용자의 알림함이 열리지 않는다. 전환하기 전에 한 번, 전환 직후에 한 번 더 지운다: `DELETE FROM alarms WHERE type IN ('JOB_RECRUITMENT_END', 'JOB_RECRUITMENT_START', 'JOB_CHANGED', 'EVENT_CHANGED', 'FRIEND_REQUEST', 'FRIEND_ADDED', 'MEETUP_INVITED', 'MEETUP_SETTLED', 'MEETUP_CANCELLED', 'MEETUP_ANSWERED', 'USER_REPORT_RESULT', 'WARD_JOIN_REQUEST', 'WARD_JOINED', 'WARD_ROSTER', 'WARD_OWNER')`. 새 종류를 더하면 여기에도 더한다
+- 이전 이미지(V26 전)로 되돌릴 때: 이전 서버는 새 종류의 알람을 읽지 못해 그런 알람을 받은 사용자의 알림함이 열리지 않는다. 전환하기 전에 한 번, 전환 직후에 한 번 더 지운다: `DELETE FROM alarms WHERE type IN ('JOB_RECRUITMENT_END', 'JOB_RECRUITMENT_START', 'JOB_CHANGED', 'EVENT_CHANGED', 'FRIEND_REQUEST', 'FRIEND_ADDED', 'MEETUP_INVITED', 'MEETUP_SETTLED', 'MEETUP_CANCELLED', 'MEETUP_ANSWERED', 'USER_REPORT_RESULT', 'WARD_JOIN_REQUEST', 'WARD_JOINED', 'WARD_ROSTER', 'WARD_OWNER', 'JOB_DOCUMENT_RESULT', 'JOB_INTERVIEW', 'JOB_FINAL_RESULT', 'JOB_APPLICATION_CHANGED')`. 새 종류를 더하면 여기에도 더한다
 
 ### 채용공고 목록 위치 조건
 - `GET /api/v1/job-postings` 의 선택 파라미터: `latitude`·`longitude`(기준 위치, 함께 보냄), `radiusKm`(0.1~100, 기준 위치 필요), `field=DISTANCE`(가까운 순, 기준 위치 필요). 위경도는 한국 범위(위도 32.0~39.5, 경도 123.5~132.5) 밖이면 400. 개수 API 도 같은 위치 조건을 받고, 로그인한 사용자면 목록과 같은 목적(`JOB_POSTING_SEARCH`)으로 이용사실을 남긴다
