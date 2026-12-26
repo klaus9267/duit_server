@@ -11,6 +11,7 @@ import duit.server.domain.job.dto.JobPostingCursorPaginationParam
 import duit.server.domain.job.dto.JobPostingFilterParam
 import duit.server.domain.job.dto.JobPostingResponse
 import duit.server.domain.job.dto.LocationPrecision
+import duit.server.domain.job.dto.SelectionScheduleResponse
 import duit.server.domain.job.dto.encode
 import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.job.repository.CompanyBookmarkRepository
@@ -131,6 +132,7 @@ class JobPostingService(
             isCompanyBookmarked,
             // 내려간 공고는 더 확인하지 않으므로 출처를 읽은 때가 그 공고를 확인한 때가 아니다
             checkedAt = detail.sourceCheckedAt.takeIf { jobPosting.isActive },
+            selectionSchedule = SelectionScheduleResponse.of(jobPosting),
         )
     }
 }

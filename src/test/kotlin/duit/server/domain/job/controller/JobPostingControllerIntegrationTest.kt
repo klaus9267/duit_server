@@ -8,11 +8,15 @@ import duit.server.domain.job.entity.JobSyncState
 import duit.server.domain.job.entity.SalaryType
 import duit.server.domain.job.entity.SourceType
 import duit.server.domain.job.entity.WorkRegion
+import duit.server.domain.jobapplication.support.SelectionNotices
 import duit.server.domain.user.entity.User
 import duit.server.support.IntegrationTestSupport
 import duit.server.support.fixture.TestFixtures
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.contains
+import org.hamcrest.Matchers.everyItem
+import org.hamcrest.Matchers.hasItem
+import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
@@ -1217,6 +1221,27 @@ class JobPostingControllerIntegrationTest : IntegrationTestSupport() {
                     .andExpect(status().isOk)
                     .andExpect(jsonPath("$.checkedAt").value(null))
             }
+        }
+
+        @Test
+        fun `상세에서만 공고 글에서 읽은 전형 일정을 준다`() {
+            val closesOn = LocalDate.now().plusDays(7)
+            val notice = SelectionNotices.of(documentResultOn = closesOn.plusDays(3), finalResultOn = closesOn.plusDays(9))
+            val written = save(SelectionNotices.posting(notice, closesOn))
+            val unwritten = save(SelectionNotices.posting(closesOn = closesOn))
+
+            mockMvc.perform(get("/api/v1/job-postings/{id}", written.id!!))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.selectionSchedule.documentResultOn").value(closesOn.plusDays(3).toString()))
+                .andExpect(jsonPath("$.selectionSchedule.interviewOn").value(null))
+                .andExpect(jsonPath("$.selectionSchedule.finalResultOn").value(closesOn.plusDays(9).toString()))
+            mockMvc.perform(get("/api/v1/job-postings/{id}", unwritten.id!!))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.selectionSchedule").value(null))
+            mockMvc.perform(get("/api/v1/job-postings"))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.content[*].id", hasItem(written.id!!.toInt())))
+                .andExpect(jsonPath("$.content[*].selectionSchedule", everyItem(nullValue())))
         }
 
         @Test

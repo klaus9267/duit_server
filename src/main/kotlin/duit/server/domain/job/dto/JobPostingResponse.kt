@@ -228,6 +228,9 @@ data class JobPostingResponse(
         nullable = true,
     )
     val checkedAt: LocalDateTime? = null,
+
+    @Schema(description = "공고 글에서 읽은 전형 일정. 읽은 날짜가 없으면 null. 상세 조회에서만 준다", nullable = true)
+    val selectionSchedule: SelectionScheduleResponse? = null,
 ) {
     companion object {
         fun from(
@@ -236,6 +239,7 @@ data class JobPostingResponse(
             isCompanyBookmarked: Boolean = false,
             distanceKm: Double? = null,
             checkedAt: LocalDateTime? = null,
+            selectionSchedule: SelectionScheduleResponse? = null,
         ) = JobPostingResponse(
             id = jobPosting.id!!,
             wantedAuthNo = jobPosting.wantedAuthNo,
@@ -300,6 +304,7 @@ data class JobPostingResponse(
             updatedAt = jobPosting.updatedAt,
             distanceKm = distanceKm,
             checkedAt = checkedAt,
+            selectionSchedule = selectionSchedule,
         )
     }
 }
