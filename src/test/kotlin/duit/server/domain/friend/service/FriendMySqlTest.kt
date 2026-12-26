@@ -243,6 +243,35 @@ class FriendMySqlTest : MySqlIntegrationTestSupport() {
     }
 
     @Test
+    fun `약속을 물어보는 때와 불린 친구의 탈퇴가 겹쳐도 둘 다 끝난다`() {
+        val date = LocalDate.now().plusDays(3)
+        repeat(3) {
+            val host = createUser()
+            val guests = List(4) { createUser() }
+            val plan = mapOf("friendIds" to guests.map { createFriendship(host, it).first }, "settled" to false)
+
+            concurrently(guests.size) { index ->
+                if (index == 0) statusOf(PUT, "/api/v1/meetups/$date", host, plan) else statusOf(DELETE, "/api/v1/users", guests[index])
+            }.forEach { assertThat(it.getOrThrow()).isIn(200, 204) }
+
+            assertThat(call(GET, "/api/v1/meetups", host).json()["hosting"].single()["guests"]).hasSize(1)
+            assertThat(messagesTo(guests.first())).hasSize(1)
+        }
+    }
+
+    @Test
+    fun `주소나 번호에 한글을 넣어도 없는 것으로 답한다`() {
+        val me = createUser()
+
+        listOf("friend-links/open/없는링크", "friend-rooms/open/없는링크", "duty-link/open/없는링크")
+            .forEach { assertThat(statusOf(GET, "/api/v1/$it", me)).isEqualTo(404) }
+        assertThat(statusOf(POST, "/api/v1/friend-links/open/없는링크/days-off", null, mapOf("viewer" to "browser-number-0001"))).isEqualTo(404)
+        assertThat(statusOf(POST, "/api/v1/nearby/번호/press", me)).isIn(400, 404)
+        assertThat(statusOf(POST, "/api/v1/friend-rooms/find", me, mapOf("code" to "번호번호"))).isIn(400, 404)
+        assertThat(statusOf(POST, "/api/v1/nearby", me, mapOf("codes" to listOf("번호", "가나다라마바사아")))).isIn(200, 400)
+    }
+
+    @Test
     fun `보낸 칸만 바뀐다`() {
         val me = createUser()
         val friendIds = List(3) { createFriendship(me, createUser()).first }

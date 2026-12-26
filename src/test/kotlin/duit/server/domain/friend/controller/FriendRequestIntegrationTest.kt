@@ -1,6 +1,7 @@
 package duit.server.domain.friend.controller
 
 import com.fasterxml.jackson.databind.JsonNode
+import duit.server.domain.alarm.entity.AlarmType
 import duit.server.support.CommittedIntegrationTestSupport
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -50,12 +51,30 @@ class FriendRequestIntegrationTest : CommittedIntegrationTestSupport() {
         }
 
         @Test
+        fun `요청은 받는 사람에게, 친구가 된 것은 요청한 사람에게 알린다`() {
+            request(sua, myLink)
+            val asked = messagesTo(me).single()
+            assertThat(asked.type).isEqualTo(AlarmType.FRIEND_REQUEST)
+            assertThat(asked.title).isEqualTo("윤수아님이 친구가 되고 싶어 해요")
+            assertThat(asked.link).isEqualTo("/friends/requests")
+
+            call(POST, "$REQUESTS/${requests(me)["received"].single()["id"]}/accept", me).andExpect(status().isOk)
+
+            val answered = messagesTo(sua).single()
+            assertThat(answered.type).isEqualTo(AlarmType.FRIEND_ADDED)
+            assertThat(answered.title).isEqualTo("강채린님과 친구가 됐어요")
+            assertThat(answered.link).isEqualTo("/friends/${friends(sua).single()["id"]}")
+            assertThat(messagesTo(me)).hasSize(1)
+        }
+
+        @Test
         fun `서로 요청하면 바로 친구가 된다`() {
             request(sua, myLink)
 
             assertThat(request(me, suaLink)["friendId"].isNull).isFalse()
             assertThat(friends(sua)).hasSize(1)
             assertThat(requests(me)).allSatisfy { assertThat(it).isEmpty() }
+            assertThat(messagesTo(sua).map { it.type }).containsExactly(AlarmType.FRIEND_ADDED)
         }
 
         @Test
@@ -73,6 +92,8 @@ class FriendRequestIntegrationTest : CommittedIntegrationTestSupport() {
             request(sua, myLink)
             assertThat(requests(sua)["sent"]).hasSize(1)
             assertThat(requests(me)["received"]).isEmpty()
+            assertThat(messagesTo(sua)).isEmpty()
+            assertThat(messagesTo(me)).hasSize(1)
         }
 
         @Test

@@ -1,12 +1,13 @@
 package duit.server.domain.meetup.controller
 
 import com.fasterxml.jackson.databind.JsonNode
-import com.ninjasquad.springmockk.MockkBean
-import duit.server.domain.meetup.entity.MeetupAnswer
-import duit.server.domain.meetup.service.MeetupNotices
+import duit.server.domain.alarm.entity.AlarmType
+import duit.server.domain.alarm.entity.AlarmType.MEETUP_ANSWERED
+import duit.server.domain.alarm.entity.AlarmType.MEETUP_CANCELLED
+import duit.server.domain.alarm.entity.AlarmType.MEETUP_INVITED
+import duit.server.domain.alarm.entity.AlarmType.MEETUP_SETTLED
 import duit.server.domain.meetup.service.MeetupService
 import duit.server.support.CommittedIntegrationTestSupport
-import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -25,9 +26,6 @@ class MeetupIntegrationTest : CommittedIntegrationTestSupport() {
 
     @Autowired
     private lateinit var meetupService: MeetupService
-
-    @MockkBean(relaxUnitFun = true)
-    private lateinit var meetupNotices: MeetupNotices
 
     private var me: Long = 0
     private var sua: Long = 0
@@ -64,7 +62,8 @@ class MeetupIntegrationTest : CommittedIntegrationTestSupport() {
         assertThat(invitations(yujin)).isEmpty()
 
         assertThat(hosting().single()["guests"].single()["name"].textValue()).isEqualTo("정수아")
-        verifyInvited(sua)
+        assertNotices(sua, MEETUP_INVITED)
+        assertNotices(yujin)
     }
 
     @Test
@@ -76,8 +75,8 @@ class MeetupIntegrationTest : CommittedIntegrationTestSupport() {
 
         assertThat(answers()).containsExactly("NO", "null")
         assertThat(invitations(sua).single()["answer"].textValue()).isEqualTo("NO")
-        verify(exactly = 1) { meetupNotices.answered(any(), sua, MeetupAnswer.YES) }
-        verify(exactly = 1) { meetupNotices.answered(any(), sua, MeetupAnswer.NO) }
+        assertNotices(me, MEETUP_ANSWERED, MEETUP_ANSWERED)
+        assertThat(messagesTo(me).map { it.title }).containsExactly("정수아님이 좋대요", "정수아님은 어렵대요")
     }
 
     @Test
@@ -88,7 +87,7 @@ class MeetupIntegrationTest : CommittedIntegrationTestSupport() {
         val planned = plan(friendIds = listOf(suaId, yujinId)).json()
 
         assertThat(planned["guests"].map { it["answer"].asText() }).containsExactly("YES", "null")
-        verifyInvited(sua, yujin)
+        listOf(sua, yujin).forEach { assertNotices(it, MEETUP_INVITED) }
     }
 
     @Test
@@ -101,8 +100,9 @@ class MeetupIntegrationTest : CommittedIntegrationTestSupport() {
         plan(friendIds = listOf(minjiId)).andExpect(status().isOk)
 
         assertThat(listOf(sua, yujin, minji).map { invitations(it).size() }).containsExactly(0, 0, 1)
-        verifyInvited(minji)
-        verifyCancelled(sua)
+        assertNotices(minji, MEETUP_INVITED)
+        assertNotices(sua, MEETUP_INVITED, MEETUP_CANCELLED)
+        assertNotices(yujin, MEETUP_INVITED)
     }
 
     @Test
@@ -115,8 +115,8 @@ class MeetupIntegrationTest : CommittedIntegrationTestSupport() {
 
         assertThat(invitations(sua).single()["settled"].booleanValue()).isTrue()
         assertThat(answers()).containsExactly("YES", "NO")
-        verifyInvited(sua, yujin)
-        verifyInvited(sua)
+        assertNotices(sua, MEETUP_INVITED, MEETUP_SETTLED)
+        assertNotices(yujin, MEETUP_INVITED)
     }
 
     @Test
@@ -128,7 +128,8 @@ class MeetupIntegrationTest : CommittedIntegrationTestSupport() {
 
         assertThat(hosting()).isEmpty()
         assertThat(invitations(sua)).isEmpty()
-        verifyCancelled(sua)
+        assertNotices(sua, MEETUP_INVITED, MEETUP_CANCELLED)
+        assertNotices(yujin, MEETUP_INVITED)
     }
 
     @Test
@@ -194,11 +195,9 @@ class MeetupIntegrationTest : CommittedIntegrationTestSupport() {
 
     private fun answers(): List<String> = hosting().single()["guests"].map { it["answer"].asText() }
 
-    private fun verifyInvited(vararg userIds: Long) =
-        verify(exactly = 1) { meetupNotices.invited(any(), match { it.toSet() == userIds.toSet() }) }
-
-    private fun verifyCancelled(vararg userIds: Long) =
-        verify(exactly = 1) { meetupNotices.cancelled(any(), match { it.toSet() == userIds.toSet() }) }
+    private fun assertNotices(userId: Long, vararg types: AlarmType) {
+        assertThat(messagesTo(userId).map { it.type }).isEqualTo(types.toList())
+    }
 
     companion object {
         private const val MEETUPS = "/api/v1/meetups"

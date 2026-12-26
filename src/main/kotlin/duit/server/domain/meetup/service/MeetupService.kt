@@ -49,7 +49,8 @@ class MeetupService(
     fun update(date: LocalDate, request: MeetupRequest, today: LocalDate = LocalDate.now()): MeetupResponse {
         require(date in today..lastDay(today)) { "오늘부터 1년 안의 날짜여야 합니다" }
         val plan = request.toPlan()
-        return locked { userId ->
+        val userId = securityUtil.getCurrentUserId()
+        return locked(userId, date, friendshipRepository.findFriendUserIds(userId, request.friendIds)) {
             val friendIds = friendshipRepository.findExistingIds(userId, request.friendIds)
             check(friendIds.isNotEmpty()) { "지금은 친구가 아닌 사람입니다" }
 
@@ -70,11 +71,13 @@ class MeetupService(
 
     /** 물어본 것을 거두거나 약속을 취소한다. 이미 취소했으면 그대로 끝낸다 */
     @Transactional(propagation = Propagation.SUPPORTS)
-    fun cancel(date: LocalDate) = locked { userId ->
-        meetupRepository.findByHost(userId, date)?.let { meetup ->
+    fun cancel(date: LocalDate) {
+        val userId = securityUtil.getCurrentUserId()
+        locked(userId, date) {
+            val meetup = meetupRepository.findByHost(userId, date) ?: return@locked
             meetupNotices.cancelled(meetup, findGuests(userId, date).filter { it.expects(meetup.plan.settled) }.map { it.userId })
             meetupRepository.delete(meetup)
-        } ?: Unit
+        }
     }
 
     /** 그날이 지날 때까지 답을 바꿀 수 있다 */
@@ -112,11 +115,9 @@ class MeetupService(
     private fun MeetupGuestRow.expects(settled: Boolean): Boolean =
         if (settled) answer != MeetupAnswer.NO else answer == MeetupAnswer.YES
 
-    /** 고치는 사이에 친구가 끊기거나 답이 바뀌지 않게 나를 잠근다 */
-    private fun <T> locked(action: (Long) -> T): T {
-        val userId = securityUtil.getCurrentUserId()
-        return peopleTransaction.run(listOf(userId)) { action(userId) }
-    }
+    /** 고치는 사이에 친구가 끊기거나, 답이 바뀌거나, 알림을 받을 사람이 탈퇴하지 않게 나와 그날 부른 사람을 모두 잠근다 */
+    private fun <T> locked(userId: Long, date: LocalDate, newGuestUserIds: Collection<Long> = emptyList(), action: () -> T): T =
+        peopleTransaction.run(findGuests(userId, date).map { it.userId } + newGuestUserIds + userId, action)
 
     private fun lastDay(today: LocalDate): LocalDate = today.plusYears(1)
 

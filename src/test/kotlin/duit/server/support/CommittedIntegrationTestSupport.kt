@@ -1,6 +1,7 @@
 package duit.server.support
 
 import duit.server.application.security.DeviceSession
+import duit.server.domain.alarm.entity.Alarm
 import duit.server.domain.device.entity.DevicePlatform
 import duit.server.domain.device.entity.LoginDevice
 import duit.server.domain.duty.entity.DutyDay
@@ -74,12 +75,18 @@ abstract class CommittedIntegrationTestSupport : IntegrationTestSupport() {
         }
     }
 
+    /** [userId] 의 알림함에 들어온 글 알람 (온 순서) */
+    protected fun messagesTo(userId: Long): List<Alarm> = transactionTemplate.execute {
+        entityManager.createQuery("SELECT a FROM Alarm a WHERE a.user.id = :userId AND a.title IS NOT NULL ORDER BY a.id", Alarm::class.java)
+            .setParameter("userId", userId).resultList
+    }!!
+
     @AfterEach
     fun deleteCreatedUsers() {
         transactionTemplate.executeWithoutResult {
             userIds.forEach { userId ->
-                // 앞의 두 테이블의 외래키에는 ON DELETE CASCADE 가 없다
-                listOf("user_device_tokens WHERE user_id", "admins WHERE user_id", "users WHERE id").forEach {
+                // 앞의 세 테이블의 외래키에는 ON DELETE CASCADE 가 없다
+                listOf("alarms WHERE user_id", "user_device_tokens WHERE user_id", "admins WHERE user_id", "users WHERE id").forEach {
                     entityManager.createNativeQuery("DELETE FROM $it = :id").setParameter("id", userId).executeUpdate()
                 }
             }

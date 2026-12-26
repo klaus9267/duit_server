@@ -27,6 +27,15 @@ enum class AlarmType {
     // 북마크한 공고의 내용이 바뀜. 무엇이 바뀌었는지는 Alarm.title·body 에 남긴다
     JOB_CHANGED,                    // 채용공고의 마감이나 지원 자격
     EVENT_CHANGED,                  // 행사의 모집 마감일
+
+    // 친구 (글 알람)
+    FRIEND_REQUEST,                 // 친구 요청을 받음
+    FRIEND_ADDED,                   // 상대가 받아 주어 친구가 됨
+    MEETUP_INVITED,                 // 친구가 그날 볼지 물어봄
+    MEETUP_SETTLED,                 // 친구가 나와 만나기로 적음
+    MEETUP_CANCELLED,               // 친구가 약속을 취소함
+    MEETUP_ANSWERED,                // 물어본 친구가 답함
+    USER_REPORT_RESULT,             // 내가 신고한 것을 확인함
 }
 
 /** 구독이 만든 알람 (북마크 알람 제외) */
