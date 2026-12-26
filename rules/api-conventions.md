@@ -32,6 +32,8 @@ api/v{version}/{resource}
 | SyncController | `api/v1/sync` | v1 | 1 | 전부 (기기별 로그인 토큰만) |
 | HolidayController | `api/v1/holidays` | v1 | 1 | 없음 (공개) |
 | PrivateImageController | `api/v1/my-images` | v1 | 2 | 전부 (본인 그림만) |
+| DiaryController | `api/v1/diary` | v1 | 7 | 전부 (기기별 로그인 토큰만) |
+| DiaryPhotoController | `api/v1/diary/photos` | v1 | 2 | 전부 (기기별 로그인 토큰만) |
 | AdminHolidayController | `api/v1/admin/holidays` | v1 | 2 | 관리자·API 키 |
 | MyProfileController | `api/v1/my-profile` | v1 | 2 | 전부 |
 | FriendController | `api/v1/friends` | v1 | 4 | 전부 |
@@ -149,7 +151,7 @@ fun publicEndpoint() = ...
 | 그 밖의 API | 401 `UNAUTHORIZED` | 토큰이 만료됐다. 스스로 다시 로그인한다 |
 | 그 밖의 API | 401 `DEVICE_SIGNED_OUT` | 로그인 화면 |
 
-- 기기 목록 `GET /api/v1/devices`(지금 기기가 맨 앞, 나머지는 최근에 연 순서), 다른 기기 로그아웃 `DELETE /api/v1/devices/{deviceId}`, 지금 기기 로그아웃 `DELETE /api/v1/devices/current`. 로그아웃하면 그 기기의 토큰·푸시·AI 비서 실시간 연결이 모두 끊긴다. 다른 기기를 로그아웃시키면 그 기기로 화면에 뜨지 않는 푸시(`type=device_signed_out`)를 보낸다
+- 기기 목록 `GET /api/v1/devices`(지금 기기가 맨 앞, 나머지는 최근에 연 순서), 다른 기기 로그아웃 `DELETE /api/v1/devices/{deviceId}`, 지금 기기 로그아웃 `DELETE /api/v1/devices/current`. 로그아웃하면 그 기기의 토큰·푸시·AI 비서 실시간 연결이 모두 끊긴다. 다른 기기를 로그아웃시키면 그 기기로 화면에 뜨지 않는 푸시(`type=device_signed_out`)를 보낸다. 목록의 `diaryOpen` 은 그 기기에서 잠근 일지가 열려 있는지다
 - v1 로그인(`/api/v1/auth/social`)도 로그아웃한 기기가 쓰던 소셜 로그인이면 401 `DEVICE_SIGNED_OUT` 이다. v1 로 받은 토큰에는 기기가 없어 `/devices/current` 는 409 이고 기기 목록에도 나오지 않는다
 
 ### 기기끼리 맞추기 (`POST /api/v1/sync`, 2026-12-26~)
@@ -164,8 +166,19 @@ fun publicEndpoint() = ...
 - `wards` 는 만들고 들어가는 것, `ward` 는 내가 들어가 있는 하나다. 근무표, 초대, 사람들의 달력을 채우는 규칙은 `rules/ward.md`
 - 응답과 오류에 아직 들어오지 않은 사람의 온전한 이름을 넣지 않는다. 근무표를 받지 않은 이유는 몇 번째 줄인지로 알린다
 
+### 잠근 일지 (`/api/v1/diary`, 2026-12-27~)
+- 폰이 잠근 글을 맡아 두었다가 그 사람의 다른 기기에 준다. 서버는 풀 수 없다. 기기별 로그인 토큰만 받는다 (아니면 409)
+- 잠그는 방법, 요청 순서, 겹친 글을 합치는 법은 `rules/duty-space.md` "잠근 일지"
+
+| 409 의 `code` | 앱이 할 일 |
+|--------------|-----------|
+| `DIARY_ALREADY_ON` | 다른 기기가 먼저 켰다. 비밀번호를 물어 연다 |
+| `DIARY_VAULT_CHANGED` | 다른 기기가 끄거나 새로 켰다. 열쇠와 cursor 를 버린다. 폰에 있는 글은 지우지 않는다 |
+| `DIARY_LOCKED` | 이 기기의 일지가 잠겼다. 열쇠를 지우고 비밀번호를 다시 묻는다 |
+| `DIARY_KEYS_CHANGED` | 다른 기기가 비밀번호나 복구 코드를 바꿨다. `GET /api/v1/diary/vault` 부터 다시 한다 |
+
 ### 화면에 뜨지 않는 푸시 (`SilentPushSender`, 2026-12-26~)
-- data 의 `type` 만 보낸다 (`SilentPushType`). 폰이 절전 중이거나 앱을 강제로 껐으면 늦게 오거나 오지 않으므로, 앱이 켜질 때 스스로 확인하는 것을 앞당기는 데에만 쓴다. 꺼져 있던 폰에는 종류마다 마지막 하나만 간다
+- data 의 `type` 만 보낸다 (`SilentPushType`: `device_signed_out` 로그아웃됨, `sync` 다른 기기에서 바뀐 것이 있음, `diary_locked` 일지가 잠김). 폰이 절전 중이거나 앱을 강제로 껐으면 늦게 오거나 오지 않으므로, 앱이 켜질 때 스스로 확인하는 것을 앞당기는 데에만 쓴다. 꺼져 있던 폰에는 종류마다 마지막 하나만 간다
 - 기기별로 로그인하는 앱의 토큰(`user_device_tokens.login_device_id`)에만 보낸다. 배포된 앱은 이 종류를 모른다
 
 ### 관리자 로그인 (2단계 인증)
@@ -449,6 +462,7 @@ fun createEvent(
 | PAYLOAD_TOO_LARGE | 413 | 본문이 주소마다 정한 크기를 넘음 | `RequestBodyLimitConfig` |
 | UNSUPPORTED_MEDIA_TYPE | 415 | 보낸 `Content-Type` 을 받지 않음 | HttpMediaTypeNotSupportedException |
 | CONFLICT | 409 | 리소스 충돌 | IllegalStateException |
+| DIARY_ALREADY_ON · DIARY_VAULT_CHANGED · DIARY_LOCKED · DIARY_KEYS_CHANGED | 409 | 위 "잠근 일지" | ApiException |
 | VALIDATION_FAILED | 400 | 검증 실패 | MethodArgumentNotValidException |
 | DATA_INTEGRITY_VIOLATION | 409 | 제약 조건 위반 | DataIntegrityViolationException |
 | TOO_MANY_ATTEMPTS | 429 | "여러 번 틀려서 잠시 쉬어요…" (+ `Retry-After`) | ApiException, 짧은 번호나 이름을 잇따라 틀림 (`CodeAttemptLimiter`) |
