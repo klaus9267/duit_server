@@ -51,8 +51,8 @@ class SharedDutyReader(
     }
 
     private fun DutyTypeDetail.sharedWith(shares: DutySharing, freeFromMinute: Int?): SharedDuty? = when {
-        isOff && shares.daysOff -> SharedDuty(kind, partial = leaveQuarters in 1..3, freeFromMinute = freeFromMinute)
-        !isOff && shares.duty -> SharedDuty(kind, letter, name, startMinute, endMinute)
+        kind.isOff && shares.daysOff -> SharedDuty(kind, partial = leaveQuarters in 1..3, freeFromMinute = freeFromMinute)
+        !kind.isOff && shares.duty -> SharedDuty(kind, letter, name, startMinute, endMinute)
         else -> null
     }
 
@@ -68,7 +68,7 @@ class SharedDutyReader(
             current != null -> if (current.kind == DutyKind.CALL) DutyStatus.ON_CALL else DutyStatus.WORKING
             hours.any { it.sleep?.contains(minute) == true } -> DutyStatus.SLEEPING
             todayDuty == null -> DutyStatus.UNKNOWN
-            todayDuty.isOff || todayDuty.kind == DutyKind.CALL -> DutyStatus.DAY_OFF
+            todayDuty.kind.isOff || todayDuty.kind == DutyKind.CALL -> DutyStatus.DAY_OFF
             todayHours == null -> DutyStatus.UNKNOWN
             minute < todayHours.start -> DutyStatus.BEFORE_WORK
             else -> DutyStatus.AFTER_WORK
@@ -79,11 +79,8 @@ class SharedDutyReader(
     private fun hoursAround(date: LocalDate, duties: Map<LocalDate, DutyTypeDetail>): List<DutyHours> =
         listOfNotNull(duties[date.minusDays(1)]?.hoursSeen(daysLater = 1), duties[date]?.hoursSeen(daysLater = 0))
 
-    private val DutyTypeDetail.isOff: Boolean
-        get() = kind == DutyKind.OFF || kind == DutyKind.LEAVE
-
     private fun DutyTypeDetail.hoursSeen(daysLater: Int): DutyHours? {
-        if (isOff) return null
+        if (kind.isOff) return null
         val start = startMinute ?: return null
         val end = endMinute ?: return null
         val shift = daysLater * MINUTES_PER_DAY

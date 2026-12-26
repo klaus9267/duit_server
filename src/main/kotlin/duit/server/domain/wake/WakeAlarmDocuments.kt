@@ -12,10 +12,14 @@ import org.springframework.context.annotation.Configuration
 class WakeAlarmDocuments {
 
     @Bean
-    fun wakeAlarmSettings() = SyncDocumentType("wakeAlarmSettings", WakeAlarmSettings::class.java, SyncKeys::isOnly)
+    fun wakeAlarmSettings() = SyncDocumentType(SETTINGS, WakeAlarmSettings::class.java, SyncKeys::isOnly)
 
     @Bean
     fun wakeAlarmDays() = SyncDocumentType("wakeAlarmDays", WakeAlarmDay::class.java, SyncKeys::isDate)
+
+    companion object {
+        const val SETTINGS = "wakeAlarmSettings"
+    }
 }
 
 /** 일어날 시각을 근무 시작에서 거꾸로 세는 데 쓰는 값과, 어떻게 깨울지 */
