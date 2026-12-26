@@ -27,6 +27,8 @@ api/v{version}/{resource}
 | HostController | `api/v1/hosts` | v1 | 5 | CUD만 |
 | UserController | `api/v1/users` | v1 | 8 | 대부분 |
 | AuthController | `api/v1/auth` | v1 | 1 | 없음 (공개) |
+| AuthControllerV2 | `api/v2/auth` | v2 | 1 | 없음 (공개) |
+| LoginDeviceController | `api/v1/devices` | v1 | 3 | 전부 |
 | BookmarkController | `api/v1/bookmarks` | v1 | 2 | 전부 |
 | AlarmController | `api/v1/alarms` | v1 | 7 | 전부 |
 | AlarmControllerV2 | `api/v2/alarms` | v2 | 1 | 전부 |
@@ -114,6 +116,26 @@ fun publicEndpoint() = ...
 - 승인 대기 행사(`PENDING`)는 관리자나 API 키로만 본다. v2 목록에서 `status=PENDING` 이나 `statusGroup=PENDING` 을 비로그인으로 부르면 401, 일반 사용자는 403. v2 상세는 그 밖의 사용자에게 404 (없는 행사와 같게). 판단은 `AdminAccess`
 - 관리자 로그인 실패 집계(`banned_ips`)와 로그인 알림에 쓰는 접속 주소는 `ClientIpResolver` 로 구한다. 접속한 쪽이 내부 주소(루프백·사설망)일 때만 `X-Forwarded-For` 를 오른쪽부터 읽어 처음 나오는 외부 주소를 쓴다. 운영은 Cloudflare Tunnel → nginx(`CF-Connecting-IP` 를 실제 주소로 삼아 `X-Forwarded-For` 를 그 값 하나로 덮어씀) → 앱 순서라 이 값이 방문자 주소다. 다른 앞단을 두면 nginx 설정을 같이 맞춘다
 
+### 기기별 로그인 (`POST /api/v2/auth/social`, 2026-12-26~)
+- 본문 `{idToken, device: {key, name, platform, appVersion?}, opened}` → `{accessToken, user, isNewUser, deviceId}`. 로그인 방식·가입 규칙은 v1 과 같다. 토큰에 기기 ID 와 로그인 번호가 들어간다
+  - `key` 는 앱이 설치될 때 만들어 그 기기에만 두는 임의의 값(UUID)이다. 백업·기기 이전으로 다른 기기에 옮겨 가지 않게 저장한다
+  - 화면 없이 도는 동안의 로그인은 `opened: false` 로 보낸다. 기기 목록의 마지막으로 연 시각이 바뀌지 않는다
+- **앱은 401 일 때만 로그인이 끝난 것으로 본다**. 5xx·응답 없음이면 저장된 것을 그대로 보여 주고 나중에 다시 한다
+
+| 어디서 | 응답 | 앱이 할 일 |
+|--------|------|-----------|
+| 로그인 | 401 `LOGIN_EXPIRED` | ID 토큰이 만료됐거나 잘못됐다. 토큰을 새로 받아도 같으면 로그인 화면 |
+| 로그인 | 401 `DEVICE_SIGNED_OUT` | 이 기기를 로그아웃시켰다. 저장된 소셜 로그인으로는 다시 들어올 수 없다. 로그인 화면 |
+| 그 밖의 API | 401 `UNAUTHORIZED` | 토큰이 만료됐다. 스스로 다시 로그인한다 |
+| 그 밖의 API | 401 `DEVICE_SIGNED_OUT` | 로그인 화면 |
+
+- 기기 목록 `GET /api/v1/devices`(지금 기기가 맨 앞, 나머지는 최근에 연 순서), 다른 기기 로그아웃 `DELETE /api/v1/devices/{deviceId}`, 지금 기기 로그아웃 `DELETE /api/v1/devices/current`. 로그아웃하면 그 기기의 토큰·푸시·AI 비서 실시간 연결이 모두 끊긴다. 다른 기기를 로그아웃시키면 그 기기로 화면에 뜨지 않는 푸시(`type=device_signed_out`)를 보낸다
+- v1 로그인(`/api/v1/auth/social`)도 로그아웃한 기기가 쓰던 소셜 로그인이면 401 `DEVICE_SIGNED_OUT` 이다. v1 로 받은 토큰에는 기기가 없어 `/devices/current` 는 409 이고 기기 목록에도 나오지 않는다
+
+### 화면에 뜨지 않는 푸시 (`SilentPushSender`, 2026-12-26~)
+- data 의 `type` 만 보낸다 (`SilentPushType`). 폰이 절전 중이거나 앱을 강제로 껐으면 늦게 오거나 오지 않으므로, 앱이 켜질 때 스스로 확인하는 것을 앞당기는 데에만 쓴다. 꺼져 있던 폰에는 종류마다 마지막 하나만 간다
+- 기기별로 로그인하는 앱의 토큰(`user_device_tokens.login_device_id`)에만 보낸다. 배포된 앱은 이 종류를 모른다
+
 ### 관리자 로그인 (2단계 인증)
 - 관리자 API 는 관리자 토큰만 받는다. 관리자 토큰은 JWT 에 `admin: true` 를 담아 `ROLE_ADMIN` 을 주는 토큰으로, 관리자 로그인으로만 발급한다 (`JwtTokenProvider.createAdminAccessToken`). `AdminAccess` 는 관리자 토큰이면서 `admins` 에 있는 사용자만 통과시킨다. 관리자인 사용자의 소셜 로그인 토큰은 관리자 API 에서 403
 - 관리자 토큰 유효 시간은 `JWT_ADMIN_VALIDITY`(ms, 기본 12시간). 사용자 토큰(`JWT_VALIDITY`)과 따로 정한다
@@ -157,7 +179,8 @@ fun publicEndpoint() = ...
 - 기존 등록 엔드포인트는 `PATCH /api/v1/users/device/{token}`를 유지하되, 새 토큰을 **추가 등록**한다
 - 디바이스 토큰은 컨트롤러에서 `@NotBlank`, `@Pattern` 같은 표준 Bean Validation으로 선검증하고 서비스는 검증 완료 입력만 받는다
 - 같은 사용자가 이미 가진 토큰을 다시 등록하면 성공으로 처리하고 중복 row는 만들지 않는다
-- 다른 사용자가 이미 가진 토큰을 등록하면 `409 CONFLICT`로 거부한다
+- 다른 사용자가 이미 가진 토큰을 등록하면 지금 사용자로 옮긴다
+- 기기별로 로그인한 앱이면 그 기기에 이어 두고, 기기마다 마지막에 등록한 토큰 하나만 남긴다
 - 로그아웃 시 현재 기기 토큰 제거는 `DELETE /api/v1/users/device/{token}`로 처리한다
 - 삭제 엔드포인트는 토큰이 이미 없어도 `204 NO_CONTENT`로 idempotent 하게 처리한다
 - 디바이스 토큰은 path variable로 전달되므로, 서버/프록시 접근 로그 노출 여부를 운영에서 점검해야 한다
@@ -383,6 +406,8 @@ fun createEvent(
 | INTERNAL_SERVER_ERROR | 500 | 서버 내부 오류 | Exception (+ Discord 알림) |
 | INVALID_REQUEST | 400 | 잘못된 요청 | IllegalArgumentException |
 | UNAUTHORIZED | 401 | 인증 필요 | AuthenticationException |
+| LOGIN_EXPIRED | 401 | "로그인이 끝났어요. 다시 로그인해 주세요." | ApiException (v2 로그인의 만료·잘못된 ID 토큰) |
+| DEVICE_SIGNED_OUT | 401 | "이 기기는 로그아웃되었어요. 다시 로그인해 주세요." | ApiException, 로그아웃한 기기의 토큰 |
 | FORBIDDEN | 403 | 접근 권한 없음 | AccessDeniedException |
 | NOT_FOUND | 404 | 리소스 없음 | EntityNotFoundException |
 | CONFLICT | 409 | 리소스 충돌 | IllegalStateException |
