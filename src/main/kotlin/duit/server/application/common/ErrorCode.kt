@@ -16,6 +16,7 @@ enum class ErrorCode(
     CONFLICT("리소스 충돌이 발생했습니다", HttpStatus.CONFLICT),
     VALIDATION_FAILED("입력값 검증에 실패했습니다", HttpStatus.BAD_REQUEST),
     PAYLOAD_TOO_LARGE("보낸 내용이 너무 큽니다", HttpStatus.PAYLOAD_TOO_LARGE),
+    TOO_MANY_ATTEMPTS("여러 번 틀려서 잠시 쉬어요. 조금 뒤에 다시 넣어 주세요.", HttpStatus.TOO_MANY_REQUESTS),
 
     // 로그인 (앱은 이 둘일 때만 다시 로그인해 달라고 한다. 5xx 나 응답 없음은 로그인이 끝난 것이 아니다)
     LOGIN_EXPIRED("로그인이 끝났어요. 다시 로그인해 주세요.", HttpStatus.UNAUTHORIZED),

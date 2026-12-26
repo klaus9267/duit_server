@@ -18,6 +18,8 @@ import duit.server.domain.friend.entity.FriendLink
 import duit.server.domain.friend.entity.FriendLinkKind
 import duit.server.domain.friend.entity.FriendRequest
 import duit.server.domain.friend.entity.Friendship
+import duit.server.domain.friend.entity.NearbyPerson
+import duit.server.domain.friend.entity.NearbyPress
 import duit.server.domain.friend.entity.UserBlock
 import duit.server.domain.host.entity.Host
 import duit.server.domain.image.entity.PrivateImage
@@ -127,6 +129,8 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
                 FriendGroup(user = member, name = "동기"),
                 FriendLink(user = member, token = "withdraw-link", kind = FriendLinkKind.ONE, createdAt = now),
                 FriendRequest(requester = other, receiver = member, requestedAt = now),
+                NearbyPerson(user = member, code = "WITHDRAW", codeIssuedAt = now, seenAt = now),
+                NearbyPress(user = member, target = other, pressedAt = now),
                 UserBlock(user = member, blocked = other, createdAt = now),
                 UserBlock(user = other, blocked = member, createdAt = now),
                 UserReport(reporter = member, reported = other, reason = UserReportReason.HARASSMENT, reportedName = "남는회원", createdAt = now),
@@ -254,7 +258,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
         private val OWNED_ENTITIES = listOf(
             "Admin", "Bookmark", "Alarm", "UserDeviceToken", "JobBookmark", "CompanyBookmark", "Subscription", "AssistantThread",
             "LoginDevice", "DeadlineAlarmSettings", "SyncState", "SyncDocument", "DutyType", "DutyDay", "PrivateImage",
-            "PublicProfile", "Friendship", "FriendGroup", "FriendLink", "UserBlock",
+            "PublicProfile", "Friendship", "FriendGroup", "FriendLink", "UserBlock", "NearbyPerson", "NearbyPress",
         )
     }
 }

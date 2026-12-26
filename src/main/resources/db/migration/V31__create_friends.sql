@@ -5,6 +5,9 @@
 -- friendships: 친구 한 쌍이 두 행이다. 한 행은 user_id 의 친구 목록에 있는 friend_id 이고, shows_* 는 user_id 가 friend_id 에게 보여 주는 것이다.
 --   앱은 회원 번호 대신 이 행의 id 로 친구를 가리킨다.
 -- friend_groups, friend_group_members: 친구를 묶어 보는 그룹. 친구를 끊으면 그룹에서도 빠진다.
+--   방에서 함께 친구가 된 사람들의 그룹은 같은 gathering_id 를 갖고, 서로 시작일(start_on)을 볼 수 있다.
+-- friend_rooms, friend_room_members: 번호 하나로 여럿이 한꺼번에 친구가 되는 방. 10분 동안 열리고 다음 날 지운다.
+-- nearby_people, nearby_presses: 지금 친구 추가 화면을 켜 둔 사람과, 근처 사람을 누른 것. 화면을 닫으면 지운다. 위치는 없다.
 -- friend_links: 누르면 친구가 되는 링크와 QR. 지난 것은 매일 지운다.
 -- friend_requests: 상대가 확인해야 하는 친구 요청. 거절은 보낸 사람에게 알리지 않는다.
 -- user_blocks, user_reports: 차단과 신고. 신고한 사람이 탈퇴해도 신고는 남는다.
@@ -40,7 +43,10 @@ CREATE TABLE friend_groups (
     id BIGINT NOT NULL AUTO_INCREMENT,
     user_id BIGINT NOT NULL,
     name VARCHAR(50) NOT NULL,
+    gathering_id BIGINT NULL COMMENT '함께 친구가 된 모임 (처음 만난 방의 id). 혼자 만든 그룹이면 NULL',
+    start_on DATE NULL COMMENT '이 모임에 보여 주는 시작일(입사일)',
     PRIMARY KEY (id),
+    UNIQUE KEY uk_friend_groups_gathering_user (gathering_id, user_id),
     INDEX idx_friend_groups_user (user_id),
     CONSTRAINT fk_friend_groups_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE = InnoDB
@@ -89,6 +95,69 @@ CREATE TABLE friend_requests (
     INDEX idx_friend_requests_requested (requested_at),
     CONSTRAINT fk_friend_requests_requester FOREIGN KEY (requester_id) REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT fk_friend_requests_receiver FOREIGN KEY (receiver_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_0900_ai_ci;
+
+CREATE TABLE friend_rooms (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    host_id BIGINT NOT NULL COMMENT '방을 연 사람',
+    name VARCHAR(50) NOT NULL COMMENT '방 이름. 모두에게 생길 그룹의 이름',
+    code VARCHAR(4) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '불러 주는 번호. 열려 있는 방끼리만 겹치지 않는다',
+    token VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'QR 에 들어가는 추측할 수 없는 값',
+    gathering_id BIGINT NULL COMMENT '이미 있는 모임에 더 부르는 방이면 그 모임. 새 모임이면 NULL',
+    created_at DATETIME(6) NOT NULL,
+    expires_at DATETIME(6) NOT NULL,
+    closed_at DATETIME(6) NULL,
+    completed BIT(1) NOT NULL COMMENT '모두 서로 친구가 됐다',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_friend_rooms_token (token),
+    INDEX idx_friend_rooms_host (host_id),
+    INDEX idx_friend_rooms_expires (expires_at),
+    CONSTRAINT fk_friend_rooms_host FOREIGN KEY (host_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_0900_ai_ci;
+
+CREATE TABLE friend_room_members (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    room_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_friend_room_members_room_user (room_id, user_id),
+    INDEX idx_friend_room_members_user (user_id),
+    CONSTRAINT fk_friend_room_members_room FOREIGN KEY (room_id) REFERENCES friend_rooms (id) ON DELETE CASCADE,
+    CONSTRAINT fk_friend_room_members_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_0900_ai_ci;
+
+CREATE TABLE nearby_people (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    code VARCHAR(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '폰이 블루투스로 알리는 번호. 몇 분마다 바뀐다',
+    previous_code VARCHAR(8) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    code_issued_at DATETIME(6) NOT NULL,
+    seen_at DATETIME(6) NOT NULL COMMENT '마지막으로 화면이 켜져 있다고 알린 때',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_nearby_people_user (user_id),
+    INDEX idx_nearby_people_seen (seen_at),
+    CONSTRAINT fk_nearby_people_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_0900_ai_ci;
+
+CREATE TABLE nearby_presses (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NOT NULL COMMENT '누른 사람',
+    target_id BIGINT NOT NULL COMMENT '눌린 사람',
+    pressed_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_nearby_presses_user_target (user_id, target_id),
+    INDEX idx_nearby_presses_target (target_id),
+    INDEX idx_nearby_presses_pressed (pressed_at),
+    CONSTRAINT fk_nearby_presses_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_nearby_presses_target FOREIGN KEY (target_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_0900_ai_ci;

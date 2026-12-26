@@ -4,6 +4,7 @@ import duit.server.application.security.SecurityUtil
 import duit.server.domain.common.extensions.tidied
 import duit.server.domain.friend.dto.FriendGroupRequest
 import duit.server.domain.friend.dto.FriendGroupResponse
+import duit.server.domain.friend.dto.StartDateRequest
 import duit.server.domain.friend.entity.FriendGroup
 import duit.server.domain.friend.repository.FriendGroupMemberRepository
 import duit.server.domain.friend.repository.FriendGroupRepository
@@ -14,6 +15,7 @@ import jakarta.persistence.EntityNotFoundException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDate
 
 /** 친구 그룹. 이름과 누가 들어 있는지는 만든 사람만 안다 */
 @Service
@@ -32,21 +34,33 @@ class FriendGroupService(
         val groups = friendGroupRepository.findAllByOwner(userId)
         if (groups.isEmpty()) return emptyList()
         val friendIds = friendGroupMemberRepository.findIdsByOwner(userId).groupBy({ it.groupId }, { it.friendshipId })
-        return groups.map { FriendGroupResponse.from(it, friendIds[it.id].orEmpty()) }
+        val startDates = if (groups.none { it.gatheringId != null }) emptyMap()
+        else friendGroupRepository.findStartDates(userId).groupBy { it.groupId }
+        return groups.map { FriendGroupResponse.from(it, friendIds[it.id].orEmpty(), startDates[it.id].orEmpty()) }
     }
 
     @Transactional(propagation = Propagation.SUPPORTS)
     fun create(request: FriendGroupRequest): FriendGroupResponse = locked { userId ->
         check(friendGroupRepository.countByOwner(userId) < MAX_GROUPS) { "그룹은 ${MAX_GROUPS}개까지 만들 수 있습니다" }
         val group = friendGroupRepository.save(FriendGroup(user = userRepository.getReferenceById(userId), name = nameOf(request)))
-        FriendGroupResponse.from(group, replaceFriends(userId, group.id!!, request.friendIds))
+        FriendGroupResponse.from(group, replaceFriends(userId, group.id!!, request.friendIds), startDates = emptyList())
     }
 
     @Transactional(propagation = Propagation.SUPPORTS)
     fun update(groupId: Long, request: FriendGroupRequest): FriendGroupResponse = locked { userId ->
-        val group = friendGroupRepository.findByOwner(userId, groupId) ?: throw EntityNotFoundException("그룹을 찾을 수 없습니다")
+        val group = findGroup(userId, groupId)
         group.name = nameOf(request)
-        FriendGroupResponse.from(group, replaceFriends(userId, groupId, request.friendIds))
+        val startDates = friendGroupRepository.findStartDates(userId).filter { it.groupId == groupId }
+        FriendGroupResponse.from(group, replaceFriends(userId, groupId, request.friendIds), startDates)
+    }
+
+    /** 방에서 함께 친구가 된 모임에 내 시작일을 보여 준다. 그 모임에 있는 내 친구에게만 보인다 */
+    @Transactional(propagation = Propagation.SUPPORTS)
+    fun updateStartDate(groupId: Long, request: StartDateRequest, today: LocalDate = LocalDate.now()) = locked { userId ->
+        require(request.startOn == null || request.startOn in today.minusYears(1)..today.plusYears(3)) { "시작일을 다시 확인해 주세요" }
+        val group = findGroup(userId, groupId)
+        check(group.gatheringId != null) { "방에서 함께 친구가 된 그룹에서만 시작일을 보여 줄 수 있습니다" }
+        group.startOn = request.startOn
     }
 
     /** 그룹만 지운다. 들어 있던 친구는 그대로 친구다. 이미 지웠으면 그대로 끝낸다 */
@@ -62,6 +76,9 @@ class FriendGroupService(
         (next - current.toSet()).takeIf { it.isNotEmpty() }?.let { friendGroupMemberRepository.addAll(groupId, it) }
         return next
     }
+
+    private fun findGroup(userId: Long, groupId: Long): FriendGroup =
+        friendGroupRepository.findByOwner(userId, groupId) ?: throw EntityNotFoundException("그룹을 찾을 수 없습니다")
 
     /** 고치는 사이에 친구가 끊기거나 다른 기기에서 같은 그룹을 고치지 않게 나를 잠근다 */
     private fun <T> locked(action: (Long) -> T): T {

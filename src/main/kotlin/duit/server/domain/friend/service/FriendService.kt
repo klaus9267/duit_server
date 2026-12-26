@@ -2,6 +2,7 @@ package duit.server.domain.friend.service
 
 import duit.server.application.security.SecurityUtil
 import duit.server.domain.duty.service.DutyAccess
+import duit.server.domain.duty.service.DutySpaceRoleReader
 import duit.server.domain.duty.service.SharedDutyReader
 import duit.server.domain.friend.dto.FriendDutiesResponse
 import duit.server.domain.friend.dto.FriendResponse
@@ -23,13 +24,15 @@ class FriendService(
     private val friendConnector: FriendConnector,
     private val peopleTransaction: PeopleTransaction,
     private val sharedDutyReader: SharedDutyReader,
+    private val dutySpaceRoleReader: DutySpaceRoleReader,
     private val securityUtil: SecurityUtil,
 ) {
 
     fun getFriends(now: LocalDateTime = LocalDateTime.now()): List<FriendResponse> {
         val friends = friendshipRepository.findFriends(securityUtil.getCurrentUserId())
+        val roles = dutySpaceRoleReader.read(friends.map(FriendRow::userId))
         val statuses = sharedDutyReader.readStatuses(friends.filter { it.sharesWithMe.status }.map(FriendRow::userId), now)
-        return friends.map { FriendResponse.from(it, statuses[it.userId]) }
+        return friends.map { FriendResponse.from(it, roles[it.userId], statuses[it.userId]) }
     }
 
     /**

@@ -53,6 +53,13 @@ interface FriendRequestRepository : JpaRepository<FriendRequest, Long> {
     )
     fun findPairIds(@Param("userId") userId: Long, @Param("otherId") otherId: Long): List<Long>
 
+    /** [userIds] 끼리 주고받은 요청 */
+    @Query(
+        "SELECT new duit.server.domain.friend.repository.FriendRequestPairRow(r.id, r.requester.id, r.receiver.id) FROM FriendRequest r " +
+            "WHERE r.requester.id IN :userIds AND r.receiver.id IN :userIds"
+    )
+    fun findAllAmong(@Param("userIds") userIds: Collection<Long>): List<FriendRequestPairRow>
+
     /** 거절한 지 얼마 되지 않은 행은 다시 보낸 요청을 가리려고 남긴다 */
     @Modifying
     @Query("DELETE FROM FriendRequest r WHERE r.requestedAt < :before AND (r.declinedAt IS NULL OR r.declinedAt < :before)")
@@ -63,3 +70,5 @@ interface FriendRequestRepository : JpaRepository<FriendRequest, Long> {
 data class FriendRequestRow(val id: Long, val name: String, val requestedAt: LocalDateTime)
 
 data class FriendRequestPair(val requesterId: Long, val receiverId: Long)
+
+data class FriendRequestPairRow(val id: Long, val requesterId: Long, val receiverId: Long)

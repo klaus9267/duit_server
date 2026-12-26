@@ -3,6 +3,7 @@ package duit.server.domain.friend.controller
 import duit.server.application.common.RequireAuth
 import duit.server.domain.friend.dto.FriendGroupRequest
 import duit.server.domain.friend.dto.FriendGroupResponse
+import duit.server.domain.friend.dto.StartDateRequest
 import duit.server.domain.friend.service.FriendGroupService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -43,6 +44,16 @@ class FriendGroupController(
     @ResponseStatus(HttpStatus.OK)
     fun updateGroup(@PathVariable groupId: Long, @Valid @RequestBody request: FriendGroupRequest): FriendGroupResponse =
         friendGroupService.update(groupId, request)
+
+    @PutMapping("/{groupId}/start-date")
+    @Operation(
+        summary = "내 시작일 정하기",
+        description = "방에서 함께 친구가 된 그룹에서만 정할 수 있다 (아니면 409). 그 모임에 있는 내 친구에게만 보인다. null 이면 아직 모른다",
+    )
+    @RequireAuth
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun updateStartDate(@PathVariable groupId: Long, @RequestBody request: StartDateRequest) =
+        friendGroupService.updateStartDate(groupId, request)
 
     @DeleteMapping("/{groupId}")
     @Operation(summary = "그룹 지우기", description = "들어 있던 친구는 그대로 친구다. 이미 지웠어도 204")

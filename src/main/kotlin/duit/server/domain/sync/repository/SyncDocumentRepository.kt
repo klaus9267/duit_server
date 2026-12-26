@@ -17,4 +17,17 @@ interface SyncDocumentRepository : SyncedRowRepository<SyncDocument, SyncDocumen
         @Param("from") from: String,
         @Param("to") to: String,
     ): List<SyncDocument>
+
+    /** 여러 회원의 같은 문서. 지운 것은 빠진다 */
+    @Query(
+        "SELECT new duit.server.domain.sync.repository.SyncDocumentBody(d.id.userId, d.body) FROM SyncDocument d " +
+            "WHERE d.id.userId IN :userIds AND d.id.collection = :collection AND d.id.itemKey = :itemKey AND d.stamp.deleted = FALSE"
+    )
+    fun findBodies(
+        @Param("userIds") userIds: Collection<Long>,
+        @Param("collection") collection: String,
+        @Param("itemKey") itemKey: String,
+    ): List<SyncDocumentBody>
 }
+
+data class SyncDocumentBody(val userId: Long, val body: String)

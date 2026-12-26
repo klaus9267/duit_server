@@ -11,4 +11,6 @@ class WebLinks(
     private val baseUrl = baseUrl.trimEnd('/')
 
     fun friend(token: String): String = "$baseUrl/f/$token"
+
+    fun friendRoom(token: String): String = "$baseUrl/r/$token"
 }

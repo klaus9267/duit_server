@@ -37,8 +37,48 @@ interface FriendshipRepository : JpaRepository<Friendship, Long> {
     @Query("SELECT f.id FROM Friendship f WHERE f.user.id = :userId AND f.id IN :friendIds")
     fun findExistingIds(@Param("userId") userId: Long, @Param("friendIds") friendIds: Collection<Long>): List<Long>
 
+    /** [userIds] 끼리 친구인 것 모두. 한 쌍이 두 행이다 */
+    @Query(
+        "SELECT new duit.server.domain.friend.repository.FriendshipRow(f.id, f.user.id, f.friend.id) FROM Friendship f " +
+            "WHERE f.user.id IN :userIds AND f.friend.id IN :userIds"
+    )
+    fun findAllAmong(@Param("userIds") userIds: Collection<Long>): List<FriendshipRow>
+
+    /** [userId] 의 친구 목록에서 [otherIds] 를 가리키는 것 */
+    @Query(
+        "SELECT new duit.server.domain.friend.repository.FriendshipRow(f.id, f.user.id, f.friend.id) FROM Friendship f " +
+            "WHERE f.user.id = :userId AND f.friend.id IN :otherIds"
+    )
+    fun findAllTo(@Param("userId") userId: Long, @Param("otherIds") otherIds: Collection<Long>): List<FriendshipRow>
+
+    /**
+     * [userIds] 를 모두 서로 친구로 잇는다. [skipped] 는 잇지 않을 짝 (`나-상대` 로 적은 회원 번호, 양쪽 방향).
+     * 한 짝씩 넣으면 50명일 때 2,450번이라 한 문장으로 넣는다
+     */
+    @Modifying
+    @Query(
+        """
+        INSERT INTO friendships (user_id, friend_id, shows_duty, shows_days_off, shows_sleep, shows_status, favorite, created_at)
+        SELECT a.id, b.id, :#{#shares.duty}, :#{#shares.daysOff}, :#{#shares.sleep}, :#{#shares.status}, FALSE, :now
+        FROM users a JOIN users b ON b.id <> a.id
+        WHERE a.id IN (:userIds) AND b.id IN (:userIds) AND CONCAT(a.id, '-', b.id) NOT IN (:skipped)
+        ORDER BY a.id, b.id
+        """,
+        nativeQuery = true,
+    )
+    fun connectAll(
+        @Param("userIds") userIds: Collection<Long>,
+        @Param("skipped") skipped: Collection<String>,
+        @Param("shares") shares: DutySharing,
+        @Param("now") now: LocalDateTime,
+    )
+
     @Query("SELECT COUNT(f) FROM Friendship f WHERE f.user.id = :userId")
     fun countFriends(@Param("userId") userId: Long): Long
+
+    /** [userIds] 가운데 친구가 [max] 명을 넘은 사람이 있는지 */
+    @Query("SELECT COUNT(f) FROM Friendship f WHERE f.user.id IN :userIds GROUP BY f.user.id HAVING COUNT(f) > :max")
+    fun findCountsOver(@Param("userIds") userIds: Collection<Long>, @Param("max") max: Int): List<Long>
 
     /** null 인 것은 그대로 둔다 */
     @Modifying
@@ -70,6 +110,8 @@ interface FriendshipRepository : JpaRepository<Friendship, Long> {
     )
     fun findPairIds(@Param("userId") userId: Long, @Param("otherId") otherId: Long): List<Long>
 }
+
+data class FriendshipRow(val friendId: Long, val userId: Long, val otherId: Long)
 
 data class FriendRow(
     val friendId: Long,

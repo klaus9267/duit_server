@@ -12,10 +12,14 @@ import java.time.LocalDate
 class DutyDocuments {
 
     @Bean
-    fun dutySpaceSettings() = SyncDocumentType("dutySpaceSettings", DutySpaceSettings::class.java, SyncKeys::isOnly)
+    fun dutySpaceSettings() = SyncDocumentType(SETTINGS, DutySpaceSettings::class.java, SyncKeys::isOnly)
 
     @Bean
     fun dutyMonths() = SyncDocumentType("dutyMonths", DutyMonth::class.java, SyncKeys::isMonth)
+
+    companion object {
+        const val SETTINGS = "dutySpaceSettings"
+    }
 }
 
 /** 근무 공간의 첫 화면. 한 기기에서 고르면 다른 기기는 묻지 않는다 */

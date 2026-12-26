@@ -138,6 +138,59 @@ class FriendMySqlTest : MySqlIntegrationTestSupport() {
     }
 
     @Test
+    fun `여러 방이 한꺼번에 끝나도 서로 막지 않고 모두 이어진다`() {
+        val rooms = List(4) { mutableListOf<Long>() }
+        // 회원 번호가 방끼리 엇갈리게 만든다
+        repeat(5) { rooms.forEach { it += createUser() } }
+        val opened = rooms.map { people ->
+            openRoom(people.first()).also { room -> people.drop(1).forEach { join(room, it) } }
+        }
+
+        concurrently(rooms.size) { complete(opened[it], rooms[it].first()) }.forEach { assertThat(it.getOrThrow()).isEqualTo(200) }
+
+        assertThat(rooms.flatten()).allSatisfy { person ->
+            assertThat(friends(person)).hasSize(4)
+            assertThat(call(GET, "/api/v1/friend-groups", person).json().single()["friendIds"]).hasSize(4)
+        }
+    }
+
+    @Test
+    fun `들어오는 사람과 친구 되기가 겹쳐도 들어온 사람만 남겨지지 않는다`() {
+        repeat(3) {
+            val host = createUser()
+            val room = openRoom(host)
+            join(room, createUser())
+            val late = List(3) { createUser() }
+
+            val statuses = concurrently(4) { index ->
+                if (index == 0) complete(room, host) else statusOf(POST, "/api/v1/friend-rooms/open/${room.token()}/join", late[index - 1])
+            }.map { it.getOrThrow() }
+
+            // 먼저 들어온 사람이 있으면 연 사람이 다시 보게 하고, 먼저 끝났으면 늦은 사람은 들어오지 못한다
+            val joined = statuses.drop(1).count { it == 200 }
+            if (statuses.first() == 200) assertThat(joined).isZero() else assertThat(statuses.first()).isEqualTo(409)
+            assertThat(friends(host).size()).isEqualTo(if (statuses.first() == 200) 1 else 0)
+        }
+    }
+
+    @Test
+    fun `가까이 있는 두 사람이 동시에 눌러도 친구가 된다`() {
+        repeat(3) {
+            val people = List(2) { createUser() }
+            // 폰과 태블릿에서 함께 켜도 번호는 하나다
+            val codes = people.map { person ->
+                concurrently(3) { call(POST, "/api/v1/nearby", person, mapOf("codes" to emptyList<String>())).andExpect(status().isOk).json()["code"].textValue() }
+                    .map { it.getOrThrow() }.toSet().single()
+            }
+
+            concurrently(2) { statusOf(POST, "/api/v1/nearby/${codes[1 - it]}/press", people[it]) }
+                .forEach { assertThat(it.getOrThrow()).isEqualTo(200) }
+
+            people.forEach { assertThat(friends(it)).hasSize(1) }
+        }
+    }
+
+    @Test
     fun `보낸 칸만 바뀐다`() {
         val me = createUser()
         val friendIds = List(3) { createFriendship(me, createUser()).first }
@@ -153,6 +206,20 @@ class FriendMySqlTest : MySqlIntegrationTestSupport() {
             false to listOf(true, true, false, false),
         )
     }
+
+    private fun openRoom(host: Long): JsonNode =
+        call(POST, "/api/v1/friend-rooms", host, mapOf("name" to "입사 동기")).andExpect(status().isCreated).json()
+
+    private fun join(room: JsonNode, userId: Long) =
+        call(POST, "/api/v1/friend-rooms/open/${room.token()}/join", userId).andExpect(status().isOk)
+
+    /** 연 사람이 지금 보이는 사람들과 친구가 된다 */
+    private fun complete(room: JsonNode, host: Long): Int {
+        val seen = call(GET, "/api/v1/friend-rooms/${room["id"]}", host).json()["members"].map { it["id"].longValue() }
+        return statusOf(POST, "/api/v1/friend-rooms/${room["id"]}/complete", host, mapOf("memberIds" to seen))
+    }
+
+    private fun JsonNode.token(): String = this["url"].textValue().substringAfterLast('/')
 
     private fun group(friendIds: List<Long>) = mapOf("name" to "동기", "friendIds" to friendIds)
 

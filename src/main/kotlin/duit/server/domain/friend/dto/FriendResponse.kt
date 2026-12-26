@@ -2,6 +2,7 @@ package duit.server.domain.friend.dto
 
 import duit.server.domain.duty.entity.DutySharing
 import duit.server.domain.duty.entity.DutyStatus
+import duit.server.domain.duty.service.DutySpaceRole
 import duit.server.domain.friend.repository.FriendRow
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.LocalDate
@@ -13,6 +14,9 @@ data class FriendResponse(
 
     @field:Schema(description = "친구가 정한 이름", example = "윤수아")
     val name: String,
+
+    @field:Schema(description = "친구가 근무 공간에서 고른 역할. 아직 고르지 않았으면 null", nullable = true)
+    val role: DutySpaceRole?,
 
     @field:Schema(description = "즐겨찾기")
     val favorite: Boolean,
@@ -30,9 +34,10 @@ data class FriendResponse(
     val status: DutyStatus?,
 ) {
     companion object {
-        fun from(friend: FriendRow, status: DutyStatus?) = FriendResponse(
+        fun from(friend: FriendRow, role: DutySpaceRole?, status: DutyStatus?) = FriendResponse(
             id = friend.friendId,
             name = friend.name,
+            role = role,
             favorite = friend.favorite,
             shares = DutySharingResponse.from(friend.shares),
             sharesWithMe = DutySharingResponse.from(friend.sharesWithMe),
