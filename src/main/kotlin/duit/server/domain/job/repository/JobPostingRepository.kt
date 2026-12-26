@@ -23,11 +23,21 @@ interface JobPostingRepository : JpaRepository<JobPosting, Long>, JobPostingRepo
     fun fetchKeywordLists(@Param("ids") ids: Collection<Long>): List<JobPosting>
 
     /**
-     * 채용 상세: 공고·회사·첨부 목록을 SQL 1개로, 키워드 목록은 지연 로딩 1개로 (전에는 4개 — performance D-026).
+     * 채용 상세: 공고·회사·첨부 목록과 출처를 마지막으로 읽은 때를 SQL 1개로, 키워드 목록은 지연 로딩 1개로 (전에는 4개 — performance D-026).
      * 첨부·키워드는 둘 다 List(bag)라 한 번에 페치 조인하면 MultipleBagFetchException → 하나만 조인한다.
+     * 첨부 수만큼 같은 공고가 되풀이되므로 첫 행만 쓴다.
      */
-    @EntityGraph(attributePaths = ["company", "corpAttachList"])
-    fun findWithCompanyAndAttachListById(id: Long): JobPosting?
+    @Query(
+        """
+        SELECT jobPosting AS jobPosting, syncState.lastFullSyncAt AS sourceCheckedAt
+        FROM JobPosting jobPosting
+        LEFT JOIN FETCH jobPosting.company
+        LEFT JOIN FETCH jobPosting.corpAttachList
+        LEFT JOIN JobSyncState syncState ON syncState.sourceType = jobPosting.sourceType
+        WHERE jobPosting.id = :id
+        """
+    )
+    fun findDetailById(@Param("id") id: Long): List<JobPostingDetailRow>
 
     @EntityGraph(attributePaths = ["company"])
     @Query("SELECT jobPosting FROM JobPosting jobPosting WHERE jobPosting.id IN :ids ORDER BY jobPosting.id")
@@ -104,4 +114,11 @@ interface JobPostingRepository : JpaRepository<JobPosting, Long>, JobPostingRepo
         @Param("careerBits") careerBits: Int,
         @Param("shiftBits") shiftBits: Int,
     ): Int
+}
+
+interface JobPostingDetailRow {
+    val jobPosting: JobPosting
+
+    /** 공고가 올라온 출처를 마지막으로 빠짐없이 읽은 때. 아직 없으면 null */
+    val sourceCheckedAt: LocalDateTime?
 }

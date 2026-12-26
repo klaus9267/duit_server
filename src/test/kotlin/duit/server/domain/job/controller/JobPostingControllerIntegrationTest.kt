@@ -3,7 +3,10 @@ package duit.server.domain.job.controller
 import duit.server.domain.job.entity.CloseType
 import duit.server.domain.job.entity.EducationLevel
 import duit.server.domain.job.entity.EmploymentType
+import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.job.entity.JobSyncState
 import duit.server.domain.job.entity.SalaryType
+import duit.server.domain.job.entity.SourceType
 import duit.server.domain.job.entity.WorkRegion
 import duit.server.domain.user.entity.User
 import duit.server.support.IntegrationTestSupport
@@ -18,6 +21,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers.print
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.Base64
 
@@ -1166,6 +1170,53 @@ class JobPostingControllerIntegrationTest : IntegrationTestSupport() {
                 .andExpect(jsonPath("$.wantedTitle").value("상세조회 테스트 공고"))
                 .andExpect(jsonPath("$.company.corpNm").value("상세조회병원"))
                 .andExpect(jsonPath("$.isBookmarked").value(false))
+        }
+
+        private fun save(posting: JobPosting): JobPosting = posting.also {
+            entityManager.persist(it)
+            entityManager.flush()
+            entityManager.clear()
+        }
+
+        @Test
+        fun `접수 시작일을 아는 공고는 그 날짜를, 모르는 공고는 null 을 준다`() {
+            val known = save(TestFixtures.hospitalJobPosting().apply { applicationStartOn = LocalDate.of(2026, 12, 28) })
+            val unknown = save(TestFixtures.jobPosting())
+
+            mockMvc.perform(get("/api/v1/job-postings/{id}", known.id!!))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.applicationStartOn").value("2026-12-28"))
+            mockMvc.perform(get("/api/v1/job-postings/{id}", unknown.id!!))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.applicationStartOn").value(null))
+        }
+
+        @Test
+        fun `진행 중인 공고는 그 출처를 마지막으로 빠짐없이 읽은 때를 확인한 시각으로 준다`() {
+            // 부분만 읽은 때(lastSyncedAt)는 모든 공고를 확인한 때가 아니다
+            entityManager.persist(
+                JobSyncState(
+                    SourceType.HOSPITAL,
+                    lastSyncedAt = LocalDateTime.of(2026, 12, 26, 14, 30),
+                    lastFullSyncAt = LocalDateTime.of(2026, 12, 26, 6, 30),
+                )
+            )
+            entityManager.persist(JobSyncState(SourceType.ALIO, lastSyncedAt = LocalDateTime.of(2026, 12, 26, 14, 30)))
+            val attachments = listOf("https://example.com/a.hwp", "https://example.com/b.pdf")
+            val hospital = save(TestFixtures.hospitalJobPosting().apply { corpAttachList += attachments })
+            val closed = save(TestFixtures.hospitalJobPosting(isActive = false))
+            val neverFullyRead = save(JobPosting(wantedAuthNo = "ALIO-900001", sourceType = SourceType.ALIO))
+            val neverRead = save(TestFixtures.jobPosting())
+
+            mockMvc.perform(get("/api/v1/job-postings/{id}", hospital.id!!))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.checkedAt").value("2026-12-26T06:30:00"))
+                .andExpect(jsonPath("$.corpAttachList", contains(*attachments.toTypedArray())))
+            for (posting in listOf(closed, neverFullyRead, neverRead)) {
+                mockMvc.perform(get("/api/v1/job-postings/{id}", posting.id!!))
+                    .andExpect(status().isOk)
+                    .andExpect(jsonPath("$.checkedAt").value(null))
+            }
         }
 
         @Test
