@@ -31,6 +31,7 @@ api/v{version}/{resource}
 | LoginDeviceController | `api/v1/devices` | v1 | 3 | 전부 |
 | SyncController | `api/v1/sync` | v1 | 1 | 전부 (기기별 로그인 토큰만) |
 | HolidayController | `api/v1/holidays` | v1 | 1 | 없음 (공개) |
+| PrivateImageController | `api/v1/my-images` | v1 | 2 | 전부 (본인 그림만) |
 | AdminHolidayController | `api/v1/admin/holidays` | v1 | 2 | 관리자·API 키 |
 | BookmarkController | `api/v1/bookmarks` | v1 | 2 | 전부 |
 | AlarmController | `api/v1/alarms` | v1 | 7 | 전부 |

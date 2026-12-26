@@ -133,9 +133,10 @@ class Event(...) {
 | UserDeviceToken | user_device_tokens | O (created, updated) | markRegistered(), transferTo() | ManyToOne(User), ManyToOne(LoginDevice?, `ON DELETE SET NULL`) |
 | LoginDevice | login_devices | O (created, updated) | signIn(), signOut(), accepts() | ManyToOne(User, `ON DELETE CASCADE`). 로그인한 기기 (V25). `uk_login_devices_user_key`(user_id, device_key) = 앱이 설치될 때 만든 값으로 같은 기기를 알아본다. `session_no` = 토큰에 넣는 번호, 로그아웃하면 +1. `auth_time` = 이 기기가 쓴 소셜 로그인 시각(epoch 초). 로그아웃한 행도 남긴다. 규칙은 아래 "로그인한 기기" |
 | SyncState | sync_states | X | nextRevision() | OneToOne(User, `ON DELETE CASCADE`, PK 공유). 회원의 변경에 번호를 매기는 행 (V27). 쓰는 트랜잭션은 이 행을 가장 먼저 잠근다 |
-| SyncDocument | sync_documents | X (바꾼 시각은 `SyncStamp`) | 없음 | `SyncedRow` 상속. PK(user_id, collection, item_key). 서버가 읽지 않고 전해 주기만 하는 값 (V27) |
+| SyncDocument | sync_documents | X (바꾼 시각은 `SyncStamp`) | 없음 | `SyncedRow` 상속. PK(user_id, collection, item_key). 서버가 읽지 않고 전해 주기만 하는 값 (V27). `image_hash` = 그 값이 쓰는 그림 (V30) |
 | DutyType | duty_types | X (〃) | 없음 | `SyncedRow` 상속. PK(user_id, type_id), `type_id` 는 대소문자 구분. 내용은 `DutyTypeDetail` (V28) |
 | DutyDay | duty_days | X (〃) | 없음 | `SyncedRow` 상속. PK(user_id, duty_date) = 한 사람의 하루에 한 행. 내용은 `DutyDayDetail`. `type_id` 에 외래키가 없다: 앱이 하루를 종류보다 먼저 보내거나 고치지 않은 기본 종류는 보내지 않는다 (V28) |
+| PrivateImage | private_images | X | 없음 | ManyToOne(User, `ON DELETE CASCADE`, PK 의 일부). PK(user_id, image_hash) = 내용의 SHA-256. webp 를 `MEDIUMBLOB` 으로 둔다 (V30). 저장은 `PrivateImageRepository.upsert` 만 쓴다. 어느 `sync_documents.image_hash` 도 가리키지 않으면 하루 뒤에 지운다 |
 | Holiday | holidays | X | 없음 | 없음. PK = 날짜. V29 에 2025~2027년이 들어 있다 |
 | Host | hosts | **X (미구현)** | 없음 | OneToMany(EventHost). 행사 삭제·주최 교체 뒤 남은 행사와 구독이 없으면 삭제된다 (`HostService.deleteHostsWithoutEvents`) |
 | View | views | **X (미구현)** | 없음 | OneToOne(Event) |

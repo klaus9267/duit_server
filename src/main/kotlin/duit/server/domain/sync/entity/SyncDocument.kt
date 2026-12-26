@@ -21,6 +21,10 @@ class SyncDocument(
 
     @Column(nullable = false, columnDefinition = "TEXT")
     var body: String = EMPTY_BODY,
+
+    /** 이 줄이 쓰는 그림 ([SyncImageValue.image]). 아무 줄도 쓰지 않는 그림을 찾으려고 본문에서 꺼내 둔다 */
+    @Column(length = 64)
+    var imageHash: String? = null,
 ) : SyncedRow<SyncDocumentId>(user) {
 
     override val collection: String

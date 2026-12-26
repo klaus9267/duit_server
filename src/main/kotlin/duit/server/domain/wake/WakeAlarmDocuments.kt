@@ -1,0 +1,116 @@
+package duit.server.domain.wake
+
+import duit.server.domain.sync.entity.SyncValue
+import duit.server.domain.sync.entity.requireAppName
+import duit.server.domain.sync.service.SyncDocumentType
+import duit.server.domain.sync.service.SyncKeys
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+/** 근무에 맞춘 기상 알람. 울리는 것은 폰이고, 태블릿에서 고친 것이 폰에 닿도록 계정에 둔다 */
+@Configuration
+class WakeAlarmDocuments {
+
+    @Bean
+    fun wakeAlarmSettings() = SyncDocumentType("wakeAlarmSettings", WakeAlarmSettings::class.java, SyncKeys::isOnly)
+
+    @Bean
+    fun wakeAlarmDays() = SyncDocumentType("wakeAlarmDays", WakeAlarmDay::class.java, SyncKeys::isDate)
+}
+
+/** 일어날 시각을 근무 시작에서 거꾸로 세는 데 쓰는 값과, 어떻게 깨울지 */
+data class WakeAlarmSettings(
+    /** 씻고 먹고 나가기까지 */
+    val prepareMinutes: Int = 60,
+
+    /** 집에서 병원까지 */
+    val commuteMinutes: Int = 40,
+
+    /** 인계 준비로 먼저 가는 시간 */
+    val earlyMinutes: Int = 0,
+
+    val dayOn: Boolean = true,
+
+    /** 데이 기상을 앞당기거나(-) 늦춘(+) 시간 */
+    val dayAdjustMinutes: Int = 0,
+
+    val eveningOn: Boolean = false,
+
+    /** 이브닝 날에 일어나는 시각 (0시부터 센 분). 근무 시작과 상관없이 늘 같다 */
+    val eveningWakeMinute: Int = 600,
+
+    /** 나이트 전 낮잠과 나이트 뒤의 알람 */
+    val nightOn: Boolean = true,
+
+    /** 나이트 전 낮잠에서 깨는 시각을 앞당기거나 늦춘 시간 */
+    val nightAdjustMinutes: Int = 0,
+
+    /** 나이트가 끝나고 이만큼 지나면 깨운다 */
+    val afterNightMinutes: Int = 420,
+
+    val educationOn: Boolean = true,
+    val educationAdjustMinutes: Int = 0,
+
+    /** 끄려면 무언가 해야 하는 날 (위험한 날만, 일찍 나갈 때, 안 쓰기) */
+    val missionDays: String? = null,
+
+    /** 알람을 끄는 방법 */
+    val mission: String? = null,
+
+    /** 물건 찍기로 끌 때 찍는 것. 바코드는 폰에만 둔다 */
+    val missionItem: String? = null,
+
+    /** 끄고 5분 뒤에 한 번 더 묻는다 */
+    val asksAgain: Boolean = true,
+
+    /** 소리보다 진동을 먼저 3분 울린다 */
+    val vibratesFirst: Boolean = false,
+
+    /** 같은 날 같은 근무인 사람과 일어났는지 서로 본다 */
+    val wakesTogether: Boolean = true,
+
+    /** 자기 전에 배터리와 권한을 한 번 살핀다 */
+    val checksEvening: Boolean = true,
+
+    /** 폰이 답이 없을 때 태블릿이 대신 울린다 */
+    val ringsOnTablet: Boolean = false,
+) : SyncValue {
+
+    override fun requireValid() {
+        requireMinutes("prepareMinutes", prepareMinutes, 0..MAX_MINUTES)
+        requireMinutes("commuteMinutes", commuteMinutes, 0..MAX_MINUTES)
+        requireMinutes("earlyMinutes", earlyMinutes, 0..MAX_MINUTES)
+        requireMinutes("dayAdjustMinutes", dayAdjustMinutes, -MAX_MINUTES..MAX_MINUTES)
+        requireMinutes("eveningWakeMinute", eveningWakeMinute, 0 until MINUTES_PER_DAY)
+        requireMinutes("nightAdjustMinutes", nightAdjustMinutes, -MAX_MINUTES..MAX_MINUTES)
+        requireMinutes("afterNightMinutes", afterNightMinutes, 0 until MINUTES_PER_DAY)
+        requireMinutes("educationAdjustMinutes", educationAdjustMinutes, -MAX_MINUTES..MAX_MINUTES)
+        requireAppName("missionDays", missionDays)
+        requireAppName("mission", mission)
+        requireAppName("missionItem", missionItem)
+    }
+
+    private fun requireMinutes(field: String, minutes: Int, range: IntRange) =
+        require(minutes in range) { "$field 는 ${range.first}~${range.last}이어야 합니다" }
+
+    companion object {
+        private const val MINUTES_PER_DAY = 24 * 60
+
+        /** 앱이 고르게 하는 폭(2시간)보다 넉넉하다 */
+        private const val MAX_MINUTES = 6 * 60
+    }
+}
+
+/** 이번 한 번만 끈 알람. 근무한 날에 붙는다 */
+data class WakeAlarmDay(
+    /** 근무하러 일어나는 알람 */
+    val skipsWake: Boolean = false,
+
+    /** 나이트 전 낮잠에서 깨는 알람 */
+    val skipsNap: Boolean = false,
+
+    /** 나이트 뒤에 깨는 알람 */
+    val skipsAfterNight: Boolean = false,
+) : SyncValue {
+    override fun requireValid() = Unit
+}
