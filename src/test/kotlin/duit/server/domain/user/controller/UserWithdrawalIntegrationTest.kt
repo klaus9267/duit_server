@@ -10,6 +10,7 @@ import duit.server.domain.device.entity.DevicePlatform
 import duit.server.domain.device.entity.LoginDevice
 import duit.server.domain.duty.entity.DutyDay
 import duit.server.domain.duty.entity.DutyDayId
+import duit.server.domain.duty.entity.DutyLink
 import duit.server.domain.duty.entity.DutyType
 import duit.server.domain.duty.entity.DutyTypeId
 import duit.server.domain.event.entity.Event
@@ -25,6 +26,9 @@ import duit.server.domain.host.entity.Host
 import duit.server.domain.image.entity.PrivateImage
 import duit.server.domain.image.entity.PrivateImageId
 import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.meetup.entity.Meetup
+import duit.server.domain.meetup.entity.MeetupGuest
+import duit.server.domain.meetup.entity.MeetupPlan
 import duit.server.domain.profile.entity.PublicProfile
 import duit.server.domain.report.entity.UserReport
 import duit.server.domain.report.entity.UserReportReason
@@ -98,6 +102,8 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
                 user = member, deviceKey = "withdraw-device-key", name = "iPhone", platform = DevicePlatform.IPHONE,
                 authTime = 0, openedAt = now,
             )
+            val friendships = listOf(member to other, other to member).map { (user, friend) -> Friendship(user = user, friend = friend, createdAt = now) }
+            val meetups = listOf(member, other).map { Meetup(user = it, meetOn = now.toLocalDate(), plan = MeetupPlan(settled = false)) }
             listOf(
                 TestFixtures.admin(user = member, adminId = "withdraw-admin"),
                 TestFixtures.bookmark(user = member, event = event),
@@ -124,8 +130,10 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
                 DutyDay(DutyDayId(member.id!!, LocalDate.of(2026, 12, 26)), member),
                 PrivateImage(PrivateImageId(member.id!!, "a".repeat(64)), member, ByteArray(1), now),
                 PublicProfile(user = member),
-                Friendship(user = member, friend = other, createdAt = now),
-                Friendship(user = other, friend = member, createdAt = now),
+                *friendships.toTypedArray(),
+                *meetups.toTypedArray(),
+                *friendships.zip(meetups) { friendship, meetup -> MeetupGuest(meetup = meetup, friendship = friendship) }.toTypedArray(),
+                DutyLink(user = member, token = "withdraw-duty-link", hidesPast = true, showsSleep = true),
                 FriendGroup(user = member, name = "동기"),
                 FriendLink(user = member, token = "withdraw-link", kind = FriendLinkKind.ONE, createdAt = now),
                 FriendRequest(requester = other, receiver = member, requestedAt = now),
@@ -259,6 +267,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
             "Admin", "Bookmark", "Alarm", "UserDeviceToken", "JobBookmark", "CompanyBookmark", "Subscription", "AssistantThread",
             "LoginDevice", "DeadlineAlarmSettings", "SyncState", "SyncDocument", "DutyType", "DutyDay", "PrivateImage",
             "PublicProfile", "Friendship", "FriendGroup", "FriendLink", "UserBlock", "NearbyPerson", "NearbyPress",
+            "Meetup", "DutyLink",
         )
     }
 }

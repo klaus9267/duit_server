@@ -12,6 +12,7 @@ import org.springframework.http.HttpMethod.PATCH
 import org.springframework.http.HttpMethod.POST
 import org.springframework.http.HttpMethod.PUT
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.time.LocalDate
 
 @DisplayName("친구 (MySQL) — 겹친 요청")
 class FriendMySqlTest : MySqlIntegrationTestSupport() {
@@ -191,6 +192,57 @@ class FriendMySqlTest : MySqlIntegrationTestSupport() {
     }
 
     @Test
+    fun `한 사람에게 보낸 쉬는 날 링크를 여러 브라우저가 한꺼번에 열어도 하나만 열린다`() {
+        repeat(3) {
+            val token = link(createUser(), "DAYS_OFF_ONE")
+            val open = { index: Int -> statusOf(POST, "/api/v1/friend-links/open/$token/days-off", null, mapOf("viewer" to "browser-number-000$index")) }
+
+            val statuses = concurrently(5, open).map { it.getOrThrow() }
+
+            assertThat(statuses.sorted()).isEqualTo(listOf(200) + List(4) { 404 })
+            assertThat(List(5, open)).isEqualTo(statuses)
+        }
+    }
+
+    @Test
+    fun `근무 링크를 한꺼번에 열어도 주소는 하나다`() {
+        repeat(3) {
+            val me = createUser()
+
+            val urls = concurrently(5) {
+                call(PUT, "/api/v1/duty-link", me, mapOf("hidesPast" to true, "showsSleep" to false)).andExpect(status().isOk).json()["url"].textValue()
+            }.map { it.getOrThrow() }
+
+            assertThat(urls.toSet()).hasSize(1)
+        }
+    }
+
+    @Test
+    fun `약속을 고치고 답하고 친구를 끊는 요청이 겹쳐도 서로 막지 않는다`() {
+        val today = LocalDate.now()
+        repeat(3) {
+            val host = createUser()
+            val guests = List(3) { createUser() }
+            val friendIds = guests.map { createFriendship(host, it) }
+            val plan = { count: Int -> mapOf("friendIds" to friendIds.take(count).map { it.first }, "settled" to true) }
+            call(PUT, "/api/v1/meetups/$today", host, plan(3)).andExpect(status().isOk)
+            val invitations = guests.map { call(GET, "/api/v1/meetups", it).json()["invited"].single()["id"].longValue() }
+
+            concurrently(7) { index ->
+                when (index) {
+                    0, 1 -> statusOf(PUT, "/api/v1/meetups/$today", host, plan(index + 2))
+                    2 -> statusOf(DELETE, "/api/v1/friends/${friendIds[2].second}", guests[2])
+                    3 -> statusOf(PUT, "/api/v1/meetups/$today", guests[0], mapOf("friendIds" to listOf(friendIds[0].second), "settled" to false))
+                    else -> statusOf(PUT, "/api/v1/meetups/invitations/${invitations[index - 4]}/answer", guests[index - 4], mapOf("answer" to "YES"))
+                }
+            }.forEach { assertThat(it.getOrThrow()).isIn(200, 204, 404) }
+
+            val hosting = call(GET, "/api/v1/meetups", host).json()["hosting"].single()
+            assertThat(hosting["guests"].map { it["answer"].asText() }).containsExactly("YES", "YES")
+        }
+    }
+
+    @Test
     fun `보낸 칸만 바뀐다`() {
         val me = createUser()
         val friendIds = List(3) { createFriendship(me, createUser()).first }
@@ -229,6 +281,6 @@ class FriendMySqlTest : MySqlIntegrationTestSupport() {
 
     private fun friends(userId: Long): JsonNode = call(GET, "/api/v1/friends", userId).andExpect(status().isOk).json()
 
-    private fun statusOf(method: HttpMethod, path: String, userId: Long, body: Any? = null): Int =
+    private fun statusOf(method: HttpMethod, path: String, userId: Long?, body: Any? = null): Int =
         call(method, path, userId, body).andReturn().response.status
 }
