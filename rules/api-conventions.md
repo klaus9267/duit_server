@@ -65,6 +65,9 @@ api/v{version}/{resource}
 | AdminEventTypeController | `api/v1/admin/event-types` | v1 | 5 | 관리자·API 키 |
 | AssistantController | `api/v1/assistant` | v1 | 15 | 전부 (질문·다시 붙기·실시간 알림은 SSE) |
 | AdminAssistantController | `api/v1/admin/assistant` | v1 | 2 | 관리자·API 키 |
+| PlusController | `api/v1/plus` | v1 | 3 | `plans` 만 공개 |
+| StoreNotificationController | `api/v1/webhooks/app-store`, `/google-play` | v1 | 2 | 없음 (공개, 앱은 부르지 않는다) |
+| AdminPlusController | `api/v1/admin/plus` | v1 | 3 | 관리자 전용 |
 
 ---
 
@@ -177,6 +180,10 @@ fun publicEndpoint() = ...
 | `DIARY_VAULT_CHANGED` | 다른 기기가 끄거나 새로 켰다. 열쇠와 cursor 를 버린다. 폰에 있는 글은 지우지 않는다 |
 | `DIARY_LOCKED` | 이 기기의 일지가 잠겼다. 열쇠를 지우고 비밀번호를 다시 묻는다 |
 | `DIARY_KEYS_CHANGED` | 다른 기기가 비밀번호나 복구 코드를 바꿨다. `GET /api/v1/diary/vault` 부터 다시 한다 |
+
+### 듀잇 플러스 (`/api/v1/plus`, 2026-12-27~)
+- 플랜 숫자, 산 구독 등록, 복원, 스토어마다 켜는 법은 `rules/plus.md`
+- 스토어의 알림(`/api/v1/webhooks/app-store`, `/google-play`)은 서명을 따지지 않고 언제나 204 로 답한다. 알림에서는 어느 구독인지만 읽고 스토어에 다시 묻기 때문이다. 본문은 64KB 까지
 
 ### 화면에 뜨지 않는 푸시 (`SilentPushSender`, 2026-12-26~)
 - data 의 `type` 만 보낸다 (`SilentPushType`: `device_signed_out` 로그아웃됨, `sync` 다른 기기에서 바뀐 것이 있음, `diary_locked` 일지가 잠김). 폰이 절전 중이거나 앱을 강제로 껐으면 늦게 오거나 오지 않으므로, 앱이 켜질 때 스스로 확인하는 것을 앞당기는 데에만 쓴다. 꺼져 있던 폰에는 종류마다 마지막 하나만 간다
@@ -468,7 +475,9 @@ fun createEvent(
 | DIARY_ALREADY_ON · DIARY_VAULT_CHANGED · DIARY_LOCKED · DIARY_KEYS_CHANGED | 409 | 위 "잠근 일지" | ApiException |
 | VALIDATION_FAILED | 400 | 검증 실패 | MethodArgumentNotValidException |
 | DATA_INTEGRITY_VIOLATION | 409 | 제약 조건 위반 | DataIntegrityViolationException |
-| TOO_MANY_ATTEMPTS | 429 | "여러 번 틀려서 잠시 쉬어요…" (+ `Retry-After`) | ApiException, 짧은 번호나 이름을 잇따라 틀림 (`CodeAttemptLimiter`) |
+| TOO_MANY_ATTEMPTS | 429 | "여러 번 틀려서 잠시 쉬어요…" (+ `Retry-After`) | ApiException, 짧은 번호나 이름을 잇따라 틀림 (`CodeAttemptLimiter`), 구독을 10분에 20번 넘게 등록함 |
+| PLUS_LINKED_TO_OTHER | 409 | "다른 듀잇 계정에서 쓰고 있는 구독이에요." | ApiException, 구독 등록 |
+| PLUS_STORE_UNAVAILABLE | 503 | "스토어에 구독을 확인하지 못했어요…" | ApiException, 구독 등록 (Discord 알림 없음) |
 | FEATURE_NOT_READY | 503 | "아직 준비하고 있어요…" | ApiException, 서버에 그 기능의 키가 아직 없음 (Discord 알림 없음) |
 | WARD_ALREADY_EXISTS | 409 | "이미 있는 병동이에요…" | ApiException, 같은 이름의 병동 만들기 |
 | ASSISTANT_UNAVAILABLE · ASSISTANT_PAUSED · ASSISTANT_OVERLOADED | 503 | "앗.. 지금은 요청을 처리할 수 없어요…" 등 사용자에게 그대로 보일 문구 (+ `Retry-After`) | AssistantException (Discord 알림 없음) |

@@ -11,7 +11,7 @@
 | 모델 | OpenGateway `deepseek/deepseek-v4.1-flash-eco` (OpenAI 호환 스트리밍, 생각 high) |
 | 단가 | 입력 $0.03/M, 캐시 입력 $0.0006/M, 출력 $0.12/M (`assistant.llm.*-price-per-million`) |
 | 컨텍스트 | 요청(프롬프트 + 최대 출력) ≤ 256K. 프롬프트 예산 = 256,000 − 16,384 − 12,000(여유) = 227,616 |
-| 하루 한도 | 사용자 30회 (가입한 날 10회), 사용자 하루 $0.05, 서비스 하루 $0.60 · 한 달 $10 |
+| 하루 한도 | 사용자 30회 (가입한 날 10회), 사용자 하루 $0.05, 서비스 하루 $0.60 · 한 달 $10. 듀잇 플러스는 60회, 하루 $0.20 이고 서비스 한도에 막히지 않는다 |
 | 스트림 | `POST api/v1/assistant/messages` → `text/event-stream` |
 | 실시간 | `GET api/v1/assistant/events` → `text/event-stream` (다른 기기의 새 질문·위젯 입력) |
 | 테이블 | V21: `assistant_threads`, `assistant_turns`, `assistant_memories`, `assistant_daily_usages`, `assistant_daily_budgets`, `assistant_actions`, `assistant_controls`. V22: `assistant_widget_inputs`, `assistant_turns.widget_note` |
@@ -84,8 +84,10 @@
 ## 비용과 한도
 
 - 질문 전에 `assistant_daily_usages` 를 조건부 UPDATE 로 한 건 예약한다 (동시 요청도 한도를 넘지 못한다). 보여 준 것 없이 실패하면 돌려준다
-- 사용자 하루 비용($0.05)을 넘으면 그날 남은 횟수를 0 으로 보여 준다
-- 서비스 하루($0.60)·한 달($10) 상한을 넘으면 자정·다음 달까지 "앗.. 지금은 요청을 처리할 수 없어요" 로 받지 않는다
+- 하루 횟수는 플랜이 정한다 (`plus.md`). 앱은 `quota` 의 숫자를 그대로 보여 준다. 플러스는 가입한 날에도 줄이지 않는다
+- **답을 주지 못한 질문은 세지 않는다.** 찾아봐도 답이 없거나, 환자에게 줄 약 용량·처치나 받는 급여를 묻거나, 도울 수 없는 일이면 모델이 `decline_answer` 를 부른다. 차례가 끝까지 갔을 때 한 건을 돌려주고 답 아래에 `ASSISTANT_NOT_COUNTED` 안내를 남긴다. 일부러 그런 질문만 보내는 것을 막으려고 하루 10번까지만 뺀다 (`uncounted_count`). 비용은 그대로 적는다
+- 사용자 하루 비용($0.05, 플러스 $0.20)을 넘으면 그날 남은 횟수를 0 으로 보여 준다
+- 서비스 하루($0.60)·한 달($10) 상한을 넘으면 자정·다음 달까지 "앗.. 지금은 요청을 처리할 수 없어요" 로 받지 않는다. 듀잇 플러스는 계속 받고, 플러스가 쓴 비용(`plus_cost_micros`)은 상한에 세지 않는다. 관리자 멈춤과 공급자 차단은 플러스도 같다
 - 공급자가 잔액 부족·예산 초과·키 오류를 알리면 30분(또는 Retry-After) 동안 공급자를 막고 Discord 오류 채널에 알린다 (사용자 정보 없음)
 - 비용은 게이트웨이가 준 `cost` 를, 없으면 토큰 × 단가(올림)를 쓴다. 압축 비용도 서비스 하루 비용에 들어간다
 - 예상: 공통 앞부분(지시문 + 도구 정의)이 약 9K 토큰이라 대부분 캐시로 읽힌다. 차례 하나(모델 호출 2~3번, 생각 포함 출력 2~5K)는
@@ -115,6 +117,7 @@
 | remember / forget | X | 기억 저장·삭제 |
 | render_widget | X | 위젯 검증 → 화면에 그림 (한 답에 4개까지) |
 | run_script | X | JS 로 읽기 도구를 묶어 계산·가공 |
+| decline_answer | X | 답을 줄 수 없는 질문이라고 알린다. 하루 횟수에서 뺀다 |
 
 - 순서는 `AssistantToolRegistry.ORDER` 로 고정 (프롬프트 캐시). 결과가 6K 토큰을 넘으면 가장 큰 배열 끝부터 뺀다
 - 실패는 `{"error": "..."}` 로 모델에게 돌려줘 고쳐 부르게 한다
@@ -153,7 +156,7 @@
 | `text_replace` | `{part, text}` | 글 조각 `part` 를 통째로 바꾸기 (출력 검사·다듬기) |
 | `widget` | `{part, widget, fallbackText}` | 위젯 |
 | `confirm` | `{part, text, actions:[{label, actionId, style}]}` | 해제·해지 확인 버튼 |
-| `notice` | `{part, level, code, text}` | 안내 (답이 잘림, 공급자 오류 등). 답으로 세지 않는다 |
+| `notice` | `{part, level, code, text}` | 안내 (답이 잘림, 공급자 오류 등). `text` 를 그대로 보여 준다. `ASSISTANT_NOT_COUNTED` 는 이 질문을 횟수에 넣지 않았다는 것이고, 같은 차례의 `done.quota` 에 이미 들어 있다 |
 | `done` | `{turnId, status, quota:{limit, used, remaining, resetsAt}}` | 끝 (COMPLETED·FAILED·CANCELLED·INTERRUPTED) |
 | `error` | `{code, message, retryAfterSeconds?}` | 받지 못함. `message` 를 그대로 보여 준다 |
 
@@ -232,7 +235,7 @@
 ## 운영
 
 - env: `ASSISTANT_ENABLED`, `OPENGATEWAY_API_KEY`, `OPENGATEWAY_BASE_URL`, `ASSISTANT_MODEL`, `ASSISTANT_FALLBACK_MODELS`, `ASSISTANT_REASONING_EFFORT`,
-  `ASSISTANT_USER_ID_SALT`, `ASSISTANT_DAILY_MESSAGES`, `ASSISTANT_NEW_USER_DAILY_MESSAGES`, `ASSISTANT_DAILY_COST_PER_USER_USD`,
+  `ASSISTANT_USER_ID_SALT`, `ASSISTANT_DAILY_MESSAGES`, `ASSISTANT_NEW_USER_DAILY_MESSAGES`, `ASSISTANT_PLUS_DAILY_MESSAGES`, `ASSISTANT_DAILY_COST_PER_USER_USD`, `ASSISTANT_PLUS_DAILY_COST_USD`,
   `ASSISTANT_GLOBAL_DAILY_COST_USD`, `ASSISTANT_GLOBAL_MONTHLY_COST_USD`
 - 운영 컨테이너는 `docker/docker-compose.yml` 이 적은 env 만 받는다. 위 변수는 app-blue·app-green 에 application.yml 과 같은 기본값(`${이름:-기본값}`)으로 넘긴다.
   빈 값을 넘기면 기본값 대신 빈 문자열이 묶여 서버가 뜨지 않으므로 기본값을 꼭 같이 적는다 — `AssistantDeployConfigTest`
@@ -250,6 +253,7 @@
 | 테스트 | 내용 |
 |--------|------|
 | `AssistantConversationIntegrationTest` | 실제 빈 + `ScriptedLlmClient`: 답·도구·위젯·스크립트·멱등, 격리(서비스·도구·HTTP), 점검·한도·공급자 차단, 멈춤·출력 검사, 압축·대체 요약, SSE·상태·관리자 API |
+| `AssistantQuotaIntegrationTest` | 무료·플러스의 하루 횟수와 비용, 서비스 상한, 세지 않는 질문 |
 | `AssistantContextBudgetIntegrationTest` | 창 40K 로 줄여 모든 요청이 창 안에 드는지 |
 | `AssistantWidgetInputIntegrationTest` | 위젯 입력 저장·기록·다른 기기 알림, 다음 질문의 `[위젯 입력]`(한 번만, 실패한 차례면 다시, 지난 차례는 같은 글로), 남의 차례·없는 위젯·틀린 값 거절, 실시간 알림 SSE |
 | `WidgetInputsTest` | 위젯 입력 형식 검사, 퀴즈·계산기·체크리스트를 비서가 읽을 글로 |
