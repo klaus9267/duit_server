@@ -8,6 +8,13 @@ import duit.server.domain.assistant.entity.AssistantThread
 import duit.server.domain.deadline.entity.DeadlineAlarmSettings
 import duit.server.domain.device.entity.DevicePlatform
 import duit.server.domain.device.entity.LoginDevice
+import duit.server.domain.diary.entity.DiaryContent
+import duit.server.domain.diary.entity.DiaryEntry
+import duit.server.domain.diary.entity.DiaryEntryId
+import duit.server.domain.diary.entity.DiaryPhoto
+import duit.server.domain.diary.entity.DiaryPhotoId
+import duit.server.domain.diary.entity.DiaryVault
+import duit.server.domain.diary.entity.WrappedDiaryKey
 import duit.server.domain.duty.entity.DutyDay
 import duit.server.domain.duty.entity.DutyDayId
 import duit.server.domain.duty.entity.DutyLink
@@ -109,6 +116,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
             other = TestFixtures.user(nickname = "남는회원", providerId = "$UID-other").also(entityManager::persist)
             val company = jobPosting.company!!
             val now = LocalDateTime.now()
+            val diaryKey = WrappedDiaryKey(ByteArray(16), memoryKib = 65_536, iterations = 3, parallelism = 1, wrappedKey = ByteArray(61))
             val loginDevice = LoginDevice(
                 user = member, deviceKey = "withdraw-device-key", name = "iPhone", platform = DevicePlatform.IPHONE,
                 authTime = 0, openedAt = now,
@@ -162,6 +170,9 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
                 WardRoster(null, ward, monthStart, types = emptyMap(), uploader = member, uploadedAt = now),
                 WardRosterFill(WardRosterFillId(member.id!!, monthStart), member, now, requestCount = 1),
                 UserReport(reporter = member, reported = other, reason = UserReportReason.HARASSMENT, reportedName = "남는회원", createdAt = now),
+                DiaryVault(member, "diary-vault-id-0001", diaryKey, diaryKey, epoch = 1),
+                DiaryEntry(DiaryEntryId(member.id!!, "a".repeat(22)), member, DiaryContent(null, null), revision = 1, now),
+                DiaryPhoto(DiaryPhotoId(member.id!!, "a".repeat(64)), member, ByteArray(1), now),
             ).forEach(entityManager::persist)
             member.deviceTokens.single().loginDevice = loginDevice
         }
@@ -288,7 +299,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
             "Admin", "Bookmark", "Alarm", "UserDeviceToken", "JobBookmark", "CompanyBookmark", "Subscription", "AssistantThread",
             "LoginDevice", "DeadlineAlarmSettings", "SyncState", "SyncDocument", "DutyType", "DutyDay", "PrivateImage",
             "PublicProfile", "Friendship", "FriendGroup", "FriendLink", "UserBlock", "NearbyPerson", "NearbyPress",
-            "Meetup", "DutyLink", "WardMember", "WardJoinRequest", "WardRosterFill",
+            "Meetup", "DutyLink", "WardMember", "WardJoinRequest", "WardRosterFill", "DiaryVault", "DiaryEntry", "DiaryPhoto",
         )
     }
 }
