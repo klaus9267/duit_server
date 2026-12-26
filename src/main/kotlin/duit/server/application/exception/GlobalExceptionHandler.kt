@@ -14,11 +14,15 @@ import org.springframework.beans.BeanInstantiationException
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.dao.DataAccessException
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.core.AuthenticationException
 import org.springframework.validation.BindException
+import org.springframework.web.HttpMediaTypeNotAcceptableException
+import org.springframework.web.HttpMediaTypeNotSupportedException
 import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.MissingServletRequestParameterException
@@ -46,8 +50,8 @@ class GlobalExceptionHandler(
         ex: ApiException,
         request: HttpServletRequest
     ): ResponseEntity<ErrorResponse> {
-        log.info("요청 거절: {} - {}", request.requestURI, ex.errorCode.name)
-        val builder = ResponseEntity.status(ex.errorCode.httpStatus)
+        log.info("요청 거절: {} - {}", request.pathForLog, ex.errorCode.name)
+        val builder = jsonError(ex.errorCode.httpStatus)
         ex.retryAfterSeconds?.let { builder.header("Retry-After", it.toString()) }
         return builder.body(
             ErrorResponse(
@@ -187,8 +191,8 @@ class GlobalExceptionHandler(
             path = request.requestURI,
         )
         
-        log.warn("Validation failed for request: {} - {}", request.requestURI, reasonsOf(fieldErrors))
-        return ResponseEntity.badRequest().body(errorResponse)
+        log.warn("Validation failed for request: {} - {}", request.pathForLog, reasonsOf(fieldErrors))
+        return jsonError(HttpStatus.BAD_REQUEST).body(errorResponse)
     }
     
     @ExceptionHandler(BindException::class, ConstraintViolationException::class)
@@ -222,8 +226,8 @@ class GlobalExceptionHandler(
             path = request.requestURI,
         )
         
-        log.warn("Binding failed for request: {} - {}", request.requestURI, reasonsOf(fieldErrors))
-        return ResponseEntity.badRequest().body(errorResponse)
+        log.warn("Binding failed for request: {} - {}", request.pathForLog, reasonsOf(fieldErrors))
+        return jsonError(HttpStatus.BAD_REQUEST).body(errorResponse)
     }
 
     @ExceptionHandler(NoResourceFoundException::class)
@@ -241,6 +245,8 @@ class GlobalExceptionHandler(
 
     @ExceptionHandler(
         HttpRequestMethodNotSupportedException::class,
+        HttpMediaTypeNotAcceptableException::class,
+        HttpMediaTypeNotSupportedException::class,
         NoHandlerFoundException::class,
         MethodArgumentTypeMismatchException::class,
         MissingServletRequestParameterException::class
@@ -251,6 +257,8 @@ class GlobalExceptionHandler(
     ): ResponseEntity<ErrorResponse> {
         val errorCode = when (ex) {
             is HttpRequestMethodNotSupportedException -> ErrorCode.METHOD_NOT_ALLOWED
+            is HttpMediaTypeNotAcceptableException -> ErrorCode.NOT_ACCEPTABLE
+            is HttpMediaTypeNotSupportedException -> ErrorCode.UNSUPPORTED_MEDIA_TYPE
             is NoHandlerFoundException -> ErrorCode.NOT_FOUND
             else -> ErrorCode.INVALID_REQUEST
         }
@@ -295,7 +303,7 @@ class GlobalExceptionHandler(
     /** 앱이 SSE 같은 비동기 응답을 받다가 연결을 끊었다. 서버 오류가 아니고 받을 쪽도 없으니 알림도 응답도 보내지 않는다 */
     @ExceptionHandler(AsyncRequestNotUsableException::class)
     fun handleDisconnectedClient(ex: AsyncRequestNotUsableException, request: HttpServletRequest) {
-        log.debug("클라이언트가 연결을 끊었습니다: {} - {}", request.requestURI, ex.message)
+        log.debug("클라이언트가 연결을 끊었습니다: {} - {}", request.pathForLog, ex.message)
     }
 
     @ExceptionHandler(Exception::class)
@@ -313,6 +321,14 @@ class GlobalExceptionHandler(
         )
     }
     
+    // 오류는 늘 JSON 이다. 형식을 정하지 않으면 사진이나 SSE 를 받겠다는 요청(Accept)에 맞추다가 본문이 빠진다
+    private fun jsonError(status: HttpStatus): ResponseEntity.BodyBuilder =
+        ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON)
+
+    // 주소에 든 긴 값(초대 번호, 사진의 해시, 푸시 토큰)은 로그에 남기지 않는다. 파일 이름은 확장자의 점이 있어 그대로 남는다
+    private val HttpServletRequest.pathForLog: String
+        get() = requestURI.replace(LONG_PATH_VALUE, "***")
+
     // 거절한 까닭만 로그에 남긴다. 예외 메시지에는 사용자가 보낸 글(메모, 이름)이 섞여 있다
     private fun reasonsOf(fieldErrors: List<FieldError>): String = fieldErrors.joinToString { "${it.field}: ${it.message}" }
 
@@ -337,18 +353,18 @@ class GlobalExceptionHandler(
         )
         
         when (errorCode.httpStatus.value()) {
-            404 -> log.info("Not found: {}", request.requestURI)
-            401, 403 -> log.info("Access denied: {} - {}", request.requestURI, errorCode.name)
-            in 400..499 -> log.warn("Client error: {} - {}", request.requestURI, reasonOf(ex))
+            404 -> log.info("Not found: {}", request.pathForLog)
+            401, 403 -> log.info("Access denied: {} - {}", request.pathForLog, errorCode.name)
+            in 400..499 -> log.warn("Client error: {} - {}", request.pathForLog, reasonOf(ex))
             in 500..599 -> {
-                log.error("Server error: {} - {}", request.requestURI, ex.message, ex)
+                log.error("Server error: {} - {}", request.pathForLog, ex.message, ex)
 
                 // Discord 알림 전송 (prod 프로필에서만)
                 if (activeProfile == "prod") {
                     discordService.sendServerErrorNotification(
                         errorCode = errorCode.name,
                         message = errorResponse.message,
-                        path = request.requestURI,
+                        path = request.pathForLog,
                         timestamp = errorResponse.timestamp,
                         exception = ex
                     )
@@ -356,6 +372,11 @@ class GlobalExceptionHandler(
             }
         }
 
-        return ResponseEntity.status(errorCode.httpStatus).body(errorResponse)
+        return jsonError(errorCode.httpStatus).body(errorResponse)
+    }
+
+    companion object {
+        // API 이름은 소문자와 - 로만 짓는다. 길어도 대문자나 숫자가 없으면 이름이다
+        private val LONG_PATH_VALUE = Regex("(?<=/)(?=[^/]*[A-Z0-9])[A-Za-z0-9_:%-]{20,}(?=/|$)")
     }
 }

@@ -1,6 +1,7 @@
 package duit.server.domain.image.service
 
 import duit.server.application.security.SecurityUtil
+import duit.server.domain.common.extensions.sha256Hex
 import duit.server.domain.image.entity.PrivateImage
 import duit.server.domain.image.entity.PrivateImageId
 import duit.server.domain.image.repository.PrivateImageRepository
@@ -11,10 +12,8 @@ import org.springframework.data.domain.Limit
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.security.MessageDigest
 import java.time.Duration
 import java.time.LocalDateTime
-import java.util.HexFormat
 
 /** 올린 사람만 볼 수 있는 그림. 그림을 쓰는 값([duit.server.domain.sync.entity.SyncImageValue])보다 먼저 올린다 */
 @Service
@@ -35,7 +34,7 @@ class PrivateImageService(
         PrivateImage.requireValidHash(imageHash)
         require(content.size <= MAX_BYTES) { "그림은 ${MAX_BYTES / 1024}KB까지 올릴 수 있습니다" }
         require(ImageFormat.detect(content) == ImageFormat.WEBP) { "webp 그림만 올릴 수 있습니다" }
-        require(sha256(content) == imageHash) { "그림의 내용이 주소의 해시와 다릅니다" }
+        require(content.sha256Hex() == imageHash) { "그림의 내용이 주소의 해시와 다릅니다" }
 
         val userId = securityUtil.getCurrentUserId()
         val hasRoom = privateImageRepository.existsById(PrivateImageId(userId, imageHash)) ||
@@ -51,9 +50,6 @@ class PrivateImageService(
         return privateImageRepository.findUnused(before, syncDocumentStore.imageCollections, Limit.of(MAX_DELETIONS))
             .sumOf { privateImageRepository.deleteUnused(it, before) }
     }
-
-    private fun sha256(content: ByteArray): String =
-        HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content))
 
     companion object {
         const val MAX_BYTES = 200 * 1024

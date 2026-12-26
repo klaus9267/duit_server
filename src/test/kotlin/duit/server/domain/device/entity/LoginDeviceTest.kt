@@ -47,6 +47,18 @@ class LoginDeviceTest {
     }
 
     @Test
+    fun `로그아웃하면 이 기기의 일지도 잠긴다`() {
+        val device = device().apply { openDiary("diary-vault-id-0001") }
+        assertEquals("diary-vault-id-0001", device.diaryVaultId)
+
+        device.signOut(now)
+        assertNull(device.diaryVaultId)
+        // 다시 로그인해도 비밀번호를 넣기 전에는 열리지 않는다
+        device.signIn("iPhone", DevicePlatform.IPHONE, "1.8.0", nowSeconds + 60)
+        assertNull(device.diaryVaultId)
+    }
+
+    @Test
     fun `기기 이름은 줄바꿈과 남는 빈칸을 정리하고 40자까지만 쓴다`() {
         assertEquals("내 iPhone 📱", request(name = "  내\n\tiPhone 📱 ").displayName())
         assertEquals("가".repeat(40), request(name = "가".repeat(60)).displayName())

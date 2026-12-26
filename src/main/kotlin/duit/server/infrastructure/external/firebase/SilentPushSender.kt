@@ -11,8 +11,11 @@ enum class SilentPushType(val value: String) {
     /** 이 기기를 다른 기기에서 로그아웃시켰다 */
     DEVICE_SIGNED_OUT("device_signed_out"),
 
-    /** 다른 기기에서 바뀐 것이 있다. `POST /api/v1/sync` 로 받아 간다 */
+    /** 다른 기기에서 바뀐 것이 있다. `POST /api/v1/sync` 로 받아 간다. 일지를 열어 둔 기기는 `POST /api/v1/diary/sync` 도 부른다 */
     SYNC("sync"),
+
+    /** 다른 기기에서 이 기기의 일지를 잠갔다 */
+    DIARY_LOCKED("diary_locked"),
 }
 
 /**

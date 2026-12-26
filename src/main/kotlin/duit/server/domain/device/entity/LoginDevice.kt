@@ -1,6 +1,7 @@
 package duit.server.domain.device.entity
 
 import duit.server.application.security.DeviceSession
+import duit.server.domain.diary.entity.DiaryVault
 import duit.server.domain.user.entity.User
 import jakarta.persistence.*
 import org.hibernate.annotations.OnDelete
@@ -73,6 +74,11 @@ class LoginDevice(
     @Column(nullable = false)
     var updatedAt: LocalDateTime = LocalDateTime.now(),
 ) {
+    /** 이 기기에서 연 일지 ([DiaryVault.vaultId]). 지금 켜진 것과 같을 때만 열려 있다. 껐다 다시 켜면 ID 가 달라져 모든 기기에서 저절로 잠긴다 */
+    @Column(length = DiaryVault.ID_LENGTH)
+    var diaryVaultId: String? = null
+        protected set
+
     val session: DeviceSession
         get() = DeviceSession(deviceId = id!!, sessionNo = sessionNo)
 
@@ -93,6 +99,15 @@ class LoginDevice(
         signedIn = false
         signedOutAt = now
         sessionNo++
+        lockDiary()
+    }
+
+    fun openDiary(vaultId: String) {
+        diaryVaultId = vaultId
+    }
+
+    fun lockDiary() {
+        diaryVaultId = null
     }
 
     companion object {

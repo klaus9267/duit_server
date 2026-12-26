@@ -1,5 +1,6 @@
 package duit.server.application.exception
 
+import duit.server.domain.common.link.RandomTokens
 import duit.server.support.IntegrationTestSupport
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
@@ -8,8 +9,10 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 @ExtendWith(OutputCaptureExtension::class)
@@ -37,5 +40,29 @@ class RejectedRequestLogTest : IntegrationTestSupport() {
         }
 
         assertThat(output.all).contains("InvalidFormatException sentAt", "JsonParseException").doesNotContain("비밀글")
+    }
+
+    @Test
+    fun `주소에 든 긴 값은 남기지 않고, 앱에는 보낸 주소를 그대로 돌려준다`(output: CapturedOutput) {
+        val hash = "a1".repeat(32)
+
+        mockMvc.perform(get("/api/v1/my-images/$hash").header("Authorization", authHeader(1)))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.path").value("/api/v1/my-images/$hash"))
+
+        assertThat(output.all).contains("Not found: /api/v1/my-images/***").doesNotContain(hash)
+    }
+
+    @Test
+    fun `초대 번호도 남기지 않고, 이름이 긴 API 는 그대로 남긴다`(output: CapturedOutput) {
+        val token = RandomTokens.next()
+
+        listOf("wards/open/$token", "there-is-no-such-long-name").forEach {
+            mockMvc.perform(get("/api/v1/$it").header("Authorization", authHeader(1))).andExpect(status().isNotFound)
+        }
+
+        assertThat(output.all)
+            .contains("Not found: /api/v1/wards/open/***", "Not found: /api/v1/there-is-no-such-long-name")
+            .doesNotContain(token)
     }
 }

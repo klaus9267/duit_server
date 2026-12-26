@@ -46,4 +46,12 @@ class SecurityUtil {
     /** 지금 요청을 보낸 기기의 로그인 정보. 기기 정보를 보내지 않는 앱이거나 비로그인이면 null */
     fun getCurrentDeviceOrNull(): DeviceSession? =
         SecurityContextHolder.getContext().authentication?.details as? DeviceSession
+
+    /**
+     * 지금 요청을 보낸 기기의 로그인 정보. 기기마다 따로 다루는 기능에서 쓴다
+     *
+     * @throws IllegalStateException 기기 정보를 보내지 않는 앱으로 로그인했다 (409)
+     */
+    fun getCurrentDevice(): DeviceSession =
+        checkNotNull(getCurrentDeviceOrNull()) { "기기 정보 없이 로그인한 상태입니다. 다시 로그인해 주세요." }
 }

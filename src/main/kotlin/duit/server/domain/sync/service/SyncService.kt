@@ -16,9 +16,7 @@ class SyncService(
 
     fun sync(request: SyncRequest): SyncResponse {
         val userId = securityUtil.getCurrentUserId()
-        val deviceId = checkNotNull(securityUtil.getCurrentDeviceOrNull()) {
-            "기기 정보 없이 로그인한 상태입니다. 다시 로그인해 주세요."
-        }.deviceId
+        val deviceId = securityUtil.getCurrentDevice().deviceId
         require(request.changes.values.sumOf { it.size } <= MAX_CHANGES) { "한 번에 ${MAX_CHANGES}건까지 보낼 수 있습니다" }
 
         if (request.opened) loginDeviceService.markOpened(deviceId)

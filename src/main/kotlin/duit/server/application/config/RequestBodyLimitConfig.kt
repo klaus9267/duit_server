@@ -19,9 +19,16 @@ class RequestBodyLimitConfig {
     fun syncBodyLimit(): FilterRegistrationBean<RequestBodyLimitFilter> =
         FilterRegistrationBean(RequestBodyLimitFilter(SYNC_MAX_BYTES)).apply { addUrlPatterns("/api/v1/sync") }
 
+    @Bean
+    fun diaryBodyLimit(): FilterRegistrationBean<RequestBodyLimitFilter> =
+        FilterRegistrationBean(RequestBodyLimitFilter(DIARY_MAX_BYTES)).apply { addUrlPatterns("/api/v1/diary/*") }
+
     companion object {
         /** 한 번에 보낼 수 있는 1,000건이 가장 길 때보다 넉넉하다 */
         const val SYNC_MAX_BYTES = 2 * 1024 * 1024
+
+        /** 보통 길이의 일지 100장은 다 들어간다. 아주 긴 장이 많으면 앱이 나눠 보낸다 */
+        const val DIARY_MAX_BYTES = 4 * 1024 * 1024
     }
 }
 

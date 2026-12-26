@@ -79,6 +79,7 @@ private val eventHosts: MutableList<EventHost> = mutableListOf()
 - **잠글 행은 하나씩 `=` 로 찾는다**: `INSERT … SELECT … WHERE id IN (…)` 은 읽은 행도 잠그는데, 표가 작거나 통계가 늦으면 MySQL 이 표를 통째로 읽어 남이 막 넣은 행까지 기다린다. 색인 힌트로도 막히지 않는다. 여러 사람을 잠글 때는 번호 순서로 한 사람씩 (`PublicProfileRepository.lock`), 여러 행을 넣을 때는 값을 적어 한 문장으로 넣는다 (`FriendBatchRepository`)
 - **그사이 바뀌었는지를 시각으로 가리지 않는다**: 한꺼번에 온 요청은 `LocalDateTime.now()` 가 100만분의 1초까지 같을 때가 있다. 바뀔 때마다 하나씩 느는 수를 견준다 (`WardRosterFill.requestCount`, `SyncState.revision`)
 - **교착으로 되돌려진 트랜잭션은 한 번 더 한다** (`TransactionTemplate.executeRetryingDeadlock`): 탈퇴처럼 여러 테이블을 함께 지우는 일은 다른 요청과 잠그는 순서를 맞출 수 없다. 처음부터 다시 하므로 안에서는 DB 만 바꾸고, 푸시나 외부 호출은 `runAfterCommit` 으로 미룬다
+- **없을 수 있고 대신 만들어서도 안 되는 행**(끌 수 있는 일지)은 있는지를 앞선 트랜잭션에서 보고, 새 트랜잭션을 열어 첫 문장으로 잠근다. 그사이 지워졌을 수 있으니 잠금 조회의 결과가 없는 것도 다룬다 (`DiaryVaultAccess`)
 - 잠금과 동시 요청은 H2 가 아니라 `MySqlIntegrationTestSupport` 로 운영 스키마의 MySQL 에서 확인한다. 겹치는 요청은 셋 이상으로 시험한다 (둘로는 위의 교착이 드러나지 않는다)
 
 ### 불변/가변 프로퍼티
@@ -134,7 +135,7 @@ class Event(...) {
 | EventHost | event_hosts | X | 없음 (Event.replaceHosts 가 관리) | ManyToOne(Event, Host). `sort_order` = 주최 순서, UNIQUE(event_id, host_id) |
 | User | users | O (created, updated) | updateNickname(), updateSettings(), registerDeviceToken(), takeOverDeviceToken(), unregisterDeviceToken() | OneToMany(Bookmark, Alarm, UserDeviceToken), OneToOne(Admin) |
 | UserDeviceToken | user_device_tokens | O (created, updated) | markRegistered(), transferTo() | ManyToOne(User), ManyToOne(LoginDevice?, `ON DELETE SET NULL`) |
-| LoginDevice | login_devices | O (created, updated) | signIn(), signOut(), accepts() | ManyToOne(User, `ON DELETE CASCADE`). 로그인한 기기 (V25). `uk_login_devices_user_key`(user_id, device_key) = 앱이 설치될 때 만든 값으로 같은 기기를 알아본다. `session_no` = 토큰에 넣는 번호, 로그아웃하면 +1. `auth_time` = 이 기기가 쓴 소셜 로그인 시각(epoch 초). 로그아웃한 행도 남긴다. 규칙은 아래 "로그인한 기기" |
+| LoginDevice | login_devices | O (created, updated) | signIn(), signOut(), accepts(), openDiary(), lockDiary() | ManyToOne(User, `ON DELETE CASCADE`). 로그인한 기기 (V25). `uk_login_devices_user_key`(user_id, device_key) = 앱이 설치될 때 만든 값으로 같은 기기를 알아본다. `session_no` = 토큰에 넣는 번호, 로그아웃하면 +1. `auth_time` = 이 기기가 쓴 소셜 로그인 시각(epoch 초). `diary_vault_id` = 이 기기에서 연 잠근 일지, 지금 켜진 것(`diary_vaults.vault_id`)과 같을 때만 열려 있다. 로그아웃한 행도 남긴다. 규칙은 아래 "로그인한 기기" |
 | SyncState | sync_states | X | nextRevision() | OneToOne(User, `ON DELETE CASCADE`, PK 공유). 회원의 변경에 번호를 매기는 행 (V27). 쓰는 트랜잭션은 이 행을 가장 먼저 잠근다 |
 | SyncDocument | sync_documents | X (바꾼 시각은 `SyncStamp`) | 없음 | `SyncedRow` 상속. PK(user_id, collection, item_key). 서버가 읽지 않고 전해 주기만 하는 값 (V27). `image_hash` = 그 값이 쓰는 그림 (V30) |
 | DutyType | duty_types | X (〃) | 없음 | `SyncedRow` 상속. PK(user_id, type_id), `type_id` 는 대소문자 구분. 내용은 `DutyTypeDetail` (V28) |
@@ -157,6 +158,9 @@ class Event(...) {
 | WardJoinRequest | ward_join_requests | X (`requested_at` 직접 지정) | isWaiting(), requestAgain(), decline(), expel(), takeNotice() | ManyToOne(Ward), ManyToOne(User) 둘 다 `ON DELETE CASCADE`. 거두거나 거절해도 남아 알림이 되풀이되지 않게 한다. `guarded` 면 확인 없이 들어오는 병동이어도 확인을 거친다 |
 | WardRoster, WardRosterRow | ward_rosters, ward_roster_rows | X (`uploaded_at` 직접 지정) | typeOf(), dutyCount | 병동의 한 달 근무표와 사람마다의 줄. UNIQUE(ward_id, month_start). `types` 는 JSON, `duties` 는 1일부터의 종류 ID 를 쉼표로 이은 것. ManyToOne(User? `uploader`, `ON DELETE SET NULL`) |
 | WardRosterFill | ward_roster_fills | X | 없음 | 회원의 한 달 달력을 병동 근무표에 맞춰야 한다는 표시. PK(user_id, month_start). 다시 남길 때마다 request_count 가 오르고, 맞추면 지운다 (`WardRosterFiller`) |
+| DiaryVault | diary_vaults | O (created, updated) | nextRevision(), changeKeys() | OneToOne(User, `ON DELETE CASCADE`, PK 공유). "다른 기기에서도 보기" 를 켠 회원에게 하나 있는 잠근 일지. `vault_id` = 앱이 켤 때 만든 값, `password_*`·`recovery_*` = 비밀번호와 복구 코드로 감싼 열쇠. 쓰는 트랜잭션은 이 행을 가장 먼저 잠근다 (`DiaryVaultAccess`). 끄면 장·사진과 함께 지운다. 규칙은 `rules/duty-space.md` "잠근 일지" |
+| DiaryEntry | diary_entries | X (`saved_at` 직접 지정) | has(), rewrite(). 앱이 키를 정하므로 `Persistable`(isNew) | ManyToOne(User, `ON DELETE CASCADE`, PK 의 일부). PK(user_id, entry_id), `entry_id` 는 앱이 일지 열쇠로 만든 값이고 대소문자를 구분한다. `body` = 폰이 잠근 글. 서버는 풀 수 없고, 날짜나 역할을 담는 칸도 만들지 않는다. `version` = 이 장을 몇 번째 고친 것인지. 보낸 기기가 본 것과 다르면 덮어쓰지 않는다. 지운 장도 행을 남긴다 |
+| DiaryPhoto | diary_photos | X | 없음 | ManyToOne(User, `ON DELETE CASCADE`, PK 의 일부). PK(user_id, photo_hash) = 암호문의 SHA-256. 저장은 `DiaryPhotoRepository.upsert` 만 쓴다. 어느 `diary_entries.photo_hash` 도 가리키지 않으면 마지막으로 쓴 때(`last_used_at`)부터 7일 뒤에 지운다 |
 | Holiday | holidays | X | 없음 | 없음. PK = 날짜. V29 에 2025~2027년이 들어 있다 |
 | Host | hosts | **X (미구현)** | 없음 | OneToMany(EventHost). 행사 삭제·주최 교체 뒤 남은 행사와 구독이 없으면 삭제된다 (`HostService.deleteHostsWithoutEvents`) |
 | View | views | **X (미구현)** | 없음 | OneToOne(Event) |
@@ -273,6 +277,7 @@ class Event(...) {
 | WardRules | Ward.rules | 병동을 맡은 사람이 정하는 것: 들어올 때 확인하기, 누구나 근무표 올리기 |
 | WardInvite | Ward.invite | 지금 열리는 초대 하나: 여섯 글자 코드, 링크의 token, 끝나는 때. 바꾸면 전에 보낸 것은 열리지 않는다 |
 | VolunteerTraits | VolunteerProgram.traits, VolunteerPosting.traits | 자격 칩: `license_required`(면허 필요), `student_only`, `youth_only`, `nurse_preferred`, `student_welcome`, `patient_contact`. `allows(eligibility)` = 피드·구독의 간호학생만/간호사만/모두 필터 기준. 카드는 회차 값을 `combine` 한다 |
+| WrappedDiaryKey | DiaryVault.passwordKey, DiaryVault.recoveryKey | 비밀번호나 복구 코드로 감싼 일지 열쇠. 한 엔티티에 두 번 쓰므로 `@AttributeOverrides` 로 컬럼 이름을 나눈다 (`password_*`, `recovery_*`). 배열이 들어 있어 `equals` 를 직접 써서 내용으로 견준다 |
 
 ## 디바이스 토큰 엔티티 규칙
 
@@ -299,6 +304,7 @@ class Event(...) {
 - 같은 사람이 같은 기기로 다시 로그인하면 같은 행을 쓴다. 앱을 지웠다 깔면 새 기기다
 - 로그아웃하면 `session_no` 가 하나 올라가고, 그보다 작은 번호의 토큰은 받지 않는다. 요청마다 DB 를 보지 않도록 로그아웃한 기기의 번호를 메모리(`SignedOutDevices`)에 두고, 다른 서버에서 한 로그아웃은 `SignedOutDeviceLoader` 가 10초마다 읽어 온다. DB 가 안 되면 마지막으로 읽은 값으로 판단한다
 - 앱은 저장해 둔 소셜 로그인으로 스스로 다시 들어온다. 로그아웃한 기기는 그보다 뒤에 새로 한 소셜 로그인(`auth_time`)만 받는다. 꺼져 있던 기기가 한참 뒤에 켜질 수 있어 로그아웃한 행도 남긴다
+- 로그아웃하면 그 기기의 잠근 일지도 잠긴다 (`diary_vault_id` 를 비운다). 다시 로그인해도 비밀번호를 넣어야 열린다
 - 사용자당 로그인한 기기 20대, 로그아웃한 기기 50대까지. 넘으면 오래전에 연 기기부터 로그아웃시키고, 오래전에 로그아웃한 행부터 지운다 (새 기기가 로그인할 때 확인)
 
 ## Enum 목록
