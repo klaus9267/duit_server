@@ -36,8 +36,8 @@ object JobTraitReader {
     )
 
     fun read(posting: JobPosting, today: LocalDate): JobTraits {
-        val title = decodeEntities(posting.wantedTitle.text()).appTrim()
-        val duties = decodeEntities(posting.jobCont.text())
+        val title = JobText.decode(posting.wantedTitle.text()).appTrim()
+        val duties = JobText.decode(posting.jobCont.text())
         val careerText = posting.enterTpNm.text()
         val certificate = posting.certificate.text()
         val otherPreference = posting.etcPfCond.text()
@@ -83,20 +83,4 @@ object JobTraitReader {
     }
 
     private fun String?.text(): String = orEmpty().take(READ_LIMIT)
-
-    private val entity = Regex("&(?:#(\\d+)|#[xX]([0-9a-fA-F]+)|([a-zA-Z]+));")
-    private val named = mapOf("amp" to "&", "apos" to "'", "gt" to ">", "lt" to "<", "nbsp" to " ", "quot" to "\"")
-
-    private fun decodeEntities(text: String): String =
-        if ('&' !in text) {
-            text
-        } else {
-            entity.replace(text) { match ->
-                val code = match.group(1)?.toIntOrNull() ?: match.group(2)?.toIntOrNull(16)
-                when {
-                    code != null -> if (Character.isValidCodePoint(code)) String(Character.toChars(code)) else match.value
-                    else -> match.group(3)?.let { named[it] ?: named[it.lowercase()] } ?: match.value
-                }
-            }
-        }
 }

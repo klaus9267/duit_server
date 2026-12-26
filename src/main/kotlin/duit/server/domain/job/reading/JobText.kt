@@ -81,4 +81,21 @@ internal object JobText {
         val lines = text.replace('\r', '\n').split('\n').filter { it.appTrim().isNotEmpty() }
         return lines.size > 1 && text.length > 160 || lines.size > 8
     }
+
+    private val entity = Regex("&(?:#(\\d+)|#[xX]([0-9a-fA-F]+)|([a-zA-Z]+));")
+    private val named = mapOf("amp" to "&", "apos" to "'", "gt" to ">", "lt" to "<", "nbsp" to " ", "quot" to "\"")
+
+    /** 글에 남은 `&amp;`, `&#40;` 같은 표기를 글자로 바꾼다 */
+    fun decode(text: String): String =
+        if ('&' !in text) {
+            text
+        } else {
+            entity.replace(text) { match ->
+                val code = match.group(1)?.toIntOrNull() ?: match.group(2)?.toIntOrNull(16)
+                when {
+                    code != null -> if (Character.isValidCodePoint(code)) String(Character.toChars(code)) else match.value
+                    else -> match.group(3)?.let { named[it] ?: named[it.lowercase()] } ?: match.value
+                }
+            }
+        }
 }
