@@ -100,7 +100,7 @@ class AlarmController(
     }
 
     @PostMapping("/test/custom2")
-    @Operation(summary = "행사 푸시 알림 테스트", description = "특정 행사에 대한 푸시 알림을 전송합니다")
+    @Operation(summary = "행사 푸시 알림 테스트", description = "특정 행사의 시작 알림을 전송합니다. alarmType 은 EVENT_START 만 받습니다")
     @RequireAuth
     @ResponseStatus(HttpStatus.OK)
     fun sendCustomTestNotification2(

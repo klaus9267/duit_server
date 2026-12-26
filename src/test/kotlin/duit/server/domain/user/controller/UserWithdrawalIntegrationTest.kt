@@ -5,6 +5,7 @@ import com.google.api.core.ApiFutures
 import com.google.firebase.auth.FirebaseAuth
 import com.zaxxer.hikari.HikariDataSource
 import duit.server.domain.assistant.entity.AssistantThread
+import duit.server.domain.deadline.entity.DeadlineAlarmSettings
 import duit.server.domain.device.entity.DevicePlatform
 import duit.server.domain.device.entity.LoginDevice
 import duit.server.domain.event.entity.Event
@@ -83,6 +84,16 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
                 Subscription(user = member, type = SubscriptionType.JOB_KEYWORD, keyword = "간호사"),
                 AssistantThread(user = member),
                 loginDevice,
+                DeadlineAlarmSettings(
+                    user = member,
+                    weekBefore = true,
+                    threeDaysBefore = true,
+                    dayBefore = true,
+                    sameDay = true,
+                    alarmHour = 9,
+                    applicationStart = true,
+                    postingChanged = true,
+                ),
             ).forEach(entityManager::persist)
             member.deviceTokens.single().loginDevice = loginDevice
         }
@@ -206,7 +217,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
         private const val UID = "withdraw-uid"
         private val OWNED_ENTITIES = listOf(
             "Admin", "Bookmark", "Alarm", "UserDeviceToken", "JobBookmark", "CompanyBookmark", "Subscription", "AssistantThread",
-            "LoginDevice",
+            "LoginDevice", "DeadlineAlarmSettings",
         )
     }
 }

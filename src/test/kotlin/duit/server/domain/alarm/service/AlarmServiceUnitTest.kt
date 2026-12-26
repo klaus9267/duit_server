@@ -318,38 +318,14 @@ class AlarmServiceUnitTest {
         }
 
         @Test
-        @DisplayName("RECRUITMENT_START: 제목에 '모집' 포함, 본문에 행사명과 모집 시작 시각 포함")
-        fun `RECRUITMENT_START FCM 내용 검증`() {
-            alarmService.createAlarms(AlarmType.RECRUITMENT_START, 10L)
+        @DisplayName("모집 시작·마감은 마감 알림이 만들므로 받지 않는다")
+        fun `행사 시작 외 종류는 거절한다`() {
+            listOf(AlarmType.RECRUITMENT_START, AlarmType.RECRUITMENT_END).forEach { type ->
+                assertThrows<IllegalArgumentException> { alarmService.createAlarms(type, 10L) }
+            }
 
-            val titleSlot = slot<String>()
-            val bodySlot = slot<String>()
-            val dataSlot = slot<Map<String, String>>()
-            verify { fcmService.sendAlarms(any(), capture(titleSlot), capture(bodySlot), capture(dataSlot)) }
-
-            assertTrue(titleSlot.captured.contains("모집"))
-            assertTrue(titleSlot.captured.contains("시작"))
-            assertTrue(bodySlot.captured.contains(event.title))
-            assertTrue(bodySlot.captured.contains("${event.recruitmentStartAt!!.hour}시"))
-            assertEquals("recruitment_start", dataSlot.captured["type"])
-            assertEquals(event.id.toString(), dataSlot.captured["eventId"])
-        }
-
-        @Test
-        @DisplayName("RECRUITMENT_END: 제목에 '마감' 포함, 본문에 행사명과 모집 마감 시각 포함")
-        fun `RECRUITMENT_END FCM 내용 검증`() {
-            alarmService.createAlarms(AlarmType.RECRUITMENT_END, 10L)
-
-            val titleSlot = slot<String>()
-            val bodySlot = slot<String>()
-            val dataSlot = slot<Map<String, String>>()
-            verify { fcmService.sendAlarms(any(), capture(titleSlot), capture(bodySlot), capture(dataSlot)) }
-
-            assertTrue(titleSlot.captured.contains("마감"))
-            assertTrue(bodySlot.captured.contains(event.title))
-            assertTrue(bodySlot.captured.contains("${event.recruitmentEndAt!!.hour}시"))
-            assertEquals("recruitment_end", dataSlot.captured["type"])
-            assertEquals(event.id.toString(), dataSlot.captured["eventId"])
+            verify(exactly = 0) { alarmRepository.save(any<Alarm>()) }
+            verify(exactly = 0) { fcmService.sendAlarms(any(), any(), any(), any()) }
         }
     }
 }

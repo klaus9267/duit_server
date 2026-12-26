@@ -197,22 +197,6 @@ class VolunteerNotificationIntegrationTest : IntegrationTestSupport() {
     @DisplayName("북마크 알림")
     inner class Bookmarks {
         @Test
-        fun `내일 마감하는 북마크 카드는 아침에 한 번 알린다`() {
-            val nurse = user("nurse")
-            val program = publish(v1365("1", recruitEnd = TODAY.plusDays(1)))
-            entityManager.persist(VolunteerBookmark(user = entityManager.find(User::class.java, nurse.id), program = entityManager.find(VolunteerProgram::class.java, program.id)))
-            entityManager.flush()
-
-            assertThat(notifications.remindClosingBookmarks(TODAY, now)).isEqualTo(1)
-            entityManager.flush()
-            assertThat(notifications.remindClosingBookmarks(TODAY, now.plusMinutes(5))).isZero()
-            entityManager.flush()
-            entityManager.clear()
-
-            assertThat(alarmsOf(nurse).map { it.type }).containsExactly(AlarmType.VOLUNTEER_RECRUITMENT_END)
-        }
-
-        @Test
         fun `마감했다 다시 열린 카드 — 북마크한 사람에게 알리고 구독 알람은 다시 올린다`() {
             val nurse = user("nurse")
             subscribe(nurse, SubscriptionType.VOLUNTEER_KEYWORD, keyword = "식사보조")

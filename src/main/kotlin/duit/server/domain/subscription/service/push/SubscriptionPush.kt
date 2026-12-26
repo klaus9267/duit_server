@@ -67,13 +67,12 @@ object SubscriptionPushComposer {
     }
 
     /** 보여 줄 글을 남기지 않은 알람 */
-    private fun unwrittenText(alarm: Alarm): Pair<String, String> = when (alarm.type) {
-        AlarmType.VOLUNTEER_RECRUITMENT_END -> "북마크한 봉사, 내일 모집 마감 ⏰" to
-            "${volunteer(alarm).organization.name} · ${volunteer(alarm).title}"
-        AlarmType.VOLUNTEER_RECRUITMENT_START -> "북마크한 봉사 모집이 다시 열렸어요 🔔" to
-            "${volunteer(alarm).organization.name} · ${volunteer(alarm).title}"
-        else -> "북마크한 소식이 있어요" to headline(alarm)
-    }
+    private fun unwrittenText(alarm: Alarm): Pair<String, String> =
+        if (alarm.type == AlarmType.VOLUNTEER_RECRUITMENT_START) {
+            "북마크한 봉사 모집이 다시 열렸어요 🔔" to "${volunteer(alarm).organization.name} · ${volunteer(alarm).title}"
+        } else {
+            "북마크한 소식이 있어요" to headline(alarm)
+        }
 
     /** 알람 한 건의 푸시 데이터 (앱이 탭했을 때 열 대상) */
     fun targetData(alarm: Alarm, subscriptionId: Long? = null): Map<String, String> = targetData(

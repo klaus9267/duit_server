@@ -17,7 +17,7 @@ import java.util.Base64
 
 /**
  * 봉사 카드 북마크. DU-IT 행사 카드도 행사 북마크가 아니라 이 북마크를 쓴다 (봉사 피드의 북마크는 한 가지).
- * 북마크한 카드는 마감 하루 전과 다시 열릴 때 알린다 ([VolunteerNotificationService]).
+ * 북마크한 카드는 모집 시작·마감 때([duit.server.domain.deadline.service.DeadlineAlarmService])와 다시 열릴 때([VolunteerNotificationService]) 알린다.
  */
 @Service
 @Transactional(readOnly = true)

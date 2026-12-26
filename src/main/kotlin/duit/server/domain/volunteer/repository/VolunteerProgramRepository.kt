@@ -6,7 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
-import java.time.LocalDate
 import java.time.LocalDateTime
 
 interface VolunteerProgramRepository : JpaRepository<VolunteerProgram, Long>, VolunteerProgramRepositoryCustom {
@@ -45,8 +44,4 @@ interface VolunteerProgramRepository : JpaRepository<VolunteerProgram, Long>, Vo
     fun markAllAlerted(@Param("now") now: LocalDateTime): Int
 
     fun countByListedTrue(): Long
-
-    /** 북마크 마감 알림: 마감일이 [date] 인 모집 중 카드 */
-    @Query("SELECT p.id FROM VolunteerProgram p WHERE p.status = duit.server.domain.volunteer.entity.VolunteerStatus.OPEN AND p.recruitEndDate = :date")
-    fun findOpenIdsClosingOn(@Param("date") date: LocalDate): List<Long>
 }

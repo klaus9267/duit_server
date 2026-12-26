@@ -1,9 +1,12 @@
 package duit.server.domain.deadline.support
 
+import duit.server.domain.deadline.entity.DeadlineAlarmPreference
+import duit.server.domain.deadline.entity.DeadlineAlarmSettings
 import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
 import duit.server.domain.host.entity.Host
+import duit.server.domain.user.entity.User
 import duit.server.domain.volunteer.entity.VolunteerCategory
 import duit.server.domain.volunteer.entity.VolunteerOrganization
 import duit.server.domain.volunteer.entity.VolunteerPosting
@@ -19,6 +22,23 @@ import java.time.ZoneId
 object DeadlineFixtures {
 
     fun clockAt(now: LocalDateTime): Clock = ZoneId.systemDefault().let { Clock.fixed(now.atZone(it).toInstant(), it) }
+
+    fun settings(
+        user: User,
+        daysBefore: Set<Int> = DeadlineAlarmPreference.DEFAULT.daysBefore,
+        hour: Int = DeadlineAlarmPreference.DEFAULT.hour,
+        applicationStart: Boolean = true,
+        postingChanged: Boolean = true,
+    ) = DeadlineAlarmSettings(
+        user = user,
+        weekBefore = 7 in daysBefore,
+        threeDaysBefore = 3 in daysBefore,
+        dayBefore = 1 in daysBefore,
+        sameDay = 0 in daysBefore,
+        alarmHour = hour,
+        applicationStart = applicationStart,
+        postingChanged = postingChanged,
+    )
 
     /** 승인되어 모집 중인 행사 */
     fun openEvent(
