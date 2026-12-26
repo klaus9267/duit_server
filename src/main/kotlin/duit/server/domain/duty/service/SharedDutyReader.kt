@@ -38,7 +38,8 @@ class SharedDutyReader(
         return ownerIds.associateWith { statusOf(duties[it].orEmpty(), today, now.get(ChronoField.MINUTE_OF_DAY)) }
     }
 
-    private fun share(duties: Map<LocalDate, DutyTypeDetail>, shares: DutySharing, from: LocalDate, to: LocalDate): SharedDuties {
+    /** 이미 읽은 근무를 남에게 보여 줄 모양으로 바꾼다 */
+    fun share(duties: Map<LocalDate, DutyTypeDetail>, shares: DutySharing, from: LocalDate, to: LocalDate): SharedDuties {
         if (duties.isEmpty() || from > to) return SharedDuties()
         val days = from.datesUntil(to.plusDays(1)).toList()
         val sleeps = days.mapNotNull { date -> sleepOn(date, duties)?.let { date to it } }.toMap()

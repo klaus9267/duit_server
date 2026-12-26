@@ -23,6 +23,11 @@ class DutyDay(
     var detail: DutyDayDetail = DutyDayDetail(),
 ) : SyncedRow<DutyDayId>(user) {
 
+    /** 병동 근무표에 적힌 내 근무. [DutyDayDetail.typeId] 와 같으면 근무표를 따르는 날이고, 다르면 내가 따로 고친 날이다 */
+    @Column(length = DutyType.ID_LENGTH)
+    var rosterTypeId: String? = null
+        protected set
+
     val date: LocalDate
         get() = id.dutyDate
 
@@ -33,6 +38,15 @@ class DutyDay(
         get() = date.toString()
 
     override fun getId(): DutyDayId = id
+
+    /** 병동 근무표를 옮긴다. 내가 따로 고친 날은 고친 그대로 둔다. @return 달력의 근무가 바뀌었는지 */
+    fun followRoster(typeId: String?): Boolean {
+        val following = detail.typeId == rosterTypeId
+        rosterTypeId = typeId
+        if (!following || detail.typeId == typeId) return false
+        detail = detail.copy(typeId = typeId)
+        return true
+    }
 
     companion object {
         const val COLLECTION = "dutyDays"

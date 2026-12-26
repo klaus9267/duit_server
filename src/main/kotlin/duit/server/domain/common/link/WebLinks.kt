@@ -14,6 +14,8 @@ class WebLinks(
 
     fun friendRoom(token: String): String = "$baseUrl/r/$token"
 
+    fun ward(token: String): String = "$baseUrl/w/$token"
+
     /** 쉬는 날만 보는 링크. 폰에 듀잇이 있어도 웹에서 연다 */
     fun daysOff(token: String): String = "$baseUrl/o/$token"
 

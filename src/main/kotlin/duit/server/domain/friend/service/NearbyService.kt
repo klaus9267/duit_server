@@ -45,6 +45,7 @@ class NearbyService(
     private val peopleTransaction: PeopleTransaction,
     private val publicProfileService: PublicProfileService,
     private val dutySpaceRoleReader: DutySpaceRoleReader,
+    private val colleagueReader: ColleagueReader,
     private val securityUtil: SecurityUtil,
 ) {
 
@@ -112,6 +113,7 @@ class NearbyService(
         val ids = people.map { it.userId }
         val names = publicProfileService.namesOf(ids)
         val roles = dutySpaceRoleReader.read(ids)
+        val wardNames = colleagueReader.readWardNames(userId, ids)
         val friendIds = friendshipRepository.findAllTo(userId, ids).associate { it.otherId to it.friendId }
         val (byMe, toMe) = nearbyPressRepository.findAllAround(userId, since = now - PRESS_LIFETIME).partition { it.userId == userId }
         val pressedByMe = byMe.mapTo(HashSet()) { it.targetId }
@@ -122,6 +124,7 @@ class NearbyService(
                 code = if (person.code in codes) person.code else person.previousCode ?: person.code,
                 name = names[person.userId] ?: return@mapNotNull null,
                 role = roles[person.userId],
+                wardName = wardNames[person.userId],
                 pressedByMe = person.userId in pressedByMe,
                 pressedMe = person.userId in pressedMe,
                 friendId = friendIds[person.userId],

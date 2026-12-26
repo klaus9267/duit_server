@@ -127,6 +127,11 @@ api:
     search-key: ${JUSO_SEARCH_KEY:}
     coord-key: ${JUSO_COORD_KEY:}
 
+# 병동 근무표에 적힌 이름이 같은 사람인지 알아보는 비밀 값 (rules/ward.md). 비어 있으면 근무표를 올릴 수 없다.
+# 한 번 정하면 바꾸지 않는다. 바꾸면 이미 올린 근무표의 사람을 알아보지 못한다
+ward:
+  name-key: ${WARD_NAME_KEY:}
+
 # AI 비서 (rules/assistant.md). 키가 없거나 enabled=false 면 상태 API 가 "지금은 처리할 수 없어요" 로 답하고 질문을 받지 않는다
 assistant:
   enabled: ${ASSISTANT_ENABLED:false}
