@@ -63,7 +63,7 @@ api/v{version}/{resource}
 | ViewController | `api/v1/views` | v1 | 1 | 없음 (공개) |
 | EventTypeController | `api/v1/event-types` | v1 | 1 | 없음 (공개) |
 | AdminEventTypeController | `api/v1/admin/event-types` | v1 | 5 | 관리자·API 키 |
-| AssistantController | `api/v1/assistant` | v1 | 15 | 전부 (질문·다시 붙기·실시간 알림은 SSE) |
+| AssistantController | `api/v1/assistant` | v1 | 17 | 전부 (질문·다시 붙기·실시간 알림은 SSE) |
 | AdminAssistantController | `api/v1/admin/assistant` | v1 | 2 | 관리자·API 키 |
 | PlusController | `api/v1/plus` | v1 | 3 | `plans` 만 공개 |
 | StoreNotificationController | `api/v1/webhooks/app-store`, `/google-play` | v1 | 2 | 없음 (공개, 앱은 부르지 않는다) |
@@ -638,7 +638,8 @@ fun createEvent(
 - `POST /api/v1/assistant/messages` 와 `GET .../turns/{turnId}/stream` 은 `text/event-stream`. **받을 수 없어도 200** 이고 `error` 이벤트 하나(`{code, message, retryAfterSeconds}`)로 알린다 — 앱은 `message` 를 그대로 보여 준다. 응답 헤더 `Cache-Control: no-cache`, `X-Accel-Buffering: no`
 - SSE 의 비동기 디스패치는 `SecurityConfig` 에서 `DispatcherType.ASYNC` 를 열어 둔다 (인증은 첫 요청에서 끝났다)
 - 같은 `clientMessageId` 로 다시 보내면 새로 묻지 않고 그 차례에 붙는다. 남의 차례·기억·버튼은 모두 404 (있는지도 알려 주지 않는다)
-- 버튼 실행 `POST /api/v1/assistant/actions/{actionId}` 는 한 번만 성공한다 (`alreadyHandled`)
+- 버튼 실행 `POST /api/v1/assistant/actions/{actionId}` 는 한 번만 성공한다 (`alreadyHandled`). `resendQuestion: true` 면 그 차례의 질문을 같은 `clientMessageId` 로 다시 보내 답을 잇는다
+- 대화 지우기 `DELETE /api/v1/assistant/messages`(204, 답하는 중이면 409), 근무표 읽기 `PUT /api/v1/assistant/duty-access` `{allowed}`(204, 지금 값은 `status` 의 `dutyAccess`)
 - 위젯 입력 `PUT /api/v1/assistant/turns/{turnId}/widgets/{widgetId}/inputs` 는 위젯 하나의 값을 통째로 바꾸고 `{turnId, widgetId, revision, updatedAt}` 를 돌려준다 (200). 같은 값이면 revision 그대로
-- 실시간 알림 `GET /api/v1/assistant/events` 는 `text/event-stream` (`hello` → `turn`·`widget_inputs`, 15초 ping, 30분 뒤 닫힘). 헤더는 위 SSE 와 같다
+- 실시간 알림 `GET /api/v1/assistant/events` 는 `text/event-stream` (`hello` → `turn`·`widget_inputs`·`history_changed`, 15초 ping, 30분 뒤 닫힘). 헤더는 위 SSE 와 같다
 - 관리자: `GET /api/v1/admin/assistant/usage?from&to`(최대 92일), `PUT /api/v1/admin/assistant/control` `{paused, pauseMessage, clearProviderBlock}` — 멈추면 사용자에게 `pauseMessage` 가 보인다
