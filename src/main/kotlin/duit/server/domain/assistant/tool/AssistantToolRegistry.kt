@@ -135,6 +135,7 @@ class AssistantToolRegistry(
             "get_my_bookmarks", "update_bookmarks", "get_my_subscriptions", "subscribe", "unsubscribe", "get_my_calendar",
             "remember", "forget", "search_conversation",
             "render_widget", "run_script",
+            "decline_answer",
         )
     }
 }

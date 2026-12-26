@@ -50,11 +50,15 @@ interface ToolTurnOutput {
     /** 위젯 버튼이 서버에서 할 일을 등록하고 버튼 ID 를 받는다 */
     fun mintAction(spec: ServerActionSpec): String
 
+    /** 이 질문을 사용자의 하루 횟수에서 뺀다 */
+    fun leaveUncounted()
+
     companion object {
         val NONE = object : ToolTurnOutput {
             override fun emitWidget(widget: ObjectNode, fallbackText: String) = Unit
             override fun emitConfirmation(text: String, actions: List<ConfirmAction>) = Unit
             override fun mintAction(spec: ServerActionSpec): String = throw ToolFailure("이 자리에서는 버튼을 만들 수 없습니다")
+            override fun leaveUncounted() = Unit
         }
     }
 }

@@ -27,6 +27,10 @@ class AssistantDailyBudget(
     @Column(name = "cost_micros", nullable = false)
     var costMicros: Long = 0,
 
+    /** [costMicros] 가운데 듀잇 플러스가 쓴 비용. 서비스 전체 상한에는 세지 않는다 */
+    @Column(name = "plus_cost_micros", nullable = false)
+    var plusCostMicros: Long = 0,
+
     @Column(name = "prompt_tokens", nullable = false)
     var promptTokens: Long = 0,
 
