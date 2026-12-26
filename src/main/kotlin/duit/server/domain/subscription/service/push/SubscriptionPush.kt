@@ -34,8 +34,8 @@ object SubscriptionPushComposer {
                 "새 ${label ?: "구독 유형"} 행사가 등록됐어요: ${eventTitle(alarm)}"
             AlarmType.JOB_SUBSCRIPTION_KEYWORD -> "구독한 키워드의 새 채용공고 🔔" to
                 "${keywordPhrase(label)} 새 채용공고: ${jobTitle(alarm)}"
-            AlarmType.JOB_SUBSCRIPTION_COMPANY -> "구독한 회사의 새 채용공고 🔔" to
-                "${label ?: alarm.jobPosting?.company?.corpNm ?: "구독 회사"}에서 새 채용공고를 올렸어요: ${jobTitle(alarm)}"
+            AlarmType.JOB_SUBSCRIPTION_COMPANY -> "구독한 곳의 새 채용공고 🔔" to
+                "${label ?: alarm.jobPosting?.company?.corpNm ?: "구독한 곳"}에서 새 채용공고를 올렸어요: ${jobTitle(alarm)}"
             AlarmType.VOLUNTEER_SUBSCRIPTION_ORGANIZATION -> "구독한 기관의 봉사 모집 🔔" to
                 "${label ?: volunteer(alarm).organization.name}에서 봉사자를 모집해요: ${volunteer(alarm).title}"
             AlarmType.VOLUNTEER_SUBSCRIPTION_KEYWORD -> "구독한 키워드의 봉사 모집 🔔" to
