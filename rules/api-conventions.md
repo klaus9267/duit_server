@@ -431,6 +431,7 @@ fun createEvent(
 ```
 - 클래스 단위 검증(`@ValidDateRange` 등) 위반도 `fieldErrors` 에 담는다. 이때 `field` 는 요청 객체 이름(`eventCreateRequest`), `rejectedValue` 는 null (2026-12-05 전에는 빠져서 거절 사유가 응답에 없었다)
 - 오류 본문은 요청의 `Accept` 와 상관없이 늘 `application/json` 이다 (2026-12-27~). 그림이나 SSE 를 받겠다고 한 요청도 같다. 오류 응답은 `GlobalExceptionHandler.jsonError` 로 만든다
+- 로그와 Discord 알림에 적는 주소에서는 대문자나 숫자가 든 20자 이상의 값(초대 번호, 사진의 해시, 푸시 토큰)을 `***` 로 바꾼다. 응답의 `path` 는 보낸 주소 그대로다. API 이름은 소문자와 `-` 로만 지어 길어도 남는다
 
 ### ErrorCode 매핑
 
