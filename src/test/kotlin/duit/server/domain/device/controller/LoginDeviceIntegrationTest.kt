@@ -4,6 +4,7 @@ import com.ninjasquad.springmockk.MockkBean
 import com.ninjasquad.springmockk.SpykBean
 import duit.server.domain.auth.dto.FirebaseTokenClaims
 import duit.server.domain.device.service.LoginDeviceService
+import duit.server.domain.diary.DiaryApi
 import duit.server.domain.user.repository.UserDeviceTokenRepository
 import duit.server.domain.user.repository.UserRepository
 import duit.server.infrastructure.external.firebase.FCMService
@@ -278,6 +279,69 @@ class LoginDeviceIntegrationTest : IntegrationTestSupport() {
             signOut(other, phone.deviceId).andExpect(status().isNotFound)
             me(phone).andExpect(status().isOk)
         }
+    }
+
+    @Nested
+    @DisplayName("기기에서 연 일지")
+    inner class OpenDiary {
+
+        @Test
+        fun `켜지 않았으면 모두 잠겨 있고, 켜면 연 기기만 열려 있다고 나온다`() {
+            val phone = signIn(PHONE)
+            val tablet = signIn(TABLET)
+            devices(phone).andExpect(jsonPath("$[*].diaryOpen", contains(false, false)))
+
+            diaryOf(phone).turnOn().andExpect(status().isCreated)
+
+            devices(phone).andExpect(jsonPath("$[*].diaryOpen", contains(true, false)))
+            devices(tablet).andExpect(jsonPath("$[*].diaryOpen", contains(false, true)))
+        }
+
+        @Test
+        fun `다른 기기의 일지를 잠그면 그 기기에만 한 번 조용히 알린다`() {
+            val phone = signIn(PHONE)
+            val tablet = signIn(TABLET)
+            registerPushToken(phone, "phone-token")
+            registerPushToken(tablet, "tablet-token")
+            diaryOf(phone).turnOn().andExpect(status().isCreated)
+            diaryOf(tablet).open().andExpect(status().isNoContent)
+
+            repeat(2) { diaryOf(phone).lock(tablet.deviceId).andExpect(status().isNoContent) }
+
+            verify(timeout = 3_000, exactly = 1) { fcmService.sendSilently(listOf("tablet-token"), SilentPushType.DIARY_LOCKED) }
+            devices(phone).andExpect(jsonPath("$[*].diaryOpen", contains(true, false)))
+        }
+
+        @Test
+        fun `지금 기기의 일지를 잠그면 푸시를 보내지 않는다`() {
+            val phone = signIn(PHONE)
+            registerPushToken(phone, "phone-token")
+            diaryOf(phone).turnOn().andExpect(status().isCreated)
+
+            diaryOf(phone).lock(phone.deviceId).andExpect(status().isNoContent)
+
+            devices(phone).andExpect(jsonPath("$[*].diaryOpen", contains(false)))
+            verify(exactly = 0) { fcmService.sendSilently(any(), any()) }
+        }
+
+        @Test
+        fun `로그아웃시킨 기기는 다시 로그인해도 비밀번호를 넣기 전까지 잠겨 있다`() {
+            val phone = signIn(PHONE)
+            val before = signIn(TABLET)
+            diaryOf(phone).turnOn().andExpect(status().isCreated)
+            diaryOf(before).open().andExpect(status().isNoContent)
+            signOut(phone, before.deviceId).andExpect(status().isNoContent)
+
+            val after = signIn(TABLET, authTime = Instant.now().epochSecond + 5)
+
+            assertThat(after.deviceId).isEqualTo(before.deviceId)
+            devices(after).andExpect(jsonPath("$[*].diaryOpen", contains(false, true)))
+            diaryOf(after).requestSync().andExpect(status().isConflict).andExpect(jsonPath("$.code").value("DIARY_LOCKED"))
+            diaryOf(after).open().andExpect(status().isNoContent)
+            diaryOf(after).requestSync().andExpect(status().isOk)
+        }
+
+        private fun diaryOf(session: Session) = DiaryApi(mockMvc, objectMapper, session.bearer, vaultId = "diary-vault-id-0001")
     }
 
     @Nested

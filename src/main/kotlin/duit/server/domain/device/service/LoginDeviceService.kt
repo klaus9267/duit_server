@@ -11,6 +11,7 @@ import duit.server.domain.device.dto.LoginDeviceResponse
 import duit.server.domain.device.entity.LoginDevice
 import duit.server.domain.device.repository.LoginDeviceRepository
 import duit.server.domain.device.repository.SignedOutDeviceRow
+import duit.server.domain.diary.repository.DiaryVaultRepository
 import duit.server.domain.user.repository.UserDeviceTokenRepository
 import duit.server.infrastructure.external.firebase.SilentPushSender
 import duit.server.infrastructure.external.firebase.SilentPushType
@@ -25,6 +26,7 @@ import java.time.LocalDateTime
 class LoginDeviceService(
     private val loginDeviceRepository: LoginDeviceRepository,
     private val userDeviceTokenRepository: UserDeviceTokenRepository,
+    private val diaryVaultRepository: DiaryVaultRepository,
     private val signedOutDevices: SignedOutDevices,
     private val silentPushSender: SilentPushSender,
     private val securityUtil: SecurityUtil,
@@ -32,9 +34,11 @@ class LoginDeviceService(
 
     /** 지금 로그인해 있는 내 기기. 지금 기기가 맨 앞, 나머지는 최근에 연 순서 */
     fun getDevices(): List<LoginDeviceResponse> {
+        val userId = securityUtil.getCurrentUserId()
         val currentDeviceId = securityUtil.getCurrentDeviceOrNull()?.deviceId
-        return loginDeviceRepository.findAllByUserIdAndSignedInTrue(securityUtil.getCurrentUserId())
-            .map { LoginDeviceResponse.from(it, currentDeviceId) }
+        val vaultId = diaryVaultRepository.findVaultId(userId)
+        return loginDeviceRepository.findAllByUserIdAndSignedInTrue(userId)
+            .map { LoginDeviceResponse.from(it, currentDeviceId, vaultId) }
             .sortedWith(compareByDescending<LoginDeviceResponse> { it.current }.thenByDescending { it.openedAt })
     }
 
@@ -79,10 +83,7 @@ class LoginDeviceService(
     /** 내 기기를 로그아웃시킨다. 그 기기의 토큰은 바로 쓸 수 없게 되고 푸시도 가지 않는다. 이미 로그아웃한 기기면 그대로 끝낸다 */
     @Transactional
     fun signOut(deviceId: Long) {
-        if (!loginDeviceRepository.existsByIdAndUserId(deviceId, securityUtil.getCurrentUserId())) {
-            throw EntityNotFoundException("기기를 찾을 수 없습니다")
-        }
-        loginDeviceRepository.findForUpdateById(deviceId)?.let { signOut(it, LocalDateTime.now()) }
+        findMineForUpdate(deviceId)?.let { signOut(it, LocalDateTime.now()) }
     }
 
     @Transactional
@@ -93,10 +94,22 @@ class LoginDeviceService(
      * 기기 정보를 보내지 않는 앱이면 null, 그사이 로그아웃했으면 401
      */
     @Transactional
-    fun lockCurrentDeviceOrNull(): LoginDevice? {
-        val deviceId = securityUtil.getCurrentDeviceOrNull()?.deviceId ?: return null
-        return loginDeviceRepository.findForUpdateById(deviceId)?.takeIf { it.signedIn }
-            ?: throw ApiException(ErrorCode.DEVICE_SIGNED_OUT)
+    fun lockCurrentDeviceOrNull(): LoginDevice? = securityUtil.getCurrentDeviceOrNull()?.let { lockSignedIn(it.deviceId) }
+
+    /** [deviceId] 기기에서 잠근 일지를 열었다. 그사이 로그아웃했으면 401 */
+    @Transactional
+    fun openDiary(deviceId: Long, vaultId: String) = lockSignedIn(deviceId).openDiary(vaultId)
+
+    /** 내 기기의 일지를 잠근다. 그 기기는 비밀번호를 다시 넣어야 일지를 받을 수 있다. 이미 잠겨 있으면 그대로 끝낸다 */
+    @Transactional
+    fun lockDiary(deviceId: Long) {
+        val currentDeviceId = securityUtil.getCurrentDevice().deviceId
+        val device = findMineForUpdate(deviceId)?.takeIf { it.diaryVaultId != null } ?: return
+        device.lockDiary()
+        // 켜져 있는 다른 기기는 다음 요청을 기다리지 않고 바로 일지를 가린다
+        if (deviceId != currentDeviceId) {
+            silentPushSender.sendAfterCommit(userDeviceTokenRepository.findTokensByLoginDeviceId(deviceId), SilentPushType.DIARY_LOCKED)
+        }
     }
 
     /** 사람이 앱을 열었다. 앱이 오래 떠 있으면 다시 로그인하지 않으므로 여는 때마다 앱이 알린다 */
@@ -119,6 +132,17 @@ class LoginDeviceService(
             silentPushSender.sendAfterCommit(pushTokens, SilentPushType.DEVICE_SIGNED_OUT)
         }
     }
+
+    /** 내 기기의 행을 잠가서 준다. 없는 행을 잠그지 않도록 내 기기인지부터 확인한다 */
+    private fun findMineForUpdate(deviceId: Long): LoginDevice? {
+        if (!loginDeviceRepository.existsByIdAndUserId(deviceId, securityUtil.getCurrentUserId())) {
+            throw EntityNotFoundException("기기를 찾을 수 없습니다")
+        }
+        return loginDeviceRepository.findForUpdateById(deviceId)
+    }
+
+    private fun lockSignedIn(deviceId: Long): LoginDevice =
+        loginDeviceRepository.findForUpdateById(deviceId)?.takeIf { it.signedIn } ?: throw ApiException(ErrorCode.DEVICE_SIGNED_OUT)
 
     // 앱을 지웠다 깔 때마다 새 기기가 되므로 수가 끝없이 늘지 않게 한다
     private fun limitDevices(userId: Long, now: LocalDateTime) {

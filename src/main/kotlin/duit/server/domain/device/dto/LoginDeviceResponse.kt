@@ -24,15 +24,20 @@ data class LoginDeviceResponse(
 
     @field:Schema(description = "지금 요청을 보낸 기기인지")
     val current: Boolean,
+
+    @field:Schema(description = "이 기기에서 잠근 일지가 열려 있는지. 켜지 않았으면 false")
+    val diaryOpen: Boolean,
 ) {
     companion object {
-        fun from(device: LoginDevice, currentDeviceId: Long?) = LoginDeviceResponse(
+        /** @param vaultId 지금 켜져 있는 일지. 꺼져 있으면 null */
+        fun from(device: LoginDevice, currentDeviceId: Long?, vaultId: String?) = LoginDeviceResponse(
             id = device.id!!,
             name = device.name,
             platform = device.platform,
             appVersion = device.appVersion,
             openedAt = device.openedAt,
             current = device.id == currentDeviceId,
+            diaryOpen = vaultId != null && device.diaryVaultId == vaultId,
         )
     }
 }

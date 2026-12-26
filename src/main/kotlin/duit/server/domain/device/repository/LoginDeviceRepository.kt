@@ -21,6 +21,10 @@ interface LoginDeviceRepository : JpaRepository<LoginDevice, Long> {
 
     fun existsByIdAndUserId(id: Long, userId: Long): Boolean
 
+    /** 그 기기에서 연 일지. 잠겨 있으면 null */
+    @Query("SELECT d.diaryVaultId FROM LoginDevice d WHERE d.id = :deviceId")
+    fun findDiaryVaultId(@Param("deviceId") deviceId: Long): String?
+
     /**
      * 처음 로그인한 기기의 행을 만든다. 같은 기기의 로그인이 동시에 와도 하나만 만든다. 만든 뒤 [findForUpdate] 로 읽는다.
      *
