@@ -4,6 +4,7 @@ import duit.server.domain.job.entity.FacilityType
 import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.job.entity.SourceType
 import io.swagger.v3.oas.annotations.media.Schema
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 @Schema(description = "채용공고 응답")
@@ -198,6 +199,13 @@ data class JobPostingResponse(
     )
     val postedAtEstimated: Boolean,
 
+    @Schema(
+        description = "접수를 시작하는 날. 모르면 null (지금은 병원 채용 페이지 공고만 알 수 있다)",
+        example = "2026-04-20",
+        nullable = true,
+    )
+    val applicationStartOn: LocalDate?,
+
     @Schema(description = "정렬용 접수 마감 시각. 채용시까지/상시 공고는 null", example = "2026-04-30T00:00:00")
     val expiresAt: LocalDateTime?,
 
@@ -212,6 +220,14 @@ data class JobPostingResponse(
         example = "1.2"
     )
     val distanceKm: Double? = null,
+
+    @Schema(
+        description = "이 공고가 아직 진행 중인 것을 마지막으로 확인한 시각 (출처의 공고를 마지막으로 빠짐없이 읽은 때). " +
+            "내려간 공고이거나 아직 확인한 적이 없으면 null. 상세 조회에서만 준다 (목록·알림에서는 늘 null)",
+        example = "2026-04-16T10:30:00",
+        nullable = true,
+    )
+    val checkedAt: LocalDateTime? = null,
 ) {
     companion object {
         fun from(
@@ -219,6 +235,7 @@ data class JobPostingResponse(
             isBookmarked: Boolean = false,
             isCompanyBookmarked: Boolean = false,
             distanceKm: Double? = null,
+            checkedAt: LocalDateTime? = null,
         ) = JobPostingResponse(
             id = jobPosting.id!!,
             wantedAuthNo = jobPosting.wantedAuthNo,
@@ -277,10 +294,12 @@ data class JobPostingResponse(
             isBookmarked = isBookmarked,
             postedAt = jobPosting.postedAt,
             postedAtEstimated = jobPosting.postedAtEstimated,
+            applicationStartOn = jobPosting.applicationStartOn,
             expiresAt = jobPosting.expiresAt,
             createdAt = jobPosting.createdAt,
             updatedAt = jobPosting.updatedAt,
             distanceKm = distanceKm,
+            checkedAt = checkedAt,
         )
     }
 }

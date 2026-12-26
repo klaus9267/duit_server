@@ -27,7 +27,7 @@ class VolunteerBookmarkController(
     @RequireAuth
     @Operation(
         summary = "봉사 북마크 토글",
-        description = "봉사 카드를 북마크하거나 해제한다. 북마크한 카드는 모집 마감 하루 전(아침 9시)과 마감했다 다시 열릴 때 알린다 (푸시·북마크 알림을 켠 경우).",
+        description = "봉사 카드를 북마크하거나 해제한다. 북마크한 카드는 모집을 시작하는 날과 마감 며칠 전(마감 알림 설정), 마감했다 다시 열릴 때 알린다 (푸시·북마크 알림을 켠 경우).",
     )
     @ResponseStatus(HttpStatus.OK)
     fun toggle(@PathVariable programId: Long): VolunteerBookmarkToggleResponse = bookmarkService.toggle(programId)

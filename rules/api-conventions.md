@@ -32,6 +32,7 @@ api/v{version}/{resource}
 | BookmarkController | `api/v1/bookmarks` | v1 | 2 | 전부 |
 | AlarmController | `api/v1/alarms` | v1 | 7 | 전부 |
 | AlarmControllerV2 | `api/v2/alarms` | v2 | 1 | 전부 |
+| DeadlineAlarmController | `api/v1/deadline-alarms` | v1 | 3 | 전부 |
 | SubscriptionController | `api/v1/subscriptions` | v1 | 3 | 전부 |
 | CompanyController | `api/v1/companies` | v1 | 3 | `bookmarked` 만 |
 | CompanyBookmarkController | `api/v1/company-bookmarks` | v1 | 1 | 전부 |
@@ -454,7 +455,7 @@ fun createEvent(
 - v2 목록: START_DATE 정렬과 `eventDateFrom/To` 필터는 이런 행사를 뺀다 (RECRUITMENT_DEADLINE 정렬이 마감 없는 행사를 빼는 것과 같은 규칙). 최신순·조회수순·모집 마감순·`recruitmentDateFrom/To` 에는 나온다
 - `GET /api/v1/events/calendar`: 모집 기간이 그 달과 겹치면 나온다 (아래 "달력"). 정렬은 COALESCE(행사 시작, 모집 시작, 모집 마감) 순 (앱 캘린더가 이런 행사를 모집 기간으로 그린다)
 - v1 목록(`GET /api/v1/events`)은 이런 행사의 행사일을 모집 마감으로 보고, 시작일 정렬에서는 맨 뒤로 보낸다
-- 행사 시작 알림(EVENT_START)은 보내지 않는다. 모집 시작·마감 알림은 그대로
+- 행사 시작 알림(EVENT_START)은 보내지 않는다. 모집 시작·마감은 다른 행사처럼 알린다 (아래 "마감 알림"). 이런 행사는 모집 마감 시각에 종료로 바뀌는데, 날짜만 아는 마감(0시)은 마감 날이 되자마자 종료가 되므로 그날 하루는 모집 중으로 보고 알린다
 
 ### 행사 유형 (2026-12-20~)
 - 유형은 `event_types` 테이블이다 (V18 표와 기본 유형, V19 행사 외래키, V20 구독 외래키·`legacy_match`. 그 전에는 enum). `GET /api/v1/event-types` (공개) 가 보여 줄 순서대로 `{ code, name, description, displayOrder }` 배열을 준다. 앱·웹·서퍼가 받아 저장해 두고 이름을 보여 준다
@@ -497,6 +498,8 @@ fun createEvent(
 - `GET /api/v1/job-postings?companyId=` : 그 회사의 공고만. 나머지 필터·정렬·커서는 그대로
 - "진행 중 공고" 수(`activeJobPostingCount`)는 채용 목록과 같은 노출 기준(`JobPostingListing`: 활성, 간호 직종, 우선 출처와 겹친 공고 숨김, 마감 전)으로 센다. 회사 화면의 공고 수와 `companyId` 로 거른 목록이 어긋나지 않게 하기 위해서다
 - 채용공고 상세(`GET /api/v1/job-postings/{id}`)의 `company.isBookmarked` 는 로그인 사용자 기준으로 정확하다. 목록·알림에 임베딩된 `company.isBookmarked` 는 항상 false
+- 채용공고 응답의 `applicationStartOn` = 접수를 시작하는 날 (모르면 null. 병원 채용 페이지 공고만 알 수 있다)
+- 채용공고 응답의 `checkedAt` = 공고가 아직 진행 중인 것을 마지막으로 확인한 때, 곧 그 출처를 마지막으로 빠짐없이 읽은 때(`job_sync_states.last_full_sync_at`). 상세에서만 준다 (목록·알림은 늘 null). 내려간 공고이거나 출처를 빠짐없이 읽은 적이 없으면 null
 - 북마크는 `POST /api/v1/company-bookmarks/{companyId}` 토글. 새 공고 알림은 북마크와 따로 `POST /api/v1/subscriptions` (`JOB_COMPANY`) / `DELETE /api/v1/subscriptions/{id}`
 
 ### 구독 알림 (2026-12-12~)
@@ -505,8 +508,36 @@ fun createEvent(
 - 한 사용자에게 같은 행사·공고 알람은 한 건이다. 여러 구독에 걸리면 사유 하나를 고른다: 주최 > 키워드 > 유형, 회사 > 키워드. 이미 받은 대상은 사유가 달라도 다시 만들지 않는다
 - 푸시는 사용자당 한 번: 채용 수집 한 번에 공고 여러 건이 걸리면 묶음 푸시 1건 (`type=subscription_digest`, `count`, `tab=job|event|all`). 본문의 대표 공고는 회사 구독으로 걸린 공고 중 최신(없으면 키워드로 걸린 공고 중 최신)이다. 한 건이면 그 알람의 푸시 (`type`=알람 종류 소문자, `eventId`|`jobPostingId`, `alarmId`, 바로 보낸 푸시만 `subscriptionId`)
 - `alarmSettings.push` 가 true 가 아닌 사용자(false·null)는 알림함에만 쌓이고 푸시를 받지 않는다. null 을 꺼짐으로 보는 것은 북마크 알림(`BookmarkRepository` 의 `push = true`)과 앱 설정 화면이 그렇게 보여 주기 때문이다. 알림 설정 네 칸이 모두 비어 설정 자체가 null 인 예전 사용자(`User.allowsPush()`)도 꺼짐이고, `GET /api/v1/users/me` 는 이때 `alarmSettings` 의 네 값을 null 로 준다
-- 조용한 시간 21:00~08:00 (`PushQuietHours`, 알람을 만들 때 기준): 알림함에만 쌓고 푸시는 미뤄 둔다 (`alarms.push_pending`). `SubscriptionDigestScheduler` 가 08:01 부터 20:51 까지 10분마다 미뤄 둔 알람을 사용자당 1건으로 보내고 표시를 지운다 (여러 건이면 `밤사이 새 맞춤 … N건`, 한 건이면 그 알람의 푸시. 아침 푸시에는 `subscriptionId` 가 없다). 그 사이 읽은 알람, 푸시를 끈 사용자, 만든 지 24시간이 지난 알람은 보내지 않고 표시만 지운다. 테스트 프로필은 `push.quiet-hours.enabled=false`
+- 조용한 시간 21:00~08:00 (`PushQuietHours`, 알람을 만들 때 기준): 알림함에만 쌓고 푸시는 미뤄 둔다 (`alarms.push_pending`). `SubscriptionDigestScheduler` 가 08:01 부터 20:51 까지 10분마다 미뤄 둔 알람을 사용자당 1건으로 보내고 표시를 지운다 (한 건이면 그 알람의 푸시. 아침 푸시에는 `subscriptionId` 가 없다). 구독 알람뿐 아니라 다시 열린 봉사, 바뀐 공고, 글 알람도 여기로 모이므로 여러 건일 때의 제목이 다르다: 구독 알람끼리면 `밤사이 새 맞춤 … N건`, 바뀐 공고끼리면 `밤사이 북마크한 공고 N건이 바뀌었어요`, 섞이면 `밤사이 알림 N건`(모두 채용공고면 `밤사이 채용공고 알림 N건`). 그 사이 읽은 알람, 푸시를 끈 사용자, 만든 지 24시간이 지난 알람은 보내지 않고 표시만 지운다. 테스트 프로필은 `push.quiet-hours.enabled=false`
 - 알람 V2 응답의 `subscriptionLabel` = 알림을 울린 구독 대상 이름 (북마크 알람·이전 알람은 null). 앱이 알림 사유를 서버와 같은 기준으로 보여 준다
+
+### 알림함 (`GET /api/v1/alarms`, `GET /api/v2/alarms`)
+- 앱은 모르는 종류의 알람을 받으면 업데이트 안내를 띄운다. 그래서 이미 배포된 앱이 아는 종류만 `AlarmType.kt` 의 집합에 적어 두고 그 종류만 준다. 새 종류를 만들어도 이 집합에는 더하지 않는다
+  - v1: 행사 알람 (`V1_INBOX_ALARM_TYPES`). v2 기본: 행사와 채용 구독 (`V2_INBOX_ALARM_TYPES`). v2 `includeVolunteer=true`: 봉사 알람도 (`V2_VOLUNTEER_INBOX_ALARM_TYPES`)
+  - v2 `includeAll=true`: 앞으로 더할 종류까지 모두. 모르는 종류를 글로 보여 줄 수 있는 앱만 보낸다
+- 봉사 화면이 생기기 전의 앱(v1 과 v2 기본 요청)은 행사의 모집 시작·마감 알람에 날짜와 상관없이 "내일 …" 이라고 적는다. 그래서 이 두 요청에는 마감 하루 전에 올린 `RECRUITMENT_END` 만 준다 (`AlarmRepository.findInbox` 의 `saysTomorrow`). 3일 전이나 당일 마감, 접수 시작은 푸시로만 가고, `includeVolunteer=true` 나 `includeAll=true` 로 물으면 모두 준다
+- v2 응답의 `title`·`body` = 알림함에 그대로 보여 줄 글, `link` = 대상이 없는 알람을 눌렀을 때 앱에서 열 곳 (모두 null 가능)
+  - 앱: 모르는 `type` 이면 `title`·`body` 를 그대로 보여 준다. `target` 은 `includeAll=true` 일 때만 null 일 수 있다
+  - 서버: 새로 더하는 종류는 `title` 을 늘 채운다. 예전부터 있던 종류는 null 일 수 있고, 그때는 앱이 `type` 과 `target` 으로 문구를 만든다
+- 올라온 때(`createdAt`, 같으면 `id`) 순이다. 다시 올린 알람(`Alarm.raiseAgain`)은 ID 가 그대로라 ID 순이면 옛 자리에 묻힌다
+
+### 마감 알림 (2026-12-26~)
+- 북마크한 행사·채용공고·봉사의 접수 시작과 마감을 한 가지 규칙으로 알린다 (`domain.deadline`). 언제 알릴지는 `DeadlineAlarmRules`, 누구의 어떤 북마크인지는 `DeadlineAlarmQueryRepository` 가 정하고, 회차 발송과 "다음에 올 알림" 이 이 둘을 함께 쓴다. 조건을 다른 곳에 따로 적으면 화면과 실제 알림이 어긋난다
+- 설정 `GET`·`PUT /api/v1/deadline-alarms/settings`: `{daysBefore, hour, applicationStart, postingChanged}`. 저장한 적 없는 사용자는 기본값(3일 전·하루 전, 9시, 접수 시작과 공고 변경 켬)이다. PUT 은 네 값을 모두 받아 통째로 바꾼다. `daysBefore` 는 7·3·1·0 중 여러 개(비우면 마감 알림을 끈다), `hour` 는 9·12·20 중 하나이고, 다른 값은 400
+- 받는 사람: 채용공고·봉사는 푸시와 북마크 알림을 켠 사용자. 행사는 행사 시작 알림과 같다 (북마크 알림을 껐어도 캘린더 알림을 켜고 캘린더에 담은 행사는 알린다. 기기를 등록한 사용자만)
+- 마감: 고른 날마다 고른 시각에 알린다. 마감 시각이 0시면 날짜만 아는 것이라 그날 하루 종일로 보고, 당일 알림은 마감이 고른 시각과 같은 시이거나 더 이르면 보내지 않는다. 마감을 모르거나 채용시까지·상시인 공고, 내려간 공고, 승인 대기이거나 끝난 행사, 목록에 보이지 않는 봉사 카드는 빠진다
+- 접수 시작: `hour` 와 상관없이 여는 날 아침 9시에 알린다. 연 뒤에 북마크했으면 알리지 않는다. 봉사 카드는 회차를 모은 것이라 처음 열릴 때만 알리고, 마감했다 다시 열린 카드는 봉사 알림이 따로 알린다
+- 같은 공고를 여러 출처에서 북마크했으면 우선 출처 것으로 한 번만 알린다 (`duplicateOfId`. 봉사 카드와 이어진 DU-IT 행사는 행사 쪽). 출처마다 마감이 며칠 다를 수 있어 날짜가 달라도 한 공고로 본다
+- 한 사용자에게 같은 공고의 같은 종류 알람은 한 행이고, 하루 전에는 3일 전에 만든 알람을 다시 올린다. 종류는 행사 `RECRUITMENT_END/START`, 채용공고 `JOB_RECRUITMENT_END/START`, 봉사 `VOLUNTEER_RECRUITMENT_END/START`
+- 회차는 하루 세 번(9·12·20시)이다. `DeadlineAlarmScheduler` 가 09:00 부터 20:55 까지 5분마다 돌며 오늘 지난 회차 중 `deadline_alarm_runs` 에 없는 것을 차례로 한다. 제시각에 서버가 꺼져 있었어도 켜지면 그날 안에 보내고, 21시부터는 하지 않는다
+  - DB 임대 `deadline-alarm` 을 잡은 서버만 돈다. 사용자 500명씩 커밋하고, 실패한 묶음이 있으면 나머지를 보낸 뒤 회차를 끝낸 것으로 적지 않는다. 다음 실행은 오늘 이미 올린 알람을 건너뛰고 남은 사람에게만 보낸다. 실패는 회차마다 한 번 Discord 로 알린다 (`DEADLINE_ALARM_ERROR`)
+- 다음에 올 알림 `GET /api/v1/deadline-alarms/upcoming?size`(1~20, 기본 5): 가까운 것부터 `[{at, kind, title, body, target: {targetType, id}}]`. `kind` 는 `DEADLINE` 또는 `APPLICATION_START`, `title` 은 기관이나 행사 이름, `body` 는 `채용 마감 3일 전` 같은 짧은 설명
+- 공고가 바뀔 때(`PostingChangeNotificationService`): 채용공고의 마감이나 지원 자격(무엇을 바뀐 것으로 보는지는 entities "JobPosting 상세 저장 규칙"의 "바뀐 공고"), 승인된 행사의 모집 마감 날짜가 바뀌면 바로 알린다 (`JOB_CHANGED`·`EVENT_CHANGED`). 조용한 시간이면 아침으로 미루고, `postingChanged` 를 끈 사람에게는 보내지 않는다
+  - 무엇이 바뀌었는지는 `title`·`body` 에 남긴다. 또 바뀌면 같은 알람을 새 글로 다시 올린다
+  - 행사는 시각만 바뀐 것, 마감일이 새로 생기거나 없어진 것, 이미 지난 날로 바뀐 것을 알리지 않는다. 봉사 카드는 회차에 따라 마감일이 자주 움직여 알리지 않는다
+- 푸시는 한 회차에 사용자당 한 건이다. 알림이 하나면 `type`(알람 종류 소문자)·대상 ID·`alarmId`, 여럿이면 구독 알림과 같은 묶음(`type=subscription_digest`, `count`, `tab`)이고 가장 급한 것이 대표다
+- 글 알람: 행사·공고·봉사를 가리키지 않는 알림은 `MessageAlarmService.send(messages, urgent)` 로 보낸다. 부르는 쪽 트랜잭션과 함께 커밋되고 푸시는 커밋 뒤에 나간다. 푸시를 끈 사용자는 알림함에만 남고, 조용한 시간이면 아침으로 미룬다 (`urgent` 는 바로 보낸다). 푸시 데이터는 `type`·`link`·`alarmId` + 받은 `data` 인데, 아침으로 미룬 푸시에는 `data` 가 없으므로 화면을 여는 데 필요한 값은 `link` 에 담는다
+- 이전 이미지(V26 전)로 되돌릴 때: 이전 서버는 새 종류의 알람을 읽지 못해 그런 알람을 받은 사용자의 알림함이 열리지 않는다. 전환하기 전에 한 번, 전환 직후에 한 번 더 지운다: `DELETE FROM alarms WHERE type IN ('JOB_RECRUITMENT_END', 'JOB_RECRUITMENT_START', 'JOB_CHANGED', 'EVENT_CHANGED')`. 새 종류를 더하면 여기에도 더한다
 
 ### 채용공고 목록 위치 조건
 - `GET /api/v1/job-postings` 의 선택 파라미터: `latitude`·`longitude`(기준 위치, 함께 보냄), `radiusKm`(0.1~100, 기준 위치 필요), `field=DISTANCE`(가까운 순, 기준 위치 필요). 위경도는 한국 범위(위도 32.0~39.5, 경도 123.5~132.5) 밖이면 400. 개수 API 도 같은 위치 조건을 받고, 로그인한 사용자면 목록과 같은 목적(`JOB_POSTING_SEARCH`)으로 이용사실을 남긴다
@@ -525,8 +556,8 @@ fun createEvent(
 - `GET /api/v1/volunteers/organizations?keyword&size` : 기관 검색 (키워드 없으면 모집 중 카드가 많은 순). `GET .../organizations/{id}` : 기관 + 카드(최대 50) + 로그인 사용자의 `VOLUNTEER_ORGANIZATION` 구독 ID
 - 북마크 `POST /api/v1/volunteer-bookmarks/{programId}` 토글 → `{programId, isBookmarked}`. `GET /api/v1/volunteer-bookmarks?cursor&size` 최근 북마크 순
 - 구독: `POST /api/v1/subscriptions` 에 `VOLUNTEER_KEYWORD`(keyword)·`VOLUNTEER_ORGANIZATION`(volunteerOrganizationId)·`VOLUNTEER_REGION`(region, sigungu 선택) + `eligibility`(기본 ALL). 같은 지역(시군구까지)·같은 기관은 중복 400
-- **옛 앱 호환**: 앱은 모르는 구독 type·알람 대상을 만나면 목록 전체를 버리거나 빈 칸을 그린다. 그래서 봉사 구독은 `GET /api/v1/subscriptions?includeVolunteer=true`(또는 type 지정)일 때만, 봉사 알람은 `GET /api/v2/alarms?includeVolunteer=true` 일 때만 준다. 알람 대상은 `targetType=VOLUNTEER_PROGRAM`, `volunteerProgram`(카드 요약)
-- 봉사 알림: 새로 열린 카드를 구독자에게 사용자당 카드마다 한 건 (사유 기관 > 키워드 > 지역, 구독의 eligibility 로 자격이 맞는 것만). 지역 구독은 간호·의료 현장만. DU-IT 행사로 이미 알림을 받은 사람은 건너뛴다. 북마크한 카드는 내일 마감(아침 9시)·다시 열림을 알린다 (푸시·북마크 알림을 켠 사람). 푸시 데이터 `volunteerProgramId`(+ DU-IT 행사면 `eventId`), 묶음 푸시 `tab=volunteer`
+- **옛 앱 호환**: 앱은 모르는 구독 type·알람 대상을 만나면 목록 전체를 버리거나 빈 칸을 그린다. 그래서 봉사 구독은 `GET /api/v1/subscriptions?includeVolunteer=true`(또는 type 지정)일 때만, 봉사 알람은 `GET /api/v2/alarms?includeVolunteer=true`(또는 `includeAll=true`)일 때만 준다. 알람 대상은 `targetType=VOLUNTEER_PROGRAM`, `volunteerProgram`(카드 요약)
+- 봉사 알림: 새로 열린 카드를 구독자에게 사용자당 카드마다 한 건 (사유 기관 > 키워드 > 지역, 구독의 eligibility 로 자격이 맞는 것만). 지역 구독은 간호·의료 현장만. DU-IT 행사로 이미 알림을 받은 사람은 건너뛴다. 북마크한 카드가 마감했다 다시 열리면 알린다 (푸시·북마크 알림을 켠 사람). 모집 시작과 마감은 "마감 알림" 이 맡는다. 푸시 데이터 `volunteerProgramId`(+ DU-IT 행사면 `eventId`), 묶음 푸시 `tab=volunteer`
 - 서퍼 AI 정리: `GET /api/v1/admin/volunteers/enrichments/pending?promptVersion&limit` → 같은 본문(`contentKey`)은 한 번만. `PUT /api/v1/admin/volunteers/enrichments` 로 결과를 넣으면 그 본문을 쓰는 카드의 요약·자격 칩이 바뀐다. 지금 공고에 없는 contentKey 는 저장하지 않고 돌려준다
 - 서퍼 중복 확인: `GET /api/v1/admin/volunteers/matches?url|title&hostName` — 1365·VMS 공고 링크나 제목으로 피드의 카드를 찾는다. 있어도 행사는 올려도 된다 (다음 수집이 같은 카드에 묶는다)
 - 운영: `GET .../sync-status`(작업별 마지막 실행·오류, 오늘 API 사용량, 출처별 공고 수), `POST .../sync/{task}`(뒤에서 실행, 202), `PATCH .../programs/{id}/hidden`, `PATCH .../programs/{id}/category`(null 이면 고정 해제), `POST .../programs/{id}/merge`, `POST .../postings/{id}/detach`

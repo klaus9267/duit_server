@@ -19,6 +19,10 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 
+/**
+ * 북마크한 행사가 시작하기 하루 전에 알린다. 알리는 시각이 행사마다 달라서 그날 보낼 것을 새벽에 예약해 둔다.
+ * 모집 시작·마감은 채용공고·봉사와 함께 마감 알림([DeadlineAlarmScheduler])이 맡는다.
+ */
 @Component
 @EnableScheduling
 @Profile("prod")
@@ -28,7 +32,7 @@ class EventAlarmScheduler(
     private val taskScheduler: TaskScheduler
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
-    private val scheduledKeys = mutableSetOf<String>()
+    private val scheduledEventIds = mutableSetOf<Long>()
     private var lastScheduledDate: LocalDate? = null
     private val zoneId = ZoneId.of("Asia/Seoul")
 
@@ -38,12 +42,10 @@ class EventAlarmScheduler(
         synchronized(this) {
             val today = LocalDate.now()
             if (lastScheduledDate != today) {
-                scheduledKeys.clear()
+                scheduledEventIds.clear()
                 lastScheduledDate = today
             }
-            createAlarmsByType(EventDate.RECRUITMENT_START_AT, AlarmType.RECRUITMENT_START)
-            createAlarmsByType(EventDate.RECRUITMENT_END_AT, AlarmType.RECRUITMENT_END)
-            createAlarmsByType(EventDate.START_AT, AlarmType.EVENT_START)
+            scheduleStartAlarms()
         }
     }
 
@@ -52,47 +54,40 @@ class EventAlarmScheduler(
         createDailyAlarms()
     }
 
-    private fun createAlarmsByType(eventDate: EventDate, alarmType: AlarmType) {
+    private fun scheduleStartAlarms() {
         val tomorrow = LocalDateTime.now().plusDays(1)
         val nextDay = tomorrow.plusDays(1)
-        val events = eventRepository.findEventsByDateField(eventDate.name, tomorrow, nextDay)
+        val events = eventRepository.findEventsByDateField(EventDate.START_AT.name, tomorrow, nextDay)
 
         events.forEach { event ->
-            val targetDateTime = when (eventDate) {
-                EventDate.START_AT -> event.startAt
-                EventDate.RECRUITMENT_START_AT -> event.recruitmentStartAt
-                EventDate.RECRUITMENT_END_AT -> event.recruitmentEndAt
-            } ?: return@forEach
+            val startAt = event.startAt ?: return@forEach
+            if (!scheduledEventIds.add(event.id!!)) return@forEach
 
-            val scheduleKey = "${event.id}-${alarmType}"
-            if (!scheduledKeys.add(scheduleKey)) return@forEach
-
-            val alarmTime = calculateAlarmTime(targetDateTime)
+            val alarmTime = calculateAlarmTime(startAt)
 
             if (alarmTime.isAfter(LocalDateTime.now())) {
                 val instant: Instant = alarmTime.atZone(zoneId).toInstant()
 
                 taskScheduler.schedule({
                     try {
-                        alarmService.createAlarms(alarmType, event.id!!)
+                        alarmService.createAlarms(AlarmType.EVENT_START, event.id!!)
                     } catch (_: DataIntegrityViolationException) {
-                        log.debug("알람 중복 생성 무시 - eventId: {}, type: {} (동시 스케줄 실행)", event.id, alarmType)
+                        log.debug("알람 중복 생성 무시 - eventId: {} (동시 스케줄 실행)", event.id)
                     } catch (e: Exception) {
-                        log.error("알람 생성 실패 - eventId: {}, type: {}", event.id, alarmType, e)
+                        log.error("알람 생성 실패 - eventId: {}", event.id, e)
                     }
                 }, instant)
             }
         }
     }
 
-    private fun calculateAlarmTime(targetDateTime: LocalDateTime): LocalDateTime {
-        val targetDate = targetDateTime.toLocalDate()
-        val targetTime = targetDateTime.toLocalTime()
+    private fun calculateAlarmTime(startAt: LocalDateTime): LocalDateTime {
+        val startTime = startAt.toLocalTime()
 
         return when {
-            targetTime >= LocalTime.of(20, 0) || targetTime <= LocalTime.of(7, 0) ->
-                targetDate.minusDays(1).atTime(20, 0)
-            else -> targetDateTime.minusDays(1)
+            startTime >= LocalTime.of(20, 0) || startTime <= LocalTime.of(7, 0) ->
+                startAt.toLocalDate().minusDays(1).atTime(20, 0)
+            else -> startAt.minusDays(1)
         }
     }
 }

@@ -1,6 +1,7 @@
 package duit.server.domain.job.service
 
 import duit.server.domain.alarm.repository.AlarmRepository
+import duit.server.domain.job.dto.JobPostingChange
 import duit.server.domain.job.dto.JobPostingDuplicateCandidate
 import duit.server.domain.job.entity.Company
 import duit.server.domain.job.entity.JobPosting
@@ -36,16 +37,20 @@ class JobSyncWriter(
     companion object {
         private const val SNAPSHOT_DROP_GUARD_FACTOR = 2L
         private const val IN_CLAUSE_CHUNK_SIZE = 1_000
+        private const val MASS_CHANGE_COUNT = 20
+        private const val MASS_CHANGE_RATIO = 0.3
     }
 
     private val log = LoggerFactory.getLogger(javaClass)
 
     @Transactional
     fun write(sourceType: SourceType, batch: JobFetchBatch, snapshotStartedAt: LocalDateTime): JobSyncOutcome {
+        // 배포 중 두 서버가 함께 동기화하면 뒤의 서버는 앞의 반영이 끝난 값과 견준다. 같은 변경을 두 번 알리지 않는다
+        jobSyncStateRepository.lock(sourceType)
         // 지운 공고가 빠진 공고로 세어져 급감 감지에 걸리지 않게 먼저 지운다
         removeAll(sourceType, batch.removedExternalIds)
         val guard = checkSnapshot(sourceType, batch, snapshotStartedAt)
-        val createdIds = upsertAll(sourceType, batch.postings)
+        val (createdIds, changes) = upsertAll(sourceType, batch.postings)
         val reconciled = guard is SnapshotGuard.Reconcile
         if (reconciled) reconcile(sourceType, batch, snapshotStartedAt)
 
@@ -60,7 +65,7 @@ class JobSyncWriter(
             )
         )
 
-        return JobSyncOutcome(createdIds, (guard as? SnapshotGuard.Dropped)?.drop)
+        return JobSyncOutcome(createdIds, changes, (guard as? SnapshotGuard.Dropped)?.drop)
     }
 
     /**
@@ -221,8 +226,8 @@ class JobSyncWriter(
         log.info("{} 게시 중단 공고 삭제: 공고={}, 알람={}", sourceType, postings.size, alarms)
     }
 
-    /** 공고·회사를 묶음 조회해 공고마다 SELECT 를 날리지 않는다. 새로 저장한 활성 공고 ID 를 돌려준다 */
-    private fun upsertAll(sourceType: SourceType, fetched: List<JobFetchResult>): List<Long> {
+    /** 공고·회사를 묶음 조회해 공고마다 SELECT 를 날리지 않는다. 새로 저장한 활성 공고와, 덮어쓰기 전과 달라진 진행 중 공고를 돌려준다 */
+    private fun upsertAll(sourceType: SourceType, fetched: List<JobFetchResult>): UpsertResult {
         // 같은 공고가 한 묶음에 두 번 오면 두 번째 insert 가 unique 제약에 걸려 출처 전체가 롤백된다. 뒤에 온 값을 쓴다
         val results = fetched.associateBy(JobFetchResult::externalId).values.toList()
         // 갱신할 때 첨부·키워드 목록을 비교하므로 두 목록까지 미리 채워 공고마다 지연 로딩하지 않게 한다
@@ -236,6 +241,8 @@ class JobSyncWriter(
             .associateBy(JobPosting::wantedAuthNo)
         val companies = CompanyResolver(results.map(JobFetchResult::company))
         val today = LocalDate.now()
+        val changes = mutableListOf<JobPostingChange>()
+        var stillActive = 0
 
         val createdIds = results.mapNotNull { result ->
             val company = companies.resolve(result.company)
@@ -252,6 +259,10 @@ class JobSyncWriter(
                     }
                 ).takeIf(JobPosting::isActive)?.id
                 else -> {
+                    if (posting.isActive && result.isActive) {
+                        stillActive++
+                        JobPostingChangeDetector.detect(posting, result.detail, today)?.let(changes::add)
+                    }
                     posting.isActive = result.isActive
                     posting.updateWork24Detail(detail = result.detail, company = company)
                     posting.duplicateHintIds = result.duplicateHintIds
@@ -261,8 +272,21 @@ class JobSyncWriter(
             }
         }
 
-        log.info("{} job_postings: inserted={}, updated={}", sourceType, results.size - existing.size, existing.size)
-        return createdIds
+        log.info(
+            "{} job_postings: inserted={}, updated={}, changed={}",
+            sourceType,
+            results.size - existing.size,
+            existing.size,
+            changes.size,
+        )
+        return UpsertResult(createdIds, changes.takeUnless { isMassChange(sourceType, it.size, stillActive) }.orEmpty())
+    }
+
+    /** 많은 공고가 한꺼번에 바뀌었다고 나오면 공고가 아니라 수집한 글의 모양이 달라진 것이다. 알리지 않는다 */
+    private fun isMassChange(sourceType: SourceType, changed: Int, stillActive: Int): Boolean {
+        if (changed <= MASS_CHANGE_COUNT || changed <= stillActive * MASS_CHANGE_RATIO) return false
+        log.warn("{} 공고 {}건 중 {}건이 한꺼번에 바뀌어 변경 알림을 건너뜀. 수집한 글의 모양이 달라졌는지 확인 필요", sourceType, stillActive, changed)
+        return true
     }
 
     /** 수집 묶음의 회사를 사업자번호·회사명으로 한 번에 조회해 두고, 새로 만든 회사도 같은 묶음 안에서 재사용한다 */
@@ -332,6 +356,8 @@ class JobSyncWriter(
             }
     }
 
+    private data class UpsertResult(val createdIds: List<Long>, val changes: List<JobPostingChange>)
+
     private sealed interface SnapshotGuard {
         data object Skip : SnapshotGuard
         data object Reconcile : SnapshotGuard
@@ -341,6 +367,8 @@ class JobSyncWriter(
 
 data class JobSyncOutcome(
     val createdIds: List<Long>,
+    /** 진행 중인 공고 가운데 마감이나 지원 자격이 바뀐 것 */
+    val changes: List<JobPostingChange> = emptyList(),
     val snapshotDrop: SnapshotDrop? = null,
 )
 

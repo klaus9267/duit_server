@@ -54,15 +54,15 @@ data class VolunteerProgramAlarmTargetResponse(
 }
 
 /**
- * Alarm 엔티티 → [AlarmTargetResponse] 변환.
+ * Alarm 엔티티 → [AlarmTargetResponse] 변환. 글만 있는 알람은 대상이 없다 (null).
  *
  * 새 대상 추가 시 분기 1줄만 추가하면 끝 (기존 코드 수정 X).
  */
 object AlarmTargetResponseFactory {
-    fun from(alarm: Alarm, types: EventTypeSnapshot): AlarmTargetResponse = when {
+    fun from(alarm: Alarm, types: EventTypeSnapshot): AlarmTargetResponse? = when {
         alarm.event != null -> EventAlarmTargetResponse(EventResponse.from(alarm.event!!, types))
         alarm.jobPosting != null -> JobPostingAlarmTargetResponse(JobPostingResponse.from(alarm.jobPosting!!))
         alarm.volunteerProgram != null -> VolunteerProgramAlarmTargetResponse(VolunteerSummaryResponse.from(alarm.volunteerProgram!!))
-        else -> error("Alarm id=${alarm.id} 에 target 이 없습니다")
+        else -> null
     }
 }

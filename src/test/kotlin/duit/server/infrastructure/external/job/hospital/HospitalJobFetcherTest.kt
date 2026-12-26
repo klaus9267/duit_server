@@ -233,6 +233,33 @@ class HospitalJobFetcherTest {
     }
 
     @Test
+    fun `접수 시작일을 넘기고, 없거나 읽을 수 없거나 마감보다 늦으면 모르는 것으로 둔다`() {
+        val postings = listOf(
+            posting(id = "HOSP-00000000000000000000000a", applicationStart = "2026-12-18"),
+            posting(id = "HOSP-00000000000000000000000b", applicationStart = "2026-12-20"),
+            posting(id = "HOSP-00000000000000000000000c", applicationStart = "2026-12-21"),
+            posting(id = "HOSP-00000000000000000000000d", applicationStart = null),
+            posting(id = "HOSP-00000000000000000000000e", applicationStart = "12월 18일"),
+            posting(id = "HOSP-00000000000000000000000f", applicationStart = "2026-12-21", applicationEnd = null, deadlineKind = "until_filled"),
+        )
+        expectSnapshot(snapshot(*postings.toTypedArray()))
+
+        val startOns = fetcher.fetchAll().postings
+            .associate { it.externalId.last() to it.detail.applicationStartOn }
+
+        assertThat(startOns).isEqualTo(
+            mapOf(
+                'a' to LocalDate.of(2026, 12, 18),
+                'b' to LocalDate.of(2026, 12, 20),
+                'c' to null,
+                'd' to null,
+                'e' to null,
+                'f' to LocalDate.of(2026, 12, 21),
+            )
+        )
+    }
+
+    @Test
     fun `ID 를 읽을 수 없는 공고가 있으면 어떤 공고를 지킬지 모르니 불완전한 snapshot 으로 둔다`() {
         expectSnapshot(snapshot(posting(), posting(id = "HOSP-BAD")))
 

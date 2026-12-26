@@ -8,15 +8,41 @@
 
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
- **마지막 작업일**: 2026-12-26
- **진행 중인 작업**: 근무 공간 서버. 첫 단계로 기기별 로그인(V25). 다음은 근무표를 기기끼리 맞추는 API. 아래 2026-12-26 항목. 그 전: 채용 공고를 낸 곳을 사용자에게 "회사"라고 부르지 않기(마이그레이션·env 없음). 아래 2026-12-26 항목. 그 전: 같은 말이 길게 되풀이된 공고 글에서 정규식이 스택을 넘기던 문제(마이그레이션·env 없음). 아래 2026-12-25 항목. 그 전: 이메일 저장 중단(마이그레이션·env 없음, 예전에 저장한 값은 그대로 있음). 아래 2026-12-25 항목. 그 전: 구독·북마크가 있는 회원의 탈퇴가 409 로 실패하던 문제(마이그레이션·env 없음). 아래 2026-12-25 항목. 그 전: 병원 공고의 등록일이 추정값인지 알려 주는 `postedAtEstimated`(Linear P-21, V24, env 없음. 서퍼 쪽 변경과 순서 상관없이 배포해도 된다). 아래 2026-12-24 항목. 그 전: 채용공고를 기관 종류·경력·근무로 거르는 조건(Linear P-24, V23, env 없음). 아래 2026-12-24 항목. 배포하면 첫 동기화가 시작될 때 진행 중인 공고의 특징을 채운다. 그 전: 조건에 맞는 채용공고 개수 API `GET /api/v1/job-postings/count`(Linear P-23, 마이그레이션·env 없음). 아래 2026-12-24 항목. 그 전: 채용 파트타임 필터에 고용24 시간선택제 포함(Linear P-22). 그 전: 채용 지역 필터의 전남광주통합특별시 코드(12xxx) 처리. 그 전: AI 비서 위젯 입력·실시간 알림(V22, 브랜치 `claude/assistant-live-sync`) — 퀴즈 답·입력칸 값을 위젯마다 저장해 다른 기기에 바로 알리고, 다음 질문 앞에 `[위젯 입력]` 으로 붙인다. 아래 2026-12-22 항목. 그 전: AI 비서 서버(`domain.assistant`, V21)를 2026-12-22 01:43 KST 운영에 켠 채로 배포했다(#229 → #230). 운영 `.env` 에 키·솔트·`ASSISTANT_ENABLED=true` 를 먼저 넣고 CD 한 번으로 올렸다. 자세한 것은 아래 2026-12-20 AI 비서 항목의 "운영 배포". 다음: 앱·웹 화면(SSE·위젯 렌더러, `rules/assistant.md` 의 클라이언트 계약), 첫 주 비용 확인(관리자 `GET usage`). 그 전: 행사 유형 테이블(V18~V20)은 2026-12-20 09:27 KST 운영 배포를 마쳤다(#220). 서퍼가 11:31 에 인턴십·수련 유형을 만들고 진행 중 행사 34건의 유형을 고쳤다. 웹·앱 반영은 아래 2026-12-20 행사 유형 항목의 "운영 반영". 그 전: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 — #213 으로 2026-12-20 04:29 KST main 에 바로 내보냄. 운영 모니터링 설정(포트·promtail)은 아래 2026-12-20 항목의 "운영 반영". 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
+ **마지막 작업일**: 2026-12-27
+ **진행 중인 작업**: 근무 공간 서버. 마감 알림(V26, env 없음)까지 했고 다음은 근무표를 기기끼리 맞추는 API. 아래 2026-12-27 항목. 그 전: 기기별 로그인(V25). 아래 2026-12-26 항목. 그 전: 채용 공고를 낸 곳을 사용자에게 "회사"라고 부르지 않기(마이그레이션·env 없음). 아래 2026-12-26 항목. 그 전: 같은 말이 길게 되풀이된 공고 글에서 정규식이 스택을 넘기던 문제(마이그레이션·env 없음). 아래 2026-12-25 항목. 그 전: 이메일 저장 중단(마이그레이션·env 없음, 예전에 저장한 값은 그대로 있음). 아래 2026-12-25 항목. 그 전: 구독·북마크가 있는 회원의 탈퇴가 409 로 실패하던 문제(마이그레이션·env 없음). 아래 2026-12-25 항목. 그 전: 병원 공고의 등록일이 추정값인지 알려 주는 `postedAtEstimated`(Linear P-21, V24, env 없음. 서퍼 쪽 변경과 순서 상관없이 배포해도 된다). 아래 2026-12-24 항목. 그 전: 채용공고를 기관 종류·경력·근무로 거르는 조건(Linear P-24, V23, env 없음). 아래 2026-12-24 항목. 배포하면 첫 동기화가 시작될 때 진행 중인 공고의 특징을 채운다. 그 전: 조건에 맞는 채용공고 개수 API `GET /api/v1/job-postings/count`(Linear P-23, 마이그레이션·env 없음). 아래 2026-12-24 항목. 그 전: 채용 파트타임 필터에 고용24 시간선택제 포함(Linear P-22). 그 전: 채용 지역 필터의 전남광주통합특별시 코드(12xxx) 처리. 그 전: AI 비서 위젯 입력·실시간 알림(V22, 브랜치 `claude/assistant-live-sync`) — 퀴즈 답·입력칸 값을 위젯마다 저장해 다른 기기에 바로 알리고, 다음 질문 앞에 `[위젯 입력]` 으로 붙인다. 아래 2026-12-22 항목. 그 전: AI 비서 서버(`domain.assistant`, V21)를 2026-12-22 01:43 KST 운영에 켠 채로 배포했다(#229 → #230). 운영 `.env` 에 키·솔트·`ASSISTANT_ENABLED=true` 를 먼저 넣고 CD 한 번으로 올렸다. 자세한 것은 아래 2026-12-20 AI 비서 항목의 "운영 배포". 다음: 앱·웹 화면(SSE·위젯 렌더러, `rules/assistant.md` 의 클라이언트 계약), 첫 주 비용 확인(관리자 `GET usage`). 그 전: 행사 유형 테이블(V18~V20)은 2026-12-20 09:27 KST 운영 배포를 마쳤다(#220). 서퍼가 11:31 에 인턴십·수련 유형을 만들고 진행 중 행사 34건의 유형을 고쳤다. 웹·앱 반영은 아래 2026-12-20 행사 유형 항목의 "운영 반영". 그 전: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 — #213 으로 2026-12-20 04:29 KST main 에 바로 내보냄. 운영 모니터링 설정(포트·promtail)은 아래 2026-12-20 항목의 "운영 반영". 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
  **미수정 HIGH**: 5건 (CORS, 외부 API 타임아웃/재시도, JWT Refresh Token, Discord fire-and-forget)
  **브랜치**: dev
  **신규 의존성**: quickjs4j-core 0.2.0 (AI 비서 스크립트 샌드박스, QuickJS→WASM→JVM 바이트코드, 네이티브 없음). 이전: jsoup 1.24.1 (VMS 모집글 페이지 읽기)
  **신규 env**: AI 비서 `ASSISTANT_ENABLED`, `OPENGATEWAY_API_KEY`, `ASSISTANT_USER_ID_SALT` (+ 선택 `OPENGATEWAY_BASE_URL`, `ASSISTANT_MODEL`, `ASSISTANT_FALLBACK_MODELS`, `ASSISTANT_REASONING_EFFORT`, `ASSISTANT_DAILY_MESSAGES`, `ASSISTANT_NEW_USER_DAILY_MESSAGES`, `ASSISTANT_DAILY_COST_PER_USER_USD`, `ASSISTANT_GLOBAL_DAILY_COST_USD`, `ASSISTANT_GLOBAL_MONTHLY_COST_USD`). 이전: `V1365_SERVICE_KEY`, `VMS_SERVICE_KEY` (공공데이터포털 일반 인증키 Decoding. 비어 있으면 그 출처 수집을 건너뛴다. 지금은 개발 계정 키 하나를 둘 다에 쓴다). 이전: `JUSO_SEARCH_KEY`·`JUSO_COORD_KEY` (#196)
- **신규 마이그레이션**: V25 `login_devices` 새 테이블, `user_device_tokens.login_device_id` (NULL 허용). 이전: V24 `job_postings.posted_at_estimated` (BIT NOT NULL DEFAULT 0). 이전: V23 `job_postings` 에 `facility_type`·`career_bits`·`shift_bits` (NULL 허용). 이전: V22 AI 비서 위젯 입력 (`assistant_widget_inputs` 새 테이블, `assistant_turns.widget_note` NULL 열). 이전: V21 AI 비서 (`assistant_*` 7개 새 테이블, 기존 테이블 변경 없음). 이전: V18 `event_types` (기본 유형 11개) + `events.event_type` ENUM→VARCHAR(30) NOT NULL·외래키, `subscriptions.event_type` 외래키. V17 `admin_login_failures` (관리자 비밀번호 실패). V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+ **신규 마이그레이션**: V26 마감 알림 (`deadline_alarm_settings`·`deadline_alarm_runs` 새 테이블, `job_postings.application_start_on` 과 `alarms.title`·`body`·`link` NULL 열). 이전: V25 `login_devices` 새 테이블, `user_device_tokens.login_device_id` (NULL 허용). 이전: V24 `job_postings.posted_at_estimated` (BIT NOT NULL DEFAULT 0). 이전: V23 `job_postings` 에 `facility_type`·`career_bits`·`shift_bits` (NULL 허용). 이전: V22 AI 비서 위젯 입력 (`assistant_widget_inputs` 새 테이블, `assistant_turns.widget_note` NULL 열). 이전: V21 AI 비서 (`assistant_*` 7개 새 테이블, 기존 테이블 변경 없음). 이전: V18 `event_types` (기본 유형 11개) + `events.event_type` ENUM→VARCHAR(30) NOT NULL·외래키, `subscriptions.event_type` 외래키. V17 `admin_login_failures` (관리자 비밀번호 실패). V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+
+## 2026-12-27 (마감 알림)
+
+**분류**: feat
+
+### 작업 내용
+- 북마크한 행사·채용공고·봉사의 마감을 7·3·1·0일 전 가운데 고른 날의 9·12·20시에, 접수 시작을 그날 아침 9시에 알린다. 설정을 저장한 적이 없으면 3일 전과 하루 전, 9시다. 설정 `GET`·`PUT /api/v1/deadline-alarms/settings`, 다음에 올 알림 `GET /api/v1/deadline-alarms/upcoming`
+- 전부터 있던 행사 모집 시작·마감 하루 전 알림과 봉사 마감 하루 전 알림은 이 알림으로 합쳤다. 배포한 날부터 모두 새 규칙으로 받는다
+- 북마크한 채용공고의 마감이나 지원 자격, 행사의 모집 마감일이 바뀌면 바로 알린다
+- 알람마다 알림함에 보여 줄 글(`title`·`body`·`link`)을 남긴다. 행사·공고·봉사를 가리키지 않는 알림은 `MessageAlarmService` 로 보낸다
+- 채용공고 응답에 접수 시작일(`applicationStartOn`), 상세에 마지막으로 확인한 때(`checkedAt`)를 더했다
+
+### 기술적 결정
+- **보내는 조건과 "다음에 올 알림" 이 같은 코드를 쓴다**: 조건을 두 곳에 적으면 화면에 보인 알림이 오지 않는다
+- **끝낸 회차를 적어 둔다**: 알릴 시각에 서버가 꺼져 있거나 배포 중이어도 그날 안에 보낸다. 끝낸 회차가 없으면 지난 회차를 모두 보내므로, 낮에 배포하면 그날 이미 지난 회차의 알림이 한꺼번에 나간다
+- **옛 앱의 알림함에는 하루 전 마감 알람만 준다**: 스토어 1.6.0 은 모집 시작·마감 알람에 늘 "내일" 이라고 적는다. 3일 전 알람을 그대로 주면 틀린 말이 된다. 푸시는 글을 서버가 쓰므로 그대로 간다
+- **채용공고 마감·접수 시작·변경 알람은 배포된 앱의 알림함에 없다**: 앱이 모르는 종류를 받으면 업데이트 안내를 띄운다. 앱이 `includeAll=true` 를 보낼 때부터 보인다
+- **읽은 결과가 달라진 것은 공고 변경으로 보지 않는다**: 한쪽이 비었거나, 한 출처의 공고가 한꺼번에 많이 바뀌었거나, 읽는 규칙을 고친 배포 뒤의 차이는 알리지 않는다
+
+### 검증
+- 운영 스키마의 MySQL 8.0: 회차가 겹치거나 한 묶음이 실패했을 때, 두 서버가 같은 공고 변경을 함께 반영할 때(`DeadlineAlarmMySqlTest`), 이전 버전 서버의 insert(`DeadlineAlarmMigrationTest`)
+- `DeadlineAlarmRulesTest`(언제 보내는지), `DeadlineAlarmPlannerIntegrationTest`(누구에게 보내는지), `DeadlineAlarmQueryCountIntegrationTest`(사용자가 늘어도 SQL 수가 같은지), `JobPostingChangeDetectorTest`(무엇을 바뀐 것으로 보는지)
+
+### 남은 일
+- 앱이 `includeAll=true` 를 보내고, 모르는 `type` 이면 `title`·`body` 를 보여 준다
+- 이전 이미지로 되돌리게 되면 먼저 지울 알람이 있다 (api-conventions "마감 알림")
 
 ## 2026-12-26 (기기별 로그인)
 

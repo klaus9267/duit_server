@@ -2,6 +2,8 @@ package duit.server.domain.alarm.service
 
 import duit.server.domain.alarm.entity.Alarm
 import duit.server.domain.alarm.entity.AlarmType
+import duit.server.domain.alarm.entity.V1_INBOX_ALARM_TYPES
+import duit.server.domain.alarm.entity.V2_INBOX_ALARM_TYPES
 import duit.server.domain.alarm.repository.AlarmRepository
 import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
@@ -124,10 +126,13 @@ class AlarmServiceIntegrationTest : IntegrationTestSupport() {
         }
 
         @Test
-        @DisplayName("다른 알람 타입은 독립적으로 생성된다")
+        @DisplayName("같은 행사의 마감 알람이 있어도 시작 알람은 따로 생성된다")
         fun `다른 타입 알람은 독립 생성`() {
+            val event = entityManager.getReference(Event::class.java, eventId)
+            val users = entityManager.createQuery("SELECT u FROM User u", User::class.java).resultList
+            users.forEach { alarmRepository.save(TestFixtures.alarm(user = it, event = event, type = AlarmType.RECRUITMENT_END)) }
+
             alarmService.createAlarms(AlarmType.EVENT_START, eventId)
-            alarmService.createAlarms(AlarmType.RECRUITMENT_END, eventId)
 
             entityManager.flush()
             entityManager.clear()
@@ -192,8 +197,8 @@ class AlarmServiceIntegrationTest : IntegrationTestSupport() {
             entityManager.flush()
             entityManager.clear()
 
-            val v1 = alarmRepository.findByUserIdAndEventIsNotNull(user.id!!, PageRequest.of(0, 10))
-            val v2 = alarmRepository.findByUserId(user.id!!, PageRequest.of(0, 10))
+            val v1 = alarmRepository.findInbox(user.id!!, V1_INBOX_ALARM_TYPES, null, true, PageRequest.of(0, 10))
+            val v2 = alarmRepository.findInbox(user.id!!, V2_INBOX_ALARM_TYPES, null, true, PageRequest.of(0, 10))
 
             assertEquals(1, v1.totalElements)
             assertEquals(2, v2.totalElements)

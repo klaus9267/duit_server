@@ -122,10 +122,10 @@ class JobPostingRepositoryImpl(
             conditions += filter.closeTypes.map {
                 when (it) {
                     CloseType.FIXED -> jobPosting.receiptCloseDt.isNotNull
-                        .and(jobPosting.receiptCloseDt.containsIgnoreCase("채용시까지").not())
-                        .and(jobPosting.receiptCloseDt.containsIgnoreCase("상시").not())
-                    CloseType.ON_HIRE -> jobPosting.receiptCloseDt.containsIgnoreCase("채용시까지")
-                    CloseType.ONGOING -> jobPosting.receiptCloseDt.containsIgnoreCase("상시")
+                        .and(jobPosting.receiptCloseDt.containsIgnoreCase(CloseType.ON_HIRE_TEXT).not())
+                        .and(jobPosting.receiptCloseDt.containsIgnoreCase(CloseType.ONGOING_TEXT).not())
+                    CloseType.ON_HIRE -> jobPosting.receiptCloseDt.containsIgnoreCase(CloseType.ON_HIRE_TEXT)
+                    CloseType.ONGOING -> jobPosting.receiptCloseDt.containsIgnoreCase(CloseType.ONGOING_TEXT)
                 }
             }.reduceOrNull(BooleanExpression::or)
         }

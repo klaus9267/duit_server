@@ -23,26 +23,28 @@ class FCMService(
         title: String,
         body: String,
         data: Map<String, String> = emptyMap()
-    ) = send(deviceTokens, label = title) { token -> buildMessage(token, title, body, data) }
+    ) = send(deviceTokens, type = data["type"].orEmpty()) { token -> buildMessage(token, title, body, data) }
 
     /** 화면에 띄우지 않고 앱만 깨운다. 꺼져 있던 폰에는 종류마다 마지막 하나만 간다 */
     fun sendSilently(deviceTokens: List<String>, type: SilentPushType) =
-        send(deviceTokens, label = type.value) { token -> buildSilentMessage(token, type) }
+        send(deviceTokens, type = type.value) { token -> buildSilentMessage(token, type) }
 
-    private fun send(deviceTokens: List<String>, label: String, message: (String) -> Message) {
+    /** @param type 알림의 종류. 실패를 로그에 남길 때만 쓴다 */
+    private fun send(deviceTokens: List<String>, type: String, message: (String) -> Message) {
         val invalidTokens = deviceTokens.distinct()
             .chunked(MAX_MESSAGES_PER_REQUEST)
-            .flatMap { tokens -> sendChunk(tokens, label, message) }
+            .flatMap { tokens -> sendChunk(tokens, type, message) }
 
         deleteInvalidTokens(invalidTokens)
     }
 
     /** 다시 보낼 수 없는 토큰을 돌려준다 */
-    private fun sendChunk(tokens: List<String>, label: String, message: (String) -> Message): List<String> {
+    private fun sendChunk(tokens: List<String>, type: String, message: (String) -> Message): List<String> {
         val response = try {
             firebaseMessaging.sendEach(tokens.map(message))
         } catch (e: Exception) {
-            log.error("FCM 발송 중 예외 발생 - tokens: {}개, title: {}", tokens.size, label, e)
+            // 제목에는 사용자가 쓴 글이 들어갈 수 있어 종류만 남긴다
+            log.error("FCM 발송 중 예외 발생 - tokens: {}개, type: {}", tokens.size, type, e)
             return emptyList()
         }
         if (response.failureCount == 0) return emptyList()

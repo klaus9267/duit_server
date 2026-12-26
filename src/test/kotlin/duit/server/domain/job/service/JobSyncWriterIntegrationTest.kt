@@ -2,7 +2,11 @@ package duit.server.domain.job.service
 
 import duit.server.domain.alarm.entity.Alarm
 import duit.server.domain.alarm.entity.AlarmType
+import duit.server.domain.job.dto.JobDeadline
+import duit.server.domain.job.dto.JobDeadlineChange
+import duit.server.domain.job.dto.JobPostingChange
 import duit.server.domain.job.dto.JobPostingResponse
+import duit.server.domain.job.entity.CloseType
 import duit.server.domain.job.entity.FacilityType
 import duit.server.domain.job.entity.JobBookmark
 import duit.server.domain.job.entity.JobCareer
@@ -170,6 +174,41 @@ class JobSyncWriterIntegrationTest : IntegrationTestSupport() {
         assertThat(writer.findIdsToReadTraits()).contains(unread.id).doesNotContain(read.id)
     }
 
+    @Test
+    fun `저장된 공고와 마감이나 자격이 달라진 공고를 돌려주고, 같은 글을 다시 읽거나 띄어쓰기만 다르면 돌려주지 않는다`() {
+        val original = work24("K-CHANGED", "병동 간호사 모집", "듀잇병원").let {
+            it.copy(detail = it.detail.copy(certificate = "간호사 면허", enterTpNm = "신입"))
+        }
+        fun sync(detail: JobPostingWork24Detail): List<JobPostingChange> =
+            writer.write(SourceType.WORK24, complete(original.copy(detail = detail)), later()).changes.also {
+                entityManager.flush()
+                entityManager.clear()
+            }
+
+        assertThat(sync(original.detail)).isEmpty()
+        assertThat(sync(original.detail)).isEmpty()
+        assertThat(sync(original.detail.copy(certificate = " 간호사  면허. "))).isEmpty()
+
+        val id = jobPostingRepository.findAllByWantedAuthNoIn(listOf("K-CHANGED")).single().id!!
+        val extended = deadline.plusDays(7)
+        val changed = original.detail.copy(
+            receiptCloseDt = extended.format(DateTimeFormatter.BASIC_ISO_DATE),
+            expiresAt = extended,
+            enterTpNm = "경력 (최소3년) 필수",
+        )
+        assertThat(sync(changed)).containsExactly(
+            JobPostingChange(
+                jobPostingId = id,
+                deadline = JobDeadlineChange(
+                    before = JobDeadline(CloseType.FIXED, deadline.toLocalDate()),
+                    after = JobDeadline(CloseType.FIXED, extended.toLocalDate()),
+                ),
+                requirementsChanged = true,
+            )
+        )
+        assertThat(sync(changed)).isEmpty()
+    }
+
     private fun hospital(
         id: String,
         title: String,
@@ -208,6 +247,12 @@ class JobSyncWriterIntegrationTest : IntegrationTestSupport() {
         val known = sync(undated.detail.copy(postedAt = posted.minusYears(1)))
         assertThat(known.postedAtEstimated).isFalse()
         assertThat(known.postedAt).isEqualTo(posted.minusYears(1))
+        assertThat(known.applicationStartOn).isNull()
+
+        // 접수 시작일은 나중에 알게 되거나 미뤄질 수 있다
+        val opensOn = LocalDate.now().plusDays(3)
+        assertThat(sync(undated.detail.copy(applicationStartOn = opensOn)).applicationStartOn).isEqualTo(opensOn)
+        assertThat(sync(undated.detail.copy(applicationStartOn = opensOn.plusDays(1))).applicationStartOn).isEqualTo(opensOn.plusDays(1))
     }
 
     @Test

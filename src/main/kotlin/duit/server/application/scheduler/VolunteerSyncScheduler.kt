@@ -29,14 +29,4 @@ class VolunteerSyncScheduler(
             log.error("봉사 수집 실패", e)
         }
     }
-
-    /** 내일 모집이 끝나는 북마크 봉사 알림 (아침 9시) */
-    @Scheduled(cron = "0 0 9 * * *", zone = "Asia/Seoul")
-    fun remindBookmarks() {
-        try {
-            syncService.remindBookmarks()
-        } catch (e: Exception) {
-            log.error("봉사 북마크 마감 알림 실패", e)
-        }
-    }
 }

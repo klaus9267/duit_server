@@ -5,6 +5,7 @@ import org.hibernate.annotations.Comment
 import org.springframework.data.annotation.CreatedDate
 import org.springframework.data.annotation.LastModifiedDate
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 @Entity
@@ -123,6 +124,11 @@ class JobPosting(
     @Comment("접수마감일 원문")
     @Column(name = "receipt_close_dt")
     var receiptCloseDt: String? = null
+
+    /** 병원 채용 페이지 공고만 채운다. 다른 출처는 접수 시작일을 알려 주지 않는다 */
+    @Comment("접수를 시작하는 날 (모르면 NULL)")
+    @Column(name = "application_start_on")
+    var applicationStartOn: LocalDate? = null
 
     @Comment("고용형태명")
     @Column(name = "emp_tp_nm")
@@ -314,6 +320,7 @@ class JobPosting(
         jobCont = detail.jobCont
         receiptCloseDt = detail.receiptCloseDt
         expiresAt = detail.expiresAt
+        applicationStartOn = detail.applicationStartOn
         postedAt = detail.postedAt ?: postedAt
         postedAtEstimated = detail.postedAtEstimated
         empTpNm = detail.empTpNm
@@ -396,6 +403,7 @@ data class JobPostingWork24Detail(
     val jobCont: String? = null,
     val receiptCloseDt: String? = null,
     val expiresAt: LocalDateTime? = null,
+    val applicationStartOn: LocalDate? = null,
     val postedAt: LocalDateTime? = null,
     val postedAtEstimated: Boolean = false,
     val empTpNm: String? = null,

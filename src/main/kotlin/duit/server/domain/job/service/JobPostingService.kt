@@ -113,8 +113,9 @@ class JobPostingService(
     }
 
     fun getJobPostingDetail(jobPostingId: Long): JobPostingResponse {
-        val jobPosting = jobPostingRepository.findWithCompanyAndAttachListById(jobPostingId)
+        val detail = jobPostingRepository.findDetailById(jobPostingId).firstOrNull()
             ?: throw EntityNotFoundException("JobPosting을(를) 찾을 수 없습니다: $jobPostingId")
+        val jobPosting = detail.jobPosting
         val currentUserId = securityUtil.getCurrentUserIdOrNull()
 
         val isBookmarked = currentUserId?.let {
@@ -124,6 +125,12 @@ class JobPostingService(
         val isCompanyBookmarked = currentUserId != null && jobPosting.company?.id
             ?.let { companyBookmarkRepository.existsByCompanyIdAndUserId(it, currentUserId) } == true
 
-        return JobPostingResponse.from(jobPosting, isBookmarked, isCompanyBookmarked)
+        return JobPostingResponse.from(
+            jobPosting,
+            isBookmarked,
+            isCompanyBookmarked,
+            // 내려간 공고는 더 확인하지 않으므로 출처를 읽은 때가 그 공고를 확인한 때가 아니다
+            checkedAt = detail.sourceCheckedAt.takeIf { jobPosting.isActive },
+        )
     }
 }
