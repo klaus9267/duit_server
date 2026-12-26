@@ -241,8 +241,7 @@ class GlobalExceptionHandler(
         HttpRequestMethodNotSupportedException::class,
         NoHandlerFoundException::class,
         MethodArgumentTypeMismatchException::class,
-        MissingServletRequestParameterException::class,
-        HttpMessageNotReadableException::class
+        MissingServletRequestParameterException::class
     )
     fun handleHttpException(
         ex: Exception,
@@ -262,6 +261,14 @@ class GlobalExceptionHandler(
         )
     }
     
+    /** 본문을 읽는 동안 낸 정해진 거절 (크기 한도) 은 JSON 오류에 싸여 온다 */
+    @ExceptionHandler(HttpMessageNotReadableException::class)
+    fun handleUnreadableBody(
+        ex: HttpMessageNotReadableException,
+        request: HttpServletRequest
+    ): ResponseEntity<ErrorResponse> =
+        (ex.mostSpecificCause as? ApiException)?.let { handleApiException(it, request) } ?: handleHttpException(ex, request)
+
     @ExceptionHandler(DataAccessException::class, DataIntegrityViolationException::class)
     fun handleDataAccessException(
         ex: Exception,
