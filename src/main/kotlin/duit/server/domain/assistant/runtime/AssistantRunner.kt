@@ -81,7 +81,7 @@ class TurnJob(
  *   그래도 넘치면 지난 대화를 모두 요약으로 접고, 그래도 넘치면 도구를 끊고 답만 받는다 (그래도 넘치면 그대로 보낸다 — 답이 먼저다).
  * - 답 글은 출력 검사(시스템 프롬프트·모델명 유출)를 거쳐 나가고, 이미지·외부 링크는 지운다.
  * - 사용자에게 보일 도구 인자(위젯·기억 등)도 같은 검사를 거친다.
- * - 아무것도 보여 주지 못하고 실패한 차례는 하루 한도에서 돌려준다.
+ * - 아무것도 보여 주지 못하고 실패한 차례와, 답을 줄 수 없다고 답한 차례는 하루 한도에서 돌려준다.
  */
 @Component
 class AssistantRunner(
@@ -426,6 +426,9 @@ class AssistantRunner(
     private fun finish(turn: TurnRun, outcome: Outcome) {
         val job = turn.job
         val visible = turn.channel.hasVisibleOutput()
+        if (turn.uncounted && outcome.status == AssistantTurnStatus.COMPLETED) step("uncounted", job) {
+            if (usageService.leaveUncounted(turn.userId, job.usageDate)) turn.channel.addNotice("info", "ASSISTANT_NOT_COUNTED", NOT_COUNTED_TEXT)
+        }
         val messages = wellFormed(turn.messages)
         val stored = messages.takeIf { it.isNotEmpty() && (visible || outcome.status == AssistantTurnStatus.COMPLETED) }
         val tokenEstimate = stored?.let { assembler.estimateTurn(turn.userMessage, it) } ?: 0
@@ -563,6 +566,9 @@ class AssistantRunner(
         var reasoningEffort: String = properties.llm.reasoningEffort
         var errorCode: String? = null
 
+        /** 답을 줄 수 없는 질문이었다 */
+        var uncounted = false
+
         /** 모델 답을 받는 중이다 (멈추면 받은 데까지 남긴다) */
         var streaming = false
         val startedNanos = System.nanoTime()
@@ -578,6 +584,10 @@ class AssistantRunner(
             override fun emitConfirmation(text: String, actions: List<ConfirmAction>) = channel.addConfirm(text, actions)
 
             override fun mintAction(spec: ServerActionSpec): String = actionService.mint(job.scope, job.turnId, spec, clock.now())
+
+            override fun leaveUncounted() {
+                uncounted = true
+            }
         }
 
         fun promptTokens(): Int = conversation.tokens + userTokens + tokenEstimator.estimateMessages(messages)
@@ -607,6 +617,7 @@ class AssistantRunner(
 
         const val UNAVAILABLE_TEXT = "앗.. 지금은 요청을 처리할 수 없어요. 잠시 후 다시 시도해 주세요."
         const val FAILED_TEXT = "앗.. 답을 만드는 중에 문제가 생겼어요. 잠시 후 다시 시도해 주세요."
+        const val NOT_COUNTED_TEXT = "이 질문은 횟수에 넣지 않았어요."
         const val EMPTY_TEXT = "답을 만들지 못했어요. 질문을 조금 바꿔 다시 보내 주세요."
     }
 }

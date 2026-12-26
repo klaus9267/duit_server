@@ -109,6 +109,7 @@ class SecurityConfig(
                         "/api/v1/friend-rooms/open/{token}",
                         "/api/v1/wards/open/{token}",
                         "/api/v1/duty-link/open/{token}",
+                        "/api/v1/plus/plans",
                     ).permitAll()
 
                     // CORS preflight 요청 (OPTIONS) 허용

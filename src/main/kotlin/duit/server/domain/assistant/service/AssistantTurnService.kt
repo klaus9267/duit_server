@@ -76,7 +76,7 @@ class AssistantTurnService(
         // 같은 질문을 다시 보냈다 (연결이 끊겨 다시 보냄): 새로 묻지 않고 그 차례에 붙는다
         transactionTemplate.execute { turnRepository.findByClientMessageId(userId, clientMessageId) }?.let { return attachTo(userId, it) }
 
-        (usageService.availability() as? AssistantUsageService.Availability.Closed)?.let { throw it.toException() }
+        (usageService.availability(userId) as? AssistantUsageService.Availability.Closed)?.let { throw it.toException() }
         threadService.ensure(userId)
         val token = threadService.acquire(userId) ?: throw AssistantException(ErrorCode.ASSISTANT_BUSY)
 
@@ -188,7 +188,7 @@ class AssistantTurnService(
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     fun status(userId: Long, screen: AssistantScreenContext?): AssistantStatusResponse {
-        val availability = usageService.availability()
+        val availability = usageService.availability(userId)
         val quota = usageService.quota(userId)
         val thread = threadService.find(userId)
         val latest = transactionTemplate.execute { turnRepository.findHistory(userId, null, PageRequest.of(0, 1)).firstOrNull() }

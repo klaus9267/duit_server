@@ -181,6 +181,8 @@ data class AssistantDailyBudgetResponse(
     val messages: Int,
     val modelCalls: Int,
     val costUsd: BigDecimal,
+    @field:Schema(description = "costUsd 가운데 듀잇 플러스가 쓴 비용. 서비스 전체 상한에는 세지 않는다")
+    val plusCostUsd: BigDecimal,
     val promptTokens: Long,
     val cachedTokens: Long,
     val completionTokens: Long,
@@ -191,6 +193,7 @@ data class AssistantDailyBudgetResponse(
             messages = budget.messageCount,
             modelCalls = budget.modelCalls,
             costUsd = usd(budget.costMicros),
+            plusCostUsd = usd(budget.plusCostMicros),
             promptTokens = budget.promptTokens,
             cachedTokens = budget.cachedTokens,
             completionTokens = budget.completionTokens,

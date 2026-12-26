@@ -6,6 +6,7 @@ import duit.server.domain.jobapplication.entity.JobApplication
 import duit.server.domain.jobapplication.entity.JobApplicationDetail
 import duit.server.domain.jobapplication.entity.JobApplicationId
 import duit.server.domain.jobapplication.repository.JobApplicationRepository
+import duit.server.domain.sync.service.SyncFullException
 import duit.server.domain.sync.service.SyncStore
 import duit.server.domain.user.entity.User
 import org.springframework.data.domain.Limit
@@ -34,7 +35,7 @@ class JobApplicationStore(
 
     override fun create(user: User, collection: String, key: String): JobApplication {
         val id = JobApplicationId(user.id!!, key.toLong())
-        require(jobApplicationRepository.countByUserId(id.userId) < MAX_APPLICATIONS) { "지원 일정에는 ${MAX_APPLICATIONS}곳까지 넣을 수 있습니다" }
+        if (jobApplicationRepository.countByUserId(id.userId) >= MAX_APPLICATIONS) throw SyncFullException("지원 일정에는 ${MAX_APPLICATIONS}곳까지 넣을 수 있습니다")
         val posting = requireNotNull(jobPostingRepository.findByIdOrNull(id.jobPostingId)) { "없는 채용공고입니다" }
         return jobApplicationRepository.save(JobApplication(id, user, SelectionScheduleReader.read(posting)))
     }

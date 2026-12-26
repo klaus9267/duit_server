@@ -18,6 +18,13 @@ interface SyncDocumentRepository : SyncedRowRepository<SyncDocument, SyncDocumen
         @Param("to") to: String,
     ): List<SyncDocument>
 
+    /** 지운 것까지 센다 */
+    @Query("SELECT COUNT(d) FROM SyncDocument d WHERE d.id.userId = :userId AND d.id.collection = :collection")
+    fun countAll(@Param("userId") userId: Long, @Param("collection") collection: String): Long
+
+    @Query("SELECT COUNT(d) FROM SyncDocument d WHERE d.id.userId = :userId AND d.id.collection = :collection AND d.stamp.deleted = FALSE")
+    fun countLive(@Param("userId") userId: Long, @Param("collection") collection: String): Long
+
     /** 여러 회원의 같은 문서. 지운 것은 빠진다 */
     @Query(
         "SELECT new duit.server.domain.sync.repository.SyncDocumentBody(d.id.userId, d.body) FROM SyncDocument d " +

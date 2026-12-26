@@ -25,7 +25,10 @@ interface SyncStore<V : SyncValue, R : SyncedRow<*>> {
     /** [after] 번 뒤로 [upTo] 번까지 바뀐 줄을 지운 것까지 바뀐 순서대로 찾는다 */
     fun findChanged(userId: Long, after: Long, upTo: Long, limit: Limit): List<R>
 
-    /** 새 줄을 만들어 저장한다. 더 만들 수 없으면 [IllegalArgumentException] */
+    /** 없던 값을 두거나 지운 값을 되살릴 자리가 있는지 본다. 없으면 [SyncFullException] */
+    fun requireRoom(userId: Long, collection: String) = Unit
+
+    /** 새 줄을 만들어 저장한다. 더 만들 수 없으면 [SyncFullException] */
     fun create(user: User, collection: String, key: String): R
 
     fun read(row: R): V
@@ -33,3 +36,6 @@ interface SyncStore<V : SyncValue, R : SyncedRow<*>> {
     /** 값을 적는다. null 이면 지운 것이므로 내용을 비운다 */
     fun write(row: R, value: V?)
 }
+
+/** 한 사람이 둘 수 있는 개수가 다 찼다. [message] 는 앱에 그대로 간다 */
+class SyncFullException(message: String) : IllegalArgumentException(message)

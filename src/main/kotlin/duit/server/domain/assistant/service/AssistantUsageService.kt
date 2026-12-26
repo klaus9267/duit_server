@@ -9,6 +9,7 @@ import duit.server.domain.assistant.entity.TurnUsage
 import duit.server.domain.assistant.repository.AssistantControlRepository
 import duit.server.domain.assistant.repository.AssistantDailyBudgetRepository
 import duit.server.domain.assistant.repository.AssistantDailyUsageRepository
+import duit.server.domain.plus.service.PlusPlanService
 import duit.server.domain.user.repository.UserRepository
 import duit.server.infrastructure.external.discord.DiscordService
 import duit.server.infrastructure.external.llm.LlmClient
@@ -31,8 +32,8 @@ import java.util.concurrent.atomic.AtomicReference
 /**
  * 비서의 문지기: 지금 질문을 받을 수 있는지, 이 사용자가 오늘 더 물을 수 있는지, 쓴 만큼 기록한다.
  *
- * - 사용자 한도: 하루 질문 수(가입 첫날은 더 적게)와 하루 비용. 질문 전에 조건부 UPDATE 로 한 건을 예약한다.
- * - 서비스 한도: 하루·한 달 비용 상한. 넘으면 모두에게 "앗.. 지금은 요청을 처리할 수 없어요" 로 닫는다.
+ * - 사용자 한도: 하루 질문 수(가입 첫날은 더 적게, 듀잇 플러스는 더 많이)와 하루 비용. 질문 전에 조건부 UPDATE 로 한 건을 예약한다.
+ * - 서비스 한도: 하루·한 달 비용 상한. 넘으면 "앗.. 지금은 요청을 처리할 수 없어요" 로 닫는다. 듀잇 플러스는 막지 않고, 플러스가 쓴 비용도 세지 않는다.
  * - 공급자가 잔액 부족·예산 초과·인증 실패를 알리면 잠시 닫고 운영자에게 알린다 (다른 서버도 DB 로 같이 닫힌다).
  *
  * 모든 DB 작업은 짧은 트랜잭션이다 (모델 호출을 트랜잭션 안에서 하지 않는다).
@@ -43,6 +44,7 @@ class AssistantUsageService(
     private val budgetRepository: AssistantDailyBudgetRepository,
     private val controlRepository: AssistantControlRepository,
     private val userRepository: UserRepository,
+    private val plusPlanService: PlusPlanService,
     private val transactionTemplate: TransactionTemplate,
     private val properties: AssistantProperties,
     private val llmClient: LlmClient,
@@ -71,13 +73,12 @@ class AssistantUsageService(
         val resetsAt: LocalDateTime,
     )
 
-    /** 지금 질문을 받을 수 있는가. DB 를 매번 읽지 않게 몇 초 동안 기억한다 */
+    /** 지금 [userId] 의 질문을 받을 수 있는가. 서비스 상태는 DB 를 매번 읽지 않게 몇 초 동안 기억한다 */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    fun availability(): Availability {
+    fun availability(userId: Long): Availability {
         if (!properties.enabled || !llmClient.isConfigured) return closed(ErrorCode.ASSISTANT_UNAVAILABLE, null)
         val now = clock.now()
         val snapshot = snapshot(now)
-        val limits = properties.limits
         return when {
             snapshot.paused -> Availability.Closed(
                 ErrorCode.ASSISTANT_PAUSED,
@@ -86,12 +87,19 @@ class AssistantUsageService(
             )
             snapshot.blockedUntil?.isAfter(now) == true ->
                 closed(ErrorCode.ASSISTANT_UNAVAILABLE, Duration.between(now, snapshot.blockedUntil).seconds)
-            snapshot.dailyCostMicros >= micros(limits.globalDailyCostUsd) ->
-                closed(ErrorCode.ASSISTANT_UNAVAILABLE, Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay()).seconds)
-            snapshot.monthlyCostMicros >= micros(limits.globalMonthlyCostUsd) ->
-                closed(ErrorCode.ASSISTANT_UNAVAILABLE, Duration.between(now, now.toLocalDate().withDayOfMonth(1).plusMonths(1).atStartOfDay()).seconds)
-            else -> Availability.Open
+            else -> budgetClosed(snapshot, now)?.takeUnless { plusPlanService.planOf(userId).isPlus } ?: Availability.Open
         }
+    }
+
+    /** 서비스 전체 비용 상한을 넘어 닫혔으면 그 까닭 */
+    private fun budgetClosed(snapshot: Snapshot, now: LocalDateTime): Availability.Closed? {
+        val limits = properties.limits
+        val reopensOn = when {
+            snapshot.dailyCostMicros >= micros(limits.globalDailyCostUsd) -> now.toLocalDate().plusDays(1)
+            snapshot.monthlyCostMicros >= micros(limits.globalMonthlyCostUsd) -> now.toLocalDate().withDayOfMonth(1).plusMonths(1)
+            else -> return null
+        }
+        return closed(ErrorCode.ASSISTANT_UNAVAILABLE, Duration.between(now, reopensOn.atStartOfDay()).seconds)
     }
 
     /**
@@ -102,10 +110,10 @@ class AssistantUsageService(
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     fun reserve(userId: Long): LocalDate {
         val date = clock.today()
-        val limit = messageLimit(userId, date)
+        val allowance = allowance(userId, date)
         ensureUsageRow(userId, date)
         val reserved = transactionTemplate.execute {
-            usageRepository.reserveMessage(userId, date, limit, micros(properties.limits.dailyCostPerUserUsd))
+            usageRepository.reserveMessage(userId, date, allowance.messages, allowance.costMicros)
         } == 1
         if (!reserved) throw AssistantException(ErrorCode.ASSISTANT_DAILY_LIMIT, retryAfterSeconds = secondsUntilMidnight())
         return date
@@ -117,17 +125,25 @@ class AssistantUsageService(
         transactionTemplate.executeWithoutResult { usageRepository.refundMessage(userId, date) }
     }
 
+    /**
+     * 답을 주지 못한 질문을 세지 않는다. 일부러 그런 질문만 보내는 것을 막으려고 하루 [MAX_UNCOUNTED] 번까지만 한다.
+     * @return 세지 않았으면 true
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun leaveUncounted(userId: Long, date: LocalDate): Boolean =
+        transactionTemplate.execute { usageRepository.leaveUncounted(userId, date, MAX_UNCOUNTED) } == 1
+
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     fun quota(userId: Long): Quota {
         val date = clock.today()
-        val limit = messageLimit(userId, date)
+        val allowance = allowance(userId, date)
         val usage = transactionTemplate.execute { usageRepository.findOwned(userId, date) }
         val used = usage?.messageCount ?: 0
-        val costExhausted = (usage?.costMicros ?: 0) >= micros(properties.limits.dailyCostPerUserUsd)
+        val costExhausted = (usage?.costMicros ?: 0) >= allowance.costMicros
         return Quota(
-            limit = limit,
+            limit = allowance.messages,
             used = used,
-            remaining = if (costExhausted) 0 else (limit - used).coerceAtLeast(0),
+            remaining = if (costExhausted) 0 else (allowance.messages - used).coerceAtLeast(0),
             resetsAt = date.plusDays(1).atStartOfDay(),
         )
     }
@@ -142,15 +158,17 @@ class AssistantUsageService(
         if (usage == TurnUsage.ZERO && completedMessages == 0) return
         ensureBudgetRow(date)
         if (userId != null) ensureUsageRow(userId, date)
+        val plusCostMicros = if (userId != null && plusPlanService.planOf(userId).isPlus) usage.costMicros else 0
         transactionTemplate.executeWithoutResult {
             if (userId != null) {
                 usageRepository.addUsage(userId, date, usage.costMicros, usage.promptTokens, usage.completionTokens)
             }
             budgetRepository.addUsage(
-                date, completedMessages, usage.modelCalls, usage.costMicros, usage.promptTokens, usage.cachedTokens, usage.completionTokens,
+                date, completedMessages, usage.modelCalls, usage.costMicros, plusCostMicros, usage.promptTokens, usage.cachedTokens, usage.completionTokens,
             )
         }
-        cached = cached?.let { it.copy(dailyCostMicros = it.dailyCostMicros + usage.costMicros, monthlyCostMicros = it.monthlyCostMicros + usage.costMicros) }
+        val capped = usage.costMicros - plusCostMicros
+        cached = cached?.let { it.copy(dailyCostMicros = it.dailyCostMicros + capped, monthlyCostMicros = it.monthlyCostMicros + capped) }
     }
 
     /** 모델 호출 한 번의 비용 (게이트웨이가 알려 주면 그 값, 없으면 단가로 계산) */
@@ -238,18 +256,22 @@ class AssistantUsageService(
                 paused = control?.paused ?: false,
                 pauseMessage = control?.pauseMessage,
                 blockedUntil = control?.providerBlockedUntil,
-                dailyCostMicros = budgetRepository.findById(today).map { it.costMicros }.orElse(0L),
-                monthlyCostMicros = budgetRepository.sumCostMicros(today.withDayOfMonth(1), today),
+                dailyCostMicros = budgetRepository.sumCappedCostMicros(today, today),
+                monthlyCostMicros = budgetRepository.sumCappedCostMicros(today.withDayOfMonth(1), today),
             )
         }!!
         cached = snapshot
         return snapshot
     }
 
-    private fun messageLimit(userId: Long, date: LocalDate): Int {
+    /** 이 사용자가 [date] 하루에 쓸 수 있는 만큼 */
+    private fun allowance(userId: Long, date: LocalDate): Allowance {
+        val limits = properties.limits
+        val plan = plusPlanService.planOf(userId)
+        if (plan.isPlus) return Allowance(plan.dailyQuestions, micros(limits.plusDailyCostUsd))
         val joinedOn = transactionTemplate.execute { userRepository.findById(userId).map { it.createdAt.toLocalDate() }.orElse(null) }
             ?: throw EntityNotFoundException("사용자를 찾을 수 없습니다")
-        return if (joinedOn == date) properties.limits.newUserDailyMessages else properties.limits.dailyMessagesPerUser
+        return Allowance(if (joinedOn == date) limits.newUserDailyMessages else plan.dailyQuestions, micros(limits.dailyCostPerUserUsd))
     }
 
     private fun ensureUsageRow(userId: Long, date: LocalDate) {
@@ -279,11 +301,14 @@ class AssistantUsageService(
 
     private fun secondsUntilMidnight(): Long = clock.now().let { Duration.between(it, it.toLocalDate().plusDays(1).atStartOfDay()).seconds }
 
+    private data class Allowance(val messages: Int, val costMicros: Long)
+
     private data class Snapshot(
         val readAt: Long,
         val paused: Boolean,
         val pauseMessage: String?,
         val blockedUntil: LocalDateTime?,
+        /** 서비스 전체 상한에 세는 비용 (듀잇 플러스가 쓴 것은 뺐다) */
         val dailyCostMicros: Long,
         val monthlyCostMicros: Long,
     )
@@ -292,6 +317,9 @@ class AssistantUsageService(
         private val MILLION: BigDecimal = BigDecimal.valueOf(1_000_000)
         private val SNAPSHOT_TTL_NANOS = Duration.ofSeconds(5).toNanos()
         private const val MAX_REPORT_DAYS = 92L
+
+        /** 하루에 세지 않는 질문 수 */
+        const val MAX_UNCOUNTED = 10
 
         fun micros(usd: BigDecimal): Long = usd.multiply(MILLION).setScale(0, RoundingMode.DOWN).toLong()
     }

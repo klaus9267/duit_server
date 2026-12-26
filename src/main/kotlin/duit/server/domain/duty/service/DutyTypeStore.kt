@@ -4,6 +4,7 @@ import duit.server.domain.duty.entity.DutyType
 import duit.server.domain.duty.entity.DutyTypeDetail
 import duit.server.domain.duty.entity.DutyTypeId
 import duit.server.domain.duty.repository.DutyTypeRepository
+import duit.server.domain.sync.service.SyncFullException
 import duit.server.domain.sync.service.SyncStore
 import duit.server.domain.user.entity.User
 import org.springframework.data.domain.Limit
@@ -28,7 +29,7 @@ class DutyTypeStore(
         dutyTypeRepository.findChanged(userId, after, upTo, limit)
 
     override fun create(user: User, collection: String, key: String): DutyType {
-        require(dutyTypeRepository.countByUserId(user.id!!) < MAX_TYPES) { "근무 종류는 ${MAX_TYPES}개까지 만들 수 있습니다" }
+        if (dutyTypeRepository.countByUserId(user.id!!) >= MAX_TYPES) throw SyncFullException("근무 종류는 ${MAX_TYPES}개까지 만들 수 있습니다")
         return dutyTypeRepository.save(DutyType(DutyTypeId(user.id!!, key), user))
     }
 

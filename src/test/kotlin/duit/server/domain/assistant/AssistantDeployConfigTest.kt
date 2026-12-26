@@ -80,7 +80,9 @@ class AssistantDeployConfigTest {
             { assertEquals("", properties.llm.userIdSalt) },
             { assertEquals(30, properties.limits.dailyMessagesPerUser) },
             { assertEquals(10, properties.limits.newUserDailyMessages) },
+            { assertEquals(60, properties.limits.plusDailyMessages) },
             { assertEquals(0, BigDecimal("0.05").compareTo(properties.limits.dailyCostPerUserUsd)) },
+            { assertEquals(0, BigDecimal("0.20").compareTo(properties.limits.plusDailyCostUsd)) },
             { assertEquals(0, BigDecimal("0.60").compareTo(properties.limits.globalDailyCostUsd)) },
             { assertEquals(0, BigDecimal("10.00").compareTo(properties.limits.globalMonthlyCostUsd)) },
         )

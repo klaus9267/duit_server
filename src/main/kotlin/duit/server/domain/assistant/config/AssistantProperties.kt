@@ -97,7 +97,11 @@ data class AssistantProperties(
         val dailyMessagesPerUser: Int = 30,
         /** 가입 첫날 사용자의 하루 질문 수 (여러 계정으로 한도를 늘리는 것을 막는다) */
         val newUserDailyMessages: Int = 10,
+        /** 듀잇 플러스의 하루 질문 수. 줄여도 이미 결제한 기간에는 결제할 때의 수만큼 준다 */
+        val plusDailyMessages: Int = 60,
         val dailyCostPerUserUsd: BigDecimal = BigDecimal("0.05"),
+        val plusDailyCostUsd: BigDecimal = BigDecimal("0.20"),
+        /** 서비스 전체 한도. 듀잇 플러스가 쓴 비용은 여기에 넣지 않는다 */
         val globalDailyCostUsd: BigDecimal = BigDecimal("0.60"),
         val globalMonthlyCostUsd: BigDecimal = BigDecimal("10.00"),
         val maxInputChars: Int = 2_000,

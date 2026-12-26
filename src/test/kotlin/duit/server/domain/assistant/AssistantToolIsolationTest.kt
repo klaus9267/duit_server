@@ -51,7 +51,7 @@ class AssistantToolIsolationTest : IntegrationTestSupport() {
     @Test
     fun `도구 목록은 정해진 순서로 모두 등록되고, 쓰기 도구는 스크립트에서 부를 수 없다`() {
         assertEquals(AssistantToolRegistry.ORDER, registry.definitions.map { it.name })
-        val writes = setOf("update_bookmarks", "subscribe", "unsubscribe", "remember", "forget", "render_widget", "run_script")
+        val writes = setOf("update_bookmarks", "subscribe", "unsubscribe", "remember", "forget", "render_widget", "run_script", "decline_answer")
         assertEquals(AssistantToolRegistry.ORDER.toSet() - writes, registry.readOnlyNames)
     }
 

@@ -43,6 +43,10 @@ enum class ErrorCode(
     // 병동
     WARD_ALREADY_EXISTS("이미 있는 병동이에요. 새로 만드는 대신 들어가기를 요청해 주세요.", HttpStatus.CONFLICT),
 
+    // 듀잇 플러스
+    PLUS_LINKED_TO_OTHER("다른 듀잇 계정에서 쓰고 있는 구독이에요.", HttpStatus.CONFLICT),
+    PLUS_STORE_UNAVAILABLE("스토어에 구독을 확인하지 못했어요. 잠시 뒤에 다시 시도해 주세요.", HttpStatus.SERVICE_UNAVAILABLE),
+
     // AI 비서 (사용자에게 그대로 보이는 말이라 부드럽게 쓴다. 비용·공급자 같은 내부 사정은 드러내지 않는다)
     ASSISTANT_UNAVAILABLE("앗.. 지금은 요청을 처리할 수 없어요. 잠시 후 다시 시도해 주세요.", HttpStatus.SERVICE_UNAVAILABLE),
     ASSISTANT_PAUSED("앗.. AI 비서가 잠시 쉬고 있어요. 조금 뒤에 다시 찾아 주세요.", HttpStatus.SERVICE_UNAVAILABLE),

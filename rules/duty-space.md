@@ -1,12 +1,12 @@
-# 근무 공간 (domain.sync, domain.duty, domain.jobapplication, domain.image, domain.diary, domain.holiday)
+# 근무 공간 (domain.sync, domain.duty, domain.decor, domain.jobapplication, domain.image, domain.diary, domain.holiday)
 
 > 간호사의 근무표와, 그것을 둘러싼 기능의 서버 규칙과 앱과의 약속.
-> 앱은 이 문서대로 만든다. 값의 정확한 타입은 Swagger 와 각 `*Detail` 클래스에 있다. 친구에게 보여 주는 것과 링크는 `friends.md`, 병동 근무표는 `ward.md`.
+> 앱은 이 문서대로 만든다. 값의 정확한 타입은 Swagger 와 각 `*Detail` 클래스에 있다. 친구에게 보여 주는 것과 링크는 `friends.md`, 병동 근무표는 `ward.md`, 듀잇 플러스는 `plus.md`.
 
 ## 원칙
 
 - **폰이 먼저다**: 고친 것은 폰에 먼저 저장하고 화면에 바로 보인다. 서버는 다른 기기와 허락한 사람에게 전해 줄 뿐이라, 서버가 멈춰도 달력은 열리고 고쳐진다
-- **받지 않는 값은 자리도 만들지 않는다**: 급여 기준·시급·대기 수당, 폰 캘린더의 내 일정, 수험번호와 합격 여부, 근무표 사진과 달력 캡처, 친구가 보낸 그림으로 넣은 친구 근무, 환자 정보. 앱이 잘못 보내도 저장하지 않게 받을 칸을 클래스(`SyncValue`)로 정해 두고 나머지는 버린다
+- **받지 않는 값은 자리도 만들지 않는다**: 급여 기준·시급·대기 수당, 폰 캘린더의 내 일정, 수험번호와 합격 여부, 근무표 사진과 달력 캡처, 소품을 만든 원본 사진, 친구가 보낸 그림으로 넣은 친구 근무, 환자 정보. 앱이 잘못 보내도 저장하지 않게 받을 칸을 클래스(`SyncValue`)로 정해 두고 나머지는 버린다
 - **사람이 쓴 글은 로그에 남기지 않는다**: 메모, 근무 이름, 그룹 이름. 거절 메시지에도 보낸 글을 넣지 않는다
 - 날짜만 있는 값은 `2026-12-26`, 하루 안의 시각은 0시부터 센 분, 시점은 epoch 밀리초다. 나이트는 시작한 날에 붙는다
 
@@ -36,7 +36,7 @@
   "more": false,
   "changes": {"dutyDays": [{"key": "2026-12-30", "changedAt": 1798300790000, "value": {"typeId": "D", "overtimeMinutes": null, "mealSkipped": false, "wishedOff": false, "callOuts": []}}]},
   "conflicts": [{"collection": "dutyDays", "key": "2026-12-26", "kept": "SENT", "other": {"typeId": "N", "overtimeMinutes": 20, …}, "deviceName": "iPad"}],
-  "rejected": [{"collection": "dutyDays", "key": "2026-12-28", "message": "overtimeMinutes 는 0~1440이어야 합니다"}]
+  "rejected": [{"collection": "dutyDays", "key": "2026-12-28", "code": "INVALID", "message": "overtimeMinutes 는 0~1440이어야 합니다"}]
 }
 ```
 
@@ -57,6 +57,7 @@
 6. 응답이 없거나 5xx 면 그대로 두었다가 다시 보낸다. 두 번 보내도 한 번 보낸 것과 같다. 401 만 로그인이 끝난 것이다
 7. **cursor 를 보냈는데 `reset` 이 true 면** 서버가 그 cursor 를 모르는 것이다. cursor 를 지우고 폰에 있는 줄의 모든 칸을 보낼 칸으로 표시해 다시 보낸다. 서버를 백업에서 되살린 때에도 폰에 있던 것이 이렇게 다시 올라온다
 8. `rejected` 는 폰에 그대로 두고 앱을 다시 켰을 때 한 번 더 보낸다. 서버가 아직 모르는 종류일 수도 있다
+   - `code` 가 `FULL` 이면 값은 맞지만 둘 수 있는 개수가 찼다. 하나를 지우게 하고 다시 보낸다. 지운 것과 새로 만든 것은 한 요청에 함께 보내도 된다 (지운 것부터 적는다)
 9. 새 버전 앱이 새 종류를 다루게 되면 cursor 를 지우고 처음부터 받는다
 10. 다른 계정으로 로그인하면 cursor 를 지운다
 
@@ -98,6 +99,7 @@
 | `decorDays` | 날짜 | `DecorDay`: `sticker`(그날 놓은 소품), `tapePattern`·`tapeDays`·`tapeText`(그날 시작하는 테이프나 메모. 뗄 때는 셋 다 null) | `sync_documents` |
 | `decorMonths` | 달 | `DecorMonth`: `title`, `titlePattern` | `sync_documents` |
 | `decorSettings` | `main` | `DecorSettings`: `paper`(속지), `paperLight`(낮·밤으로 고정), `handwriting` | `sync_documents` |
+| `myItems` | `my` 로 시작하는 영문·숫자 (`my` 뒤에 8~30자) | `MyItem`: `name`, `look`(만든 모양), `image`(만든 그림, 꼭 있어야 한다), `madeAt`. 아래 "내 소품" | `sync_documents` (개수는 플랜이 정한다) |
 | `dDays` | `main` | `DDay`: `date`, `name`, `image`(곁들인 사진) | `sync_documents` |
 | `wakeAlarmSettings` | `main` | `WakeAlarmSettings`: 준비·이동·일찍 도착, 근무마다 켜고 끄기와 앞뒤로 맞춘 시간, 끄는 방법, 태블릿이 대신 울리기 | `sync_documents` |
 | `wakeAlarmDays` | 근무한 날짜 | `WakeAlarmDay`: 이번 한 번만 끈 알람 `skipsWake`·`skipsNap`·`skipsAfterNight` | `sync_documents` |
@@ -114,7 +116,7 @@
 - 서버가 읽거나 찾는 값이면 테이블을 만들고 `SyncedRow` 를 상속한 엔티티와 `SyncStore` 빈을 더한다. 전해 주기만 하는 값이면 `SyncDocumentType` 빈 하나면 된다
 - 받을 칸은 모두 기본값이 있는 `data class … : SyncValue` 로 적고, 칸 안에 칸을 두지 않는다 (보내지 않은 칸을 남기는 것은 바깥 칸까지다). `requireValid()` 에서 한도를 확인한다. 이미 저장된 값을 읽을 때는 확인하지 않으므로 한도를 줄여도 있던 값은 남는다. 있던 칸의 타입은 바꾸지 않는다. 함께 정하는 칸이 있으면 위 "앱이 하는 일" 1번에 더한다
 - 서버가 값을 고치는 길은 `SyncLedger.edit` 하나다. 고친 줄마다 `SyncEdit.mark` 를 부르면 번호가 오르고 모든 기기에 간다. 사람이 바꾼 때(`changed_*` 칸)는 건드리지 않는다
-- 키가 날짜나 달처럼 정해져 있지 않으면 한 사람이 만들 수 있는 수를 정한다
+- 키가 날짜나 달처럼 정해져 있지 않으면 한 사람이 만들 수 있는 수를 정한다 (`SyncDocumentType.maxCount`, 테이블이 따로 있으면 `SyncStore.create`). 넘으면 `SyncFullException` 이다. 줄인 뒤에도 있던 것은 그대로 고칠 수 있다
 - 회원을 가리키므로 `UserWithdrawalIntegrationTest` 에 행을 하나 더한다
 
 ### 운영
@@ -161,6 +163,19 @@
 - 쓰는 줄이 없는 그림은 마지막으로 올렸거나 그만 쓴 때부터 7일 뒤에 지운다. 지우는 요청은 따로 없다
 - 처음부터 다시 보낼 때(`reset`)는 폰에 있는 그림도 함께 올린다
 - 그림을 쓰는 종류를 더하려면 값의 클래스가 `SyncImageValue` 를 구현하면 된다
+
+## 내 소품 (`myItems`)
+
+사진으로 만든 소품. 만드는 일(배경 지우기, 모양 바꾸기)은 폰이 하고, 서버는 다 만든 webp 한 장만 받는다. 원본 사진은 보내지 않는다.
+
+1. 앱이 키를 정한다. `my` 뒤에 영문·숫자를 아무렇게나 12자쯤 붙인다. 차례대로 매긴 번호를 쓰면 두 기기에서 따로 만든 소품이 하나로 합쳐진다
+2. 그림을 `PUT /api/v1/my-images/{hash}` 로 올린 뒤 `myItems` 한 줄을 보낸다 (위 "내 그림")
+3. 달력에 놓으면 `decorDays` 의 `sticker` 에 그 키를 적는다. 앱에 들어 있는 소품은 `my` 로 시작하지 않는다
+4. 소품을 지우면 앱이 그 소품을 놓은 날(`decorDays`)과 일지에서도 뗀다. 서버는 `sticker` 가 무엇을 가리키는지 모른다. 그림은 7일 뒤에 지워진다. 가리키는 소품이 없는 `sticker` 를 받으면 그 자리를 비워 둔다
+
+칸 수는 `GET /api/v1/plus` 의 `itemSlots` 다 (`plus.md`). 다 찼으면 앱이 먼저 알리고, 만든 소품은 하나를 지우거나 플러스를 쓸 때까지 폰에 둔다. 두 기기에서 따로 만들어 넘치면 나중에 온 것이 `rejected` 의 `FULL` 로 돌아온다. 플러스가 끝나 칸을 넘어도 있던 소품은 그대로 쓰고 이름도 바꿀 수 있다.
+
+만들고 지운 것을 모두 합쳐 3,000개까지다. 지운 줄도 다른 기기에 알려야 해서 남기 때문이다.
 
 ## 잠근 일지 (`/api/v1/diary`)
 

@@ -10,6 +10,7 @@ import duit.server.domain.sync.dto.SyncChangeRequest
 import duit.server.domain.sync.dto.SyncChangeResponse
 import duit.server.domain.sync.dto.SyncConflictResponse
 import duit.server.domain.sync.dto.SyncCursor
+import duit.server.domain.sync.dto.SyncRejectionCode
 import duit.server.domain.sync.dto.SyncRejectionResponse
 import duit.server.domain.sync.dto.SyncRequest
 import duit.server.domain.sync.dto.SyncResponse
@@ -155,7 +156,9 @@ class SyncLedger(
             if (store == null || valid.isEmpty()) return
 
             val rows = store.find(state.userId!!, collection, valid.map { it.key }).associateByTo(HashMap()) { it.key }
-            valid.forEach { change -> orReject(collection, change.key) { write(store, collection, change, rows) } }
+            // 자리가 꽉 찼을 때 하나를 지우고 새로 만든 것이 함께 와도 받게 지운 것부터 적는다
+            val (deletions, others) = valid.partition { it.value?.isNull == true }
+            (deletions + others).forEach { change -> orReject(collection, change.key) { write(store, collection, change, rows) } }
         }
 
         private fun write(
@@ -171,11 +174,13 @@ class SyncLedger(
                 if (change.changedAt > row.stamp.changedAt) row.stamp.touch(change.changedAt, deviceId)
                 return
             }
-            if (row != null && row.stamp.changedRevision > seen) {
-                val keepsSent = change.changedAt > row.stamp.changedAt
-                val changedBy = row.stamp.changedBy
+            val unseen = row?.stamp?.takeIf { it.changedRevision > seen }
+            val keepsSent = unseen == null || change.changedAt > unseen.changedAt
+            if (keepsSent && sent != null && stored == null) store.requireRoom(state.userId!!, collection)
+            if (unseen != null) {
+                val changedBy = unseen.changedBy
                 // 이 기기가 바꿨던 것이면 앞선 응답을 받지 못했을 뿐이고, 시각이 같으면 받았던 것을 처음부터 다시 보낸 것이다
-                if (changedBy != deviceId && change.changedAt != row.stamp.changedAt) {
+                if (changedBy != deviceId && change.changedAt != unseen.changedAt) {
                     conflicts += if (keepsSent) Conflict(collection, change.key, SyncSide.SENT, stored, changedBy)
                     else Conflict(collection, change.key, SyncSide.STORED, sent, changedBy)
                 }
@@ -216,12 +221,14 @@ class SyncLedger(
                 action()
                 true
             } catch (e: IllegalArgumentException) {
-                rejected += SyncRejectionResponse(collection, key, e.message ?: UNREADABLE)
+                val code = if (e is SyncFullException) SyncRejectionCode.FULL else SyncRejectionCode.INVALID
+                rejected += SyncRejectionResponse(collection, key, code, e.message ?: UNREADABLE)
                 false
             } catch (e: JsonProcessingException) {
                 // 예외 메시지에는 보낸 글이 섞여 있어 어느 칸인지만 알린다
                 val field = (e as? JsonMappingException)?.path?.mapNotNull { it.fieldName }?.joinToString(".")
-                rejected += SyncRejectionResponse(collection, key, if (field.isNullOrEmpty()) UNREADABLE else "$field: $UNREADABLE")
+                val message = if (field.isNullOrEmpty()) UNREADABLE else "$field: $UNREADABLE"
+                rejected += SyncRejectionResponse(collection, key, SyncRejectionCode.INVALID, message)
                 false
             }
 

@@ -39,6 +39,8 @@ import duit.server.domain.meetup.entity.Meetup
 import duit.server.domain.meetup.entity.MeetupGuest
 import duit.server.domain.meetup.entity.MeetupPlan
 import duit.server.domain.profile.entity.PublicProfile
+import duit.server.domain.plus.entity.PlusStore
+import duit.server.domain.plus.entity.PlusSubscription
 import duit.server.domain.report.entity.UserReport
 import duit.server.domain.report.entity.UserReportReason
 import duit.server.domain.subscription.entity.Subscription
@@ -176,6 +178,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
                 DiaryVault(member, "diary-vault-id-0001", diaryKey, diaryKey, epoch = 1),
                 DiaryEntry(DiaryEntryId(member.id!!, "a".repeat(22)), member, DiaryContent(null, null), revision = 1, now),
                 DiaryPhoto(DiaryPhotoId(member.id!!, "a".repeat(64)), member, ByteArray(1), now),
+                PlusSubscription(user = member, store = PlusStore.APPLE, purchaseKey = "withdraw-purchase", createdAt = now),
             ).forEach(entityManager::persist)
             member.deviceTokens.single().loginDevice = loginDevice
         }
@@ -303,6 +306,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
             "LoginDevice", "DeadlineAlarmSettings", "SyncState", "SyncDocument", "DutyType", "DutyDay", "JobApplication", "PrivateImage",
             "PublicProfile", "Friendship", "FriendGroup", "FriendLink", "UserBlock", "NearbyPerson", "NearbyPress",
             "Meetup", "DutyLink", "WardMember", "WardJoinRequest", "WardRosterFill", "DiaryVault", "DiaryEntry", "DiaryPhoto",
+            "PlusSubscription",
         )
     }
 }

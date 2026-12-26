@@ -214,7 +214,7 @@ class AssistantCompactor(
         knownMemories: List<AssistantMemory>,
         memoryEnabled: Boolean,
     ): Outcome {
-        if (usageService.availability() !is AssistantUsageService.Availability.Open) {
+        if (usageService.availability(userId) !is AssistantUsageService.Availability.Open) {
             return Outcome(fallbackSummary(previous, transcript), emptyList(), TurnUsage.ZERO, usedModel = false)
         }
         val payload = buildString {
