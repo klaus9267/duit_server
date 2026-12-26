@@ -27,6 +27,9 @@ data class NearbyPersonResponse(
     @field:Schema(description = "근무 공간에서 고른 역할. 아직 고르지 않았으면 null", nullable = true)
     val role: DutySpaceRole?,
 
+    @field:Schema(description = "나와 같은 병동에 있으면 그 병동의 이름. 아니면 null", example = "72병동", nullable = true)
+    val wardName: String?,
+
     @field:Schema(description = "내가 이미 눌렀다. 상대가 누르면 친구가 된다")
     val pressedByMe: Boolean,
 

@@ -77,6 +77,8 @@ private val eventHosts: MutableList<EventHost> = mutableListOf()
 - **없으면 만들고 잠그기**: 있는지 보통 조회로 보고 → 없으면 `INSERT … ON DUPLICATE KEY UPDATE <키 컬럼> = <키 컬럼>` → 잠금 조회. `INSERT IGNORE` 는 겹친 요청들이 공유 잠금을 함께 쥔 채 잠금 조회의 배타 잠금을 서로 기다린다. 없는 행을 잠금 조회하면 빈 자리(gap)가 잠겨 다른 회원의 insert 까지 막는다
 - **잠금 뒤에 읽어야 할 것이 있으면 잠금이 트랜잭션의 첫 문장이어야 한다**: 보통 조회를 먼저 하면 그때의 스냅숏이 굳어, 잠금을 기다리는 사이에 커밋된 것이 뒤의 조회에 보이지 않는다. 없을 수도 있는 행이면 확인하지 말고 바로 `INSERT … ON DUPLICATE KEY UPDATE` 부터 한다 (`SyncStateRepository`)
 - **잠글 행은 하나씩 `=` 로 찾는다**: `INSERT … SELECT … WHERE id IN (…)` 은 읽은 행도 잠그는데, 표가 작거나 통계가 늦으면 MySQL 이 표를 통째로 읽어 남이 막 넣은 행까지 기다린다. 색인 힌트로도 막히지 않는다. 여러 사람을 잠글 때는 번호 순서로 한 사람씩 (`PublicProfileRepository.lock`), 여러 행을 넣을 때는 값을 적어 한 문장으로 넣는다 (`FriendBatchRepository`)
+- **그사이 바뀌었는지를 시각으로 가리지 않는다**: 한꺼번에 온 요청은 `LocalDateTime.now()` 가 100만분의 1초까지 같을 때가 있다. 바뀔 때마다 하나씩 느는 수를 견준다 (`WardRosterFill.requestCount`, `SyncState.revision`)
+- **교착으로 되돌려진 트랜잭션은 한 번 더 한다** (`TransactionTemplate.executeRetryingDeadlock`): 탈퇴처럼 여러 테이블을 함께 지우는 일은 다른 요청과 잠그는 순서를 맞출 수 없다. 처음부터 다시 하므로 안에서는 DB 만 바꾸고, 푸시나 외부 호출은 `runAfterCommit` 으로 미룬다
 - 잠금과 동시 요청은 H2 가 아니라 `MySqlIntegrationTestSupport` 로 운영 스키마의 MySQL 에서 확인한다. 겹치는 요청은 셋 이상으로 시험한다 (둘로는 위의 교착이 드러나지 않는다)
 
 ### 불변/가변 프로퍼티
@@ -136,7 +138,7 @@ class Event(...) {
 | SyncState | sync_states | X | nextRevision() | OneToOne(User, `ON DELETE CASCADE`, PK 공유). 회원의 변경에 번호를 매기는 행 (V27). 쓰는 트랜잭션은 이 행을 가장 먼저 잠근다 |
 | SyncDocument | sync_documents | X (바꾼 시각은 `SyncStamp`) | 없음 | `SyncedRow` 상속. PK(user_id, collection, item_key). 서버가 읽지 않고 전해 주기만 하는 값 (V27). `image_hash` = 그 값이 쓰는 그림 (V30) |
 | DutyType | duty_types | X (〃) | 없음 | `SyncedRow` 상속. PK(user_id, type_id), `type_id` 는 대소문자 구분. 내용은 `DutyTypeDetail` (V28) |
-| DutyDay | duty_days | X (〃) | 없음 | `SyncedRow` 상속. PK(user_id, duty_date) = 한 사람의 하루에 한 행. 내용은 `DutyDayDetail`. `type_id` 에 외래키가 없다: 앱이 하루를 종류보다 먼저 보내거나 고치지 않은 기본 종류는 보내지 않는다 (V28) |
+| DutyDay | duty_days | X (〃) | 없음 | `SyncedRow` 상속. PK(user_id, duty_date) = 한 사람의 하루에 한 행. 내용은 `DutyDayDetail`. `roster_type_id` 는 병동 근무표가 넣어 준 근무이고, 지금 근무와 다르면 사람이 고친 날이다 (V32). `type_id` 에 외래키가 없다: 앱이 하루를 종류보다 먼저 보내거나 고치지 않은 기본 종류는 보내지 않는다 (V28) |
 | PrivateImage | private_images | X | 없음 | ManyToOne(User, `ON DELETE CASCADE`, PK 의 일부). PK(user_id, image_hash) = 내용의 SHA-256. webp 를 `MEDIUMBLOB` 으로 둔다 (V30). 저장은 `PrivateImageRepository.upsert` 만 쓴다. 어느 `sync_documents.image_hash` 도 가리키지 않으면 마지막으로 쓴 때(`last_used_at`)부터 7일 뒤에 지운다 |
 | DutyLink | duty_links | X | 없음 | OneToOne(User, `ON DELETE CASCADE`, PK 공유). 앱 없이 내 근무를 보는 링크 (V31). 한 사람에 하나이고, 닫으면 행을 지워 옛 주소가 다시 열리지 않는다 |
 | PublicProfile | public_profiles | X | 없음 | OneToOne(User, `ON DELETE CASCADE`, PK 공유). 친구와 병동 사람에게 보이는 이름 (V31). null 이면 닉네임. 사람과 사람 사이를 바꾸는 요청을 한 줄로 세우는 잠금이기도 하다 (`PeopleTransaction`) |
@@ -149,6 +151,12 @@ class Event(...) {
 | UserBlock | user_blocks | X (〃) | 없음 | ManyToOne(User `user`, User `blocked`, 둘 다 `ON DELETE CASCADE`). 차단 |
 | Meetup, MeetupGuest | meetups, meetup_guests | X | 없음 | 친구에게 그날 볼지 물어본 것이나 적어 둔 약속과, 부른 친구의 답. UNIQUE(user_id, meet_on). 부른 친구는 `friendships` 를 가리켜 친구를 끊으면 함께 지워진다. 날짜가 지나면 지운다 |
 | UserReport | user_reports | X (〃) | handle() | ManyToOne(User? `reporter`, `ON DELETE SET NULL`), ManyToOne(User `reported`, `ON DELETE CASCADE`). 사람 신고. `reported_name` = 신고할 때 보인 이름 |
+| Ward | wards | X (〃) | 없음 | 병동 (V32). `rules`(`WardRules`), `invite`(`WardInvite`). UNIQUE(name_key) = 빈칸과 대소문자를 뺀 병원·병동 이름. 병동을 바꾸는 요청은 이 행을 먼저 잠근다 (`WardTransaction`) |
+| WardMember | ward_members | X (`joined_at` 직접 지정) | canUpload(), visibleFrom() | ManyToOne(Ward), ManyToOne(User) 둘 다 `ON DELETE CASCADE`. UNIQUE(user_id) = 한 사람은 한 병동. 앱은 이 행의 id 로 사람을 가리킨다. 병동을 맡은 사람은 `List<WardMember>.owner()` 로 찾는다 (맡은 사람이 탈퇴했으면 가장 먼저 들어온 사람) |
+| WardPerson | ward_people | X | 없음 | ManyToOne(Ward, `ON DELETE CASCADE`), OneToOne(WardMember? `member`, `ON DELETE CASCADE`). 근무표에 적힌 사람. 가린 이름과 해시만 있다. 들어온 사람이 나가면 이 행과 근무표의 그 줄도 지워진다 |
+| WardJoinRequest | ward_join_requests | X (`requested_at` 직접 지정) | isWaiting(), requestAgain(), decline(), expel(), takeNotice() | ManyToOne(Ward), ManyToOne(User) 둘 다 `ON DELETE CASCADE`. 거두거나 거절해도 남아 알림이 되풀이되지 않게 한다. `guarded` 면 확인 없이 들어오는 병동이어도 확인을 거친다 |
+| WardRoster, WardRosterRow | ward_rosters, ward_roster_rows | X (`uploaded_at` 직접 지정) | typeOf(), dutyCount | 병동의 한 달 근무표와 사람마다의 줄. UNIQUE(ward_id, month_start). `types` 는 JSON, `duties` 는 1일부터의 종류 ID 를 쉼표로 이은 것. ManyToOne(User? `uploader`, `ON DELETE SET NULL`) |
+| WardRosterFill | ward_roster_fills | X | 없음 | 회원의 한 달 달력을 병동 근무표에 맞춰야 한다는 표시. PK(user_id, month_start). 다시 남길 때마다 request_count 가 오르고, 맞추면 지운다 (`WardRosterFiller`) |
 | Holiday | holidays | X | 없음 | 없음. PK = 날짜. V29 에 2025~2027년이 들어 있다 |
 | Host | hosts | **X (미구현)** | 없음 | OneToMany(EventHost). 행사 삭제·주최 교체 뒤 남은 행사와 구독이 없으면 삭제된다 (`HostService.deleteHostsWithoutEvents`) |
 | View | views | **X (미구현)** | 없음 | OneToOne(Event) |
@@ -262,6 +270,8 @@ class Event(...) {
 |---------|-------|------|
 | AlarmSettings | User.alarmSettings | `data class` 허용, push/bookmark/calendar/marketing 설정. `allowsPush()` = 푸시 전체 스위치 (true 일 때만. null 은 꺼짐 — 북마크 알림 쿼리·앱 설정 화면과 같은 기준). `User.alarmSettings` 는 nullable: 네 칸이 모두 NULL 인 예전 사용자는 Hibernate 가 null 로 읽는다. 푸시 판단은 `User.allowsPush()`, 응답은 `UserResponse` 가 네 값을 null 로 채운다 |
 | DutySharing | Friendship.shares | 한 친구에게 보여 주는 것 네 가지: 근무, 쉬는 날(처음부터 켬), 나이트 뒤 자는 시간, 지금 상태(처음에는 끔) |
+| WardRules | Ward.rules | 병동을 맡은 사람이 정하는 것: 들어올 때 확인하기, 누구나 근무표 올리기 |
+| WardInvite | Ward.invite | 지금 열리는 초대 하나: 여섯 글자 코드, 링크의 token, 끝나는 때. 바꾸면 전에 보낸 것은 열리지 않는다 |
 | VolunteerTraits | VolunteerProgram.traits, VolunteerPosting.traits | 자격 칩: `license_required`(면허 필요), `student_only`, `youth_only`, `nurse_preferred`, `student_welcome`, `patient_contact`. `allows(eligibility)` = 피드·구독의 간호학생만/간호사만/모두 필터 기준. 카드는 회차 값을 `combine` 한다 |
 
 ## 디바이스 토큰 엔티티 규칙
@@ -302,10 +312,12 @@ class Event(...) {
 | MeetupAnswer | YES, NO | MeetupGuest.answer (아직 답하지 않았으면 null) |
 | UserReportReason | OFFENSIVE_PROFILE, HARASSMENT, IMPERSONATION | UserReport.reason |
 | UserReportStatus | RECEIVED, ACTION_TAKEN, NO_VIOLATION | UserReport.status |
+| WardVisibility | JOINED_MONTH, TODAY, ALL | WardMember.visibility, WardJoinRequest.visibility. 내 근무를 병동에 언제부터 보여 줄지 |
+| WardJoinRequestStatus | WAITING, DECLINED, CANCELLED | WardJoinRequest.status |
 | EventStatus | PENDING, RECRUITMENT_WAITING, RECRUITING, EVENT_WAITING, ACTIVE, FINISHED | Event.status |
 | EventStatusGroup | PENDING, ACTIVE, FINISHED | Event.statusGroup |
 | LegacyEventType | CONFERENCE, SEMINAR, WEBINAR, WORKSHOP, CONTEST, CONTINUING_EDUCATION, EDUCATION, VOLUNTEER, TRAINING, SUPPORTERS, ETC | 옛 앱이 아는 기본 유형 (EventType.legacyCode 의 값). 행사 유형 자체는 2026-12-20 부터 테이블(`event_types`)이라 enum 이 아니다 |
-| AlarmType | 북마크: EVENT_START (행사 시작 하루 전), RECRUITMENT_END/START (행사 모집 마감·시작), JOB_RECRUITMENT_END/START (채용공고 접수 마감·시작), VOLUNTEER_RECRUITMENT_END/START (봉사 모집 마감, 시작·다시 열림), JOB_CHANGED·EVENT_CHANGED (마감이나 지원 자격이 바뀜). 친구(글 알람): FRIEND_REQUEST, FRIEND_ADDED, MEETUP_INVITED/SETTLED/CANCELLED/ANSWERED, USER_REPORT_RESULT. 구독: EVENT_SUBSCRIPTION_KEYWORD/HOST/TYPE, JOB_SUBSCRIPTION_KEYWORD/COMPANY, VOLUNTEER_SUBSCRIPTION_ORGANIZATION/KEYWORD/REGION | Alarm.type. 새 종류를 더할 때는 `title` 을 채우고, 옛 앱에 주는 종류 집합(`V1_INBOX_ALARM_TYPES` 등)에는 더하지 않는다 (api-conventions "알림함") |
+| AlarmType | 북마크: EVENT_START (행사 시작 하루 전), RECRUITMENT_END/START (행사 모집 마감·시작), JOB_RECRUITMENT_END/START (채용공고 접수 마감·시작), VOLUNTEER_RECRUITMENT_END/START (봉사 모집 마감, 시작·다시 열림), JOB_CHANGED·EVENT_CHANGED (마감이나 지원 자격이 바뀜). 친구(글 알람): FRIEND_REQUEST, FRIEND_ADDED, MEETUP_INVITED/SETTLED/CANCELLED/ANSWERED, USER_REPORT_RESULT. 병동(글 알람): WARD_JOIN_REQUEST, WARD_JOINED, WARD_ROSTER, WARD_OWNER. 구독: EVENT_SUBSCRIPTION_KEYWORD/HOST/TYPE, JOB_SUBSCRIPTION_KEYWORD/COMPANY, VOLUNTEER_SUBSCRIPTION_ORGANIZATION/KEYWORD/REGION | Alarm.type. 새 종류를 더할 때는 `title` 을 채우고, 옛 앱에 주는 종류 집합(`V1_INBOX_ALARM_TYPES` 등)에는 더하지 않는다 (api-conventions "알림함") |
 | SubscriptionType | EVENT_KEYWORD, EVENT_HOST, EVENT_TYPE, JOB_KEYWORD, JOB_COMPANY, VOLUNTEER_KEYWORD, VOLUNTEER_ORGANIZATION, VOLUNTEER_REGION | Subscription.type — `SubscriptionType.toAlarmType()` 로 AlarmType 1:1 매핑. `isVolunteer` 면 옛 앱 목록에서 숨긴다 |
 | VolunteerSource | V1365, VMS, DUIT | VolunteerPosting.source, 카드의 `source_mask` 비트 |
 | VolunteerStatus | UPCOMING, OPEN, CLOSED | VolunteerPosting/Program.status |

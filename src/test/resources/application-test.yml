@@ -103,6 +103,11 @@ firebase:
 api:
   work24:
     auth-key: test-key
+
+# 병동 근무표의 이름을 알아보는 값 (테스트용)
+ward:
+  name-key: test-ward-name-key
+
 # AI 비서: 테스트는 공급자를 부르지 않는다 (가짜 LlmClient 로 바꾸는 테스트만 켠다)
 assistant:
   enabled: false

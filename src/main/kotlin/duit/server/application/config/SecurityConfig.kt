@@ -79,6 +79,7 @@ class SecurityConfig(
                         "/api/v1/admin/auth/login/verify",
                         "/api/v1/alarms/test",
                         "/api/v1/friend-links/open/{token}/days-off",
+                        "/api/v1/wards/find",
                     ).permitAll()
                     // 회사 북마크 목록은 인증 필요 — `{companyId}` 와일드카드보다 먼저 평가되어야 함
                     .requestMatchers(HttpMethod.GET, "/api/v1/companies/bookmarked")
@@ -106,6 +107,7 @@ class SecurityConfig(
                         "/api/v1/holidays",
                         "/api/v1/friend-links/open/{token}",
                         "/api/v1/friend-rooms/open/{token}",
+                        "/api/v1/wards/open/{token}",
                         "/api/v1/duty-link/open/{token}",
                     ).permitAll()
 

@@ -18,6 +18,7 @@ import io.mockk.*
 import jakarta.persistence.EntityNotFoundException
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.LocalDateTime
 import java.util.*
 
@@ -48,7 +49,7 @@ class UserServiceUnitTest {
         securityUtil = mockk()
         userService = UserService(
             userRepository, userDeviceTokenRepository, loginDeviceService, subscriptionRepository, jobBookmarkRepository,
-            companyBookmarkRepository, bookmarkedEventIdsCache, firebaseUtil, securityUtil,
+            companyBookmarkRepository, bookmarkedEventIdsCache, firebaseUtil, securityUtil, TransactionTemplate(mockk(relaxed = true)),
         )
     }
 

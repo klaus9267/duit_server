@@ -52,6 +52,8 @@ services:
       JWT_ADMIN_VALIDITY: ${JWT_ADMIN_VALIDITY:-43200000}
       JUSO_SEARCH_KEY: ${JUSO_SEARCH_KEY:-}
       JUSO_COORD_KEY: ${JUSO_COORD_KEY:-}
+      # 병동 근무표의 이름을 알아보는 비밀 값 (rules/ward.md). 한 번 정하면 바꾸지 않는다
+      WARD_NAME_KEY: ${WARD_NAME_KEY:-}
       # AI 비서 (rules/assistant.md). 키·솔트를 넣고 ASSISTANT_ENABLED=true 로 켠다. 기본값은 application.yml 과 같다 — AssistantDeployConfigTest
       ASSISTANT_ENABLED: ${ASSISTANT_ENABLED:-false}
       OPENGATEWAY_API_KEY: ${OPENGATEWAY_API_KEY:-}
@@ -128,6 +130,8 @@ services:
       JWT_ADMIN_VALIDITY: ${JWT_ADMIN_VALIDITY:-43200000}
       JUSO_SEARCH_KEY: ${JUSO_SEARCH_KEY:-}
       JUSO_COORD_KEY: ${JUSO_COORD_KEY:-}
+      # 병동 근무표의 이름을 알아보는 비밀 값 (rules/ward.md). 한 번 정하면 바꾸지 않는다
+      WARD_NAME_KEY: ${WARD_NAME_KEY:-}
       # AI 비서 (rules/assistant.md). 키·솔트를 넣고 ASSISTANT_ENABLED=true 로 켠다. 기본값은 application.yml 과 같다 — AssistantDeployConfigTest
       ASSISTANT_ENABLED: ${ASSISTANT_ENABLED:-false}
       OPENGATEWAY_API_KEY: ${OPENGATEWAY_API_KEY:-}

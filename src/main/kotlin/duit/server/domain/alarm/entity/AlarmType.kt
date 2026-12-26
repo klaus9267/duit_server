@@ -36,6 +36,12 @@ enum class AlarmType {
     MEETUP_CANCELLED,               // 친구가 약속을 취소함
     MEETUP_ANSWERED,                // 물어본 친구가 답함
     USER_REPORT_RESULT,             // 내가 신고한 것을 확인함
+
+    // 병동 (글 알람)
+    WARD_JOIN_REQUEST,              // 내가 맡은 병동에 누가 들어오고 싶어 함
+    WARD_JOINED,                    // 확인을 기다리던 병동에 들어감
+    WARD_ROSTER,                    // 근무표가 올라오거나 내 근무가 바뀜
+    WARD_OWNER,                     // 병동을 맡게 됨
 }
 
 /** 구독이 만든 알람 (북마크 알람 제외) */

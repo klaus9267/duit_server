@@ -22,5 +22,7 @@ object DefaultDutyTypes {
         "sk" to DutyTypeDetail("병", "병가", DutyKind.LEAVE),
     )
 
+    val ids: Set<String> = TYPES.keys
+
     operator fun get(typeId: String): DutyTypeDetail? = TYPES[typeId]
 }

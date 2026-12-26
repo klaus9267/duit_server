@@ -39,6 +39,16 @@ import duit.server.domain.sync.entity.SyncDocumentId
 import duit.server.domain.sync.entity.SyncState
 import duit.server.domain.user.entity.User
 import duit.server.domain.user.repository.UserRepository
+import duit.server.domain.ward.entity.Ward
+import duit.server.domain.ward.entity.WardInvite
+import duit.server.domain.ward.entity.WardJoinRequest
+import duit.server.domain.ward.entity.WardMember
+import duit.server.domain.ward.entity.WardPerson
+import duit.server.domain.ward.entity.WardRoster
+import duit.server.domain.ward.entity.WardRosterFill
+import duit.server.domain.ward.entity.WardRosterFillId
+import duit.server.domain.ward.entity.WardRules
+import duit.server.domain.ward.entity.WardVisibility
 import duit.server.support.IntegrationTestSupport
 import duit.server.support.fixture.TestFixtures
 import org.junit.jupiter.api.AfterEach
@@ -86,6 +96,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
     private lateinit var jobPosting: JobPosting
     private lateinit var member: User
     private lateinit var other: User
+    private lateinit var ward: Ward
 
     @BeforeEach
     fun setUpCommittedFixtures() {
@@ -103,6 +114,10 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
                 authTime = 0, openedAt = now,
             )
             val friendships = listOf(member to other, other to member).map { (user, friend) -> Friendship(user = user, friend = friend, createdAt = now) }
+            ward = Ward(null, "탈퇴병원", "72병동", WardRules(approvalRequired = false, openUpload = true), WardInvite("WTHDRW", "withdraw-ward", now), now)
+                .also(entityManager::persist)
+            val wardMember = WardMember(ward = ward, user = member, name = "강예린", visibility = WardVisibility.ALL, owner = true, joinedAt = now)
+            val monthStart = LocalDate.of(2026, 12, 1)
             val meetups = listOf(member, other).map { Meetup(user = it, meetOn = now.toLocalDate(), plan = MeetupPlan(settled = false)) }
             listOf(
                 TestFixtures.admin(user = member, adminId = "withdraw-admin"),
@@ -141,6 +156,11 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
                 NearbyPress(user = member, target = other, pressedAt = now),
                 UserBlock(user = member, blocked = other, createdAt = now),
                 UserBlock(user = other, blocked = member, createdAt = now),
+                wardMember,
+                WardPerson(ward = ward, maskedName = "강○린", nameHash = "a".repeat(64), member = wardMember),
+                WardJoinRequest(ward = ward, user = member, name = "강예린", visibility = WardVisibility.ALL, invited = true, requestedAt = now),
+                WardRoster(null, ward, monthStart, types = emptyMap(), uploader = member, uploadedAt = now),
+                WardRosterFill(WardRosterFillId(member.id!!, monthStart), member, now, requestCount = 1),
                 UserReport(reporter = member, reported = other, reason = UserReportReason.HARASSMENT, reportedName = "남는회원", createdAt = now),
             ).forEach(entityManager::persist)
             member.deviceTokens.single().loginDevice = loginDevice
@@ -154,6 +174,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
             // 탈퇴가 막혀 실패한 테스트도 다음 테스트에 행을 남기지 않는다
             OWNED_ENTITIES.forEach { deleteWhere("$it e WHERE e.user.id = :id", member.id) }
             listOf(member, other).forEach { deleteWhere("User u WHERE u.id = :id", it.id) }
+            deleteWhere("Ward w WHERE w.id = :id", ward.id)
             deleteWhere("JobPosting jp WHERE jp.id = :id", jobPosting.id)
             deleteWhere("Company c WHERE c.id = :id", jobPosting.company!!.id)
             deleteWhere("View v WHERE v.event.id = :id", event.id)
@@ -267,7 +288,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
             "Admin", "Bookmark", "Alarm", "UserDeviceToken", "JobBookmark", "CompanyBookmark", "Subscription", "AssistantThread",
             "LoginDevice", "DeadlineAlarmSettings", "SyncState", "SyncDocument", "DutyType", "DutyDay", "PrivateImage",
             "PublicProfile", "Friendship", "FriendGroup", "FriendLink", "UserBlock", "NearbyPerson", "NearbyPress",
-            "Meetup", "DutyLink",
+            "Meetup", "DutyLink", "WardMember", "WardJoinRequest", "WardRosterFill",
         )
     }
 }

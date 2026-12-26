@@ -17,6 +17,7 @@ enum class ErrorCode(
     VALIDATION_FAILED("입력값 검증에 실패했습니다", HttpStatus.BAD_REQUEST),
     PAYLOAD_TOO_LARGE("보낸 내용이 너무 큽니다", HttpStatus.PAYLOAD_TOO_LARGE),
     TOO_MANY_ATTEMPTS("여러 번 틀려서 잠시 쉬어요. 조금 뒤에 다시 넣어 주세요.", HttpStatus.TOO_MANY_REQUESTS),
+    FEATURE_NOT_READY("아직 준비하고 있어요. 조금만 기다려 주세요.", HttpStatus.SERVICE_UNAVAILABLE),
 
     // 로그인 (앱은 이 둘일 때만 다시 로그인해 달라고 한다. 5xx 나 응답 없음은 로그인이 끝난 것이 아니다)
     LOGIN_EXPIRED("로그인이 끝났어요. 다시 로그인해 주세요.", HttpStatus.UNAUTHORIZED),
@@ -30,6 +31,9 @@ enum class ErrorCode(
     // 데이터베이스 관련 에러
     DATA_ACCESS_ERROR("데이터베이스 오류가 발생했습니다", HttpStatus.INTERNAL_SERVER_ERROR),
     DATA_INTEGRITY_VIOLATION("데이터 제약 조건 위반입니다", HttpStatus.CONFLICT),
+
+    // 병동
+    WARD_ALREADY_EXISTS("이미 있는 병동이에요. 새로 만드는 대신 들어가기를 요청해 주세요.", HttpStatus.CONFLICT),
 
     // AI 비서 (사용자에게 그대로 보이는 말이라 부드럽게 쓴다. 비용·공급자 같은 내부 사정은 드러내지 않는다)
     ASSISTANT_UNAVAILABLE("앗.. 지금은 요청을 처리할 수 없어요. 잠시 후 다시 시도해 주세요.", HttpStatus.SERVICE_UNAVAILABLE),

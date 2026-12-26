@@ -30,6 +30,17 @@ interface FriendRequestRepository : JpaRepository<FriendRequest, Long> {
     )
     fun findSent(@Param("userId") userId: Long, @Param("since") since: LocalDateTime): List<FriendRequestRow>
 
+    /** [otherIds] 에게 보내고 답을 기다리는 요청. 거절된 것도 준다 */
+    @Query(
+        "SELECT new duit.server.domain.friend.repository.FriendRequestPairRow(r.id, r.requester.id, r.receiver.id) FROM FriendRequest r " +
+            "WHERE r.requester.id = :userId AND r.receiver.id IN :otherIds AND r.cancelled = FALSE AND r.requestedAt > :since"
+    )
+    fun findSentTo(
+        @Param("userId") userId: Long,
+        @Param("otherIds") otherIds: Collection<Long>,
+        @Param("since") since: LocalDateTime,
+    ): List<FriendRequestPairRow>
+
     @Query(
         "SELECT COUNT(r) FROM FriendRequest r " +
             "WHERE r.receiver.id = :userId AND r.cancelled = FALSE AND r.declinedAt IS NULL AND r.requestedAt > :since"

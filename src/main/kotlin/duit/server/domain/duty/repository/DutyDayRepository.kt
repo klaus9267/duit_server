@@ -27,6 +27,20 @@ interface DutyDayRepository : SyncedRowRepository<DutyDay, DutyDayId> {
         @Param("from") from: LocalDate,
         @Param("to") to: LocalDate,
     ): List<DutyDayRow>
+
+    /** 병동 근무표와 다르게 적어 둔 날과 근무표에 적힌 근무 (날짜순) */
+    @Query(
+        "SELECT new duit.server.domain.duty.repository.RosterDifferenceRow(d.id.dutyDate, d.rosterTypeId) FROM DutyDay d " +
+            "WHERE d.id.userId = :userId AND d.id.dutyDate BETWEEN :from AND :to " +
+            "AND d.rosterTypeId IS NOT NULL AND (d.detail.typeId IS NULL OR d.detail.typeId <> d.rosterTypeId) ORDER BY d.id.dutyDate"
+    )
+    fun findRosterDifferences(
+        @Param("userId") userId: Long,
+        @Param("from") from: LocalDate,
+        @Param("to") to: LocalDate,
+    ): List<RosterDifferenceRow>
 }
 
 data class DutyDayRow(val userId: Long, val date: LocalDate, val typeId: String)
+
+data class RosterDifferenceRow(val date: LocalDate, val typeId: String)

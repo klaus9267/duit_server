@@ -195,4 +195,5 @@ The test `application.yml` shadows the main `application.yml` on the classpath, 
 | `rules/assistant.md` | AI 비서 구조·격리·컨텍스트 창·비용 한도·클라이언트 계약(SSE·위젯) | AI 비서(`domain.assistant`) 작업 시 |
 | `rules/duty-space.md` | 근무 공간: 기기끼리 맞추는 규칙, 근무표·공휴일, 앱과의 약속, 서버가 받지 않는 값 | 근무 공간(`domain.sync`, `domain.duty`) 작업 시 |
 | `rules/friends.md` | 친구: 보여 주는 것, 친구가 되는 길, 앱 없이 보는 링크, 약속, 신고, 기본 근무 종류 | 친구(`domain.friend`, `domain.meetup`, `domain.profile`) 작업 시 |
+| `rules/ward.md` | 병동: 초대와 들어가기, 근무표 올리기, 사람들의 달력 채우기, 이름을 다루는 법, 이름 열쇠 | 병동(`domain.ward`) 작업 시 |
 | `rules/work-log.md` | 작업 일지, 기술적 결정 기록 | 작업 시작/완료 시 기록 |
