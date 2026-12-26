@@ -1,6 +1,10 @@
 package duit.server.domain.job.service
 
+import duit.server.domain.job.dto.JobDeadline
+import duit.server.domain.job.dto.JobDeadlineChange
+import duit.server.domain.job.dto.JobPostingChange
 import duit.server.domain.job.dto.JobPostingDuplicateCandidate
+import duit.server.domain.job.entity.CloseType
 import duit.server.domain.job.entity.Company
 import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.job.entity.JobPostingWork24Detail
@@ -17,12 +21,17 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import io.mockk.verifyOrder
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Optional
 
 @DisplayName("JobSyncWriter 단위 테스트")
@@ -231,6 +240,112 @@ class JobSyncWriterTest {
 
             verify(exactly = 0) { repository.deactivateMissingActivePostings(any(), any(), any()) }
             assertThat(outcome.snapshotDrop).isEqualTo(SnapshotDrop(700, 1_354, 1_354))
+        }
+    }
+
+    @Nested
+    @DisplayName("write() 가 돌려주는 바뀐 공고")
+    inner class ChangedPostingsTests {
+
+        private val closesOn = LocalDate.now().plusDays(10)
+
+        private fun detail(closesOn: LocalDate) = JobPostingWork24Detail(
+            wantedTitle = "간호사 채용",
+            receiptCloseDt = closesOn.format(DateTimeFormatter.BASIC_ISO_DATE),
+            expiresAt = closesOn.atStartOfDay(),
+        )
+
+        private fun stored(id: Long, isActive: Boolean = true) =
+            JobPosting(id = id, wantedAuthNo = "K-$id", isActive = isActive).apply { updateWork24Detail(detail(closesOn)) }
+
+        private fun fetched(id: Long, closesOn: LocalDate = this.closesOn, isActive: Boolean = true) =
+            fetchResult(externalId = "K-$id", isActive = isActive).copy(detail = detail(closesOn))
+
+        private fun changesAfter(stored: List<JobPosting>, fetched: List<JobFetchResult>): List<JobPostingChange> {
+            every { repository.findAllByWantedAuthNoIn(any()) } returns stored
+            return writer.write(SourceType.WORK24, batch(*fetched.toTypedArray()), snapshotStartedAt).changes
+        }
+
+        @Test
+        fun `덮어쓰기 전의 마감과 견줘 바뀐 공고만 돌려주고, 공고에는 새 마감을 넣는다`() {
+            val postings = listOf(stored(1L), stored(2L))
+
+            val changes = changesAfter(postings, listOf(fetched(1L, closesOn = closesOn.plusDays(7)), fetched(2L)))
+
+            assertThat(changes).containsExactly(
+                JobPostingChange(
+                    jobPostingId = 1L,
+                    deadline = JobDeadlineChange(
+                        before = JobDeadline(CloseType.FIXED, closesOn),
+                        after = JobDeadline(CloseType.FIXED, closesOn.plusDays(7)),
+                    ),
+                    requirementsChanged = false,
+                )
+            )
+            assertThat(postings.first().expiresAt).isEqualTo(closesOn.plusDays(7).atStartOfDay())
+        }
+
+        @Test
+        fun `새 공고와 내려간 공고, 다시 올라온 공고는 바뀐 공고로 보지 않는다`() {
+            val extended = closesOn.plusDays(7)
+
+            val changes = changesAfter(
+                stored = listOf(stored(1L), stored(2L, isActive = false)),
+                fetched = listOf(
+                    fetched(1L, closesOn = extended, isActive = false),
+                    fetched(2L, closesOn = extended),
+                    fetched(3L, closesOn = extended),
+                ),
+            )
+
+            assertThat(changes).isEmpty()
+        }
+
+        @ParameterizedTest(name = "진행 중 {1}건 중 {0}건이 바뀌면 {2}건을 알린다")
+        @CsvSource(
+            "20, 20, 20", // 20건까지는 모두 바뀌어도 알린다
+            "21, 21, 0",
+            "21, 69, 0",
+            "21, 70, 21", // 30% 까지는 알린다
+            "60, 200, 60",
+            "61, 200, 0",
+        )
+        fun `한꺼번에 너무 많이 바뀌면 공고가 아니라 수집한 글이 달라진 것으로 보고 하나도 알리지 않는다`(
+            changed: Int,
+            active: Int,
+            reported: Int,
+        ) {
+            val ids = (1L..active)
+
+            val changes = changesAfter(
+                stored = ids.map(::stored),
+                fetched = ids.map { fetched(it, closesOn = if (it <= changed) closesOn.plusDays(1) else closesOn) },
+            )
+
+            assertThat(changes).hasSize(reported)
+        }
+
+        @Test
+        fun `내려간 공고와 새 공고는 바뀐 비율을 셀 때 넣지 않는다`() {
+            val changes = changesAfter(
+                stored = (1L..100L).map(::stored),
+                // 진행 중으로 남은 30건 중 21건이 바뀌었다. 전체 200건으로 세면 11% 라 그냥 넘어간다
+                fetched = (1L..200L).map {
+                    fetched(it, closesOn = if (it <= 21L) closesOn.plusDays(1) else closesOn, isActive = it !in 31L..100L)
+                },
+            )
+
+            assertThat(changes).isEmpty()
+        }
+
+        @Test
+        fun `공고를 읽기 전에 출처를 잠가 두 서버가 같은 변경을 함께 보지 않는다`() {
+            changesAfter(listOf(stored(1L)), listOf(fetched(1L)))
+
+            verifyOrder {
+                syncStateRepository.lock(SourceType.WORK24)
+                repository.findAllByWantedAuthNoIn(any())
+            }
         }
     }
 

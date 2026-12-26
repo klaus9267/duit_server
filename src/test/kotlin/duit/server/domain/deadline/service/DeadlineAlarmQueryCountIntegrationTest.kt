@@ -1,8 +1,11 @@
 package duit.server.domain.deadline.service
 
 import duit.server.domain.alarm.entity.Alarm
+import duit.server.domain.alarm.entity.AlarmType
 import duit.server.domain.deadline.support.DeadlineFixtures
 import duit.server.domain.host.entity.Host
+import duit.server.domain.job.dto.JobPostingChange
+import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.user.entity.User
 import duit.server.domain.volunteer.entity.VolunteerBookmark
 import duit.server.support.IntegrationTestSupport
@@ -28,6 +31,9 @@ class DeadlineAlarmQueryCountIntegrationTest : IntegrationTestSupport() {
 
     @Autowired
     private lateinit var writer: DeadlineAlarmWriter
+
+    @Autowired
+    private lateinit var changeNotificationService: PostingChangeNotificationService
 
     private val today = LocalDate.now()
     private lateinit var host: Host
@@ -108,4 +114,22 @@ class DeadlineAlarmQueryCountIntegrationTest : IntegrationTestSupport() {
 
         assertThat(upcomingSelects(each = 5)).isEqualTo(upcomingSelects(each = 1))
     }
+
+    @Test
+    fun `바뀐 공고 알림의 SELECT 수는 공고·사용자 수와 상관없다`() {
+        fun changeSelects(users: Int, postings: Int): Int {
+            val changed = List(postings) { save(TestFixtures.jobPosting(companyName = "SQL 수 병원 ${sequence++}")) }
+            val receivers = List(users) { user() }
+            receivers.forEach { user -> changed.forEach { save(TestFixtures.jobBookmark(user, it)) } }
+            // 절반은 전에도 바뀌어 있던 알람을 다시 올린다
+            changed.filterIndexed { index, _ -> index % 2 == 0 }.forEach { posting ->
+                receivers.forEach { save(Alarm(user = it, jobPosting = posting, type = AlarmType.JOB_CHANGED, title = "지난 변경")) }
+            }
+            return selects { changeNotificationService.notifyJobPostingsChanged(changed.map(::requirementsChange)) }
+        }
+
+        assertThat(changeSelects(users = 5, postings = 6)).isEqualTo(changeSelects(users = 1, postings = 2))
+    }
+
+    private fun requirementsChange(posting: JobPosting) = JobPostingChange(posting.id!!, deadline = null, requirementsChanged = true)
 }

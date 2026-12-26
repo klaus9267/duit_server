@@ -11,10 +11,17 @@ import duit.server.domain.deadline.repository.DeadlineAlarmRunRepository
 import duit.server.domain.deadline.repository.DeadlineAlarmSettingsRepository
 import duit.server.domain.deadline.support.CommittedDeadlineData
 import duit.server.domain.deadline.support.DeadlineFixtures
+import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.job.entity.JobPostingWork24Detail
+import duit.server.domain.job.entity.SourceType
+import duit.server.domain.job.service.JobSyncWriter
 import duit.server.domain.subscription.service.push.SubscriptionPush
 import duit.server.domain.subscription.service.push.SubscriptionPushSender
 import duit.server.domain.user.entity.User
 import duit.server.infrastructure.external.discord.DiscordService
+import duit.server.infrastructure.external.job.dto.CompanyFetchResult
+import duit.server.infrastructure.external.job.dto.JobFetchBatch
+import duit.server.infrastructure.external.job.dto.JobFetchResult
 import duit.server.support.IntegrationTestSupport
 import duit.server.support.RequiresDocker
 import duit.server.support.fixture.TestFixtures
@@ -41,15 +48,17 @@ import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Collections
 import java.util.concurrent.Callable
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * 마이그레이션한 스키마(운영과 같은 열·인덱스·외래키)와 InnoDB 에서 확인한다: 받을 사람을 고르는 날짜 계산, 두 서버가 함께 돌 때 한 번만 보내는지,
- * 설정을 겹쳐 저장해도 서로 막지 않는지. 커밋과 잠금을 봐야 해서 테스트 트랜잭션 없이 돌린다.
+ * 마이그레이션한 스키마(운영과 같은 열·인덱스·외래키)와 InnoDB 에서 확인한다: 받을 사람을 고르는 날짜 계산, 두 서버가 함께 돌 때 한 번만 보내고
+ * 한 번만 알아채는지, 설정을 겹쳐 저장해도 서로 막지 않는지. 커밋과 잠금을 봐야 해서 테스트 트랜잭션 없이 돌린다.
  */
 @RequiresDocker
 @Testcontainers
@@ -74,6 +83,9 @@ class DeadlineAlarmMySqlTest : IntegrationTestSupport() {
 
     @Autowired
     private lateinit var discordService: DiscordService
+
+    @Autowired
+    private lateinit var jobSyncWriter: JobSyncWriter
 
     @Autowired
     private lateinit var alarmRepository: AlarmRepository
@@ -211,6 +223,57 @@ class DeadlineAlarmMySqlTest : IntegrationTestSupport() {
         inbox("includeAll" to "true", "isRead" to "false").andExpect(jsonPath("$.content[*].type", contains("JOB_CHANGED")))
         inbox("isRead" to "true").andExpect(jsonPath("$.content[*].type", contains("JOB_SUBSCRIPTION_KEYWORD")))
         inbox().andExpect(jsonPath("$.content[*].type", contains("JOB_SUBSCRIPTION_KEYWORD")))
+    }
+
+    @Test
+    fun `두 서버가 함께 동기화하면 나중 서버는 앞의 반영을 기다렸다가 견줘, 바뀐 공고를 한 번만 찾는다`() {
+        fun batch(closesOn: LocalDate) = JobFetchBatch(
+            postings = listOf(
+                JobFetchResult(
+                    externalId = "K-SYNC-RACE",
+                    isActive = true,
+                    detail = JobPostingWork24Detail(
+                        wantedTitle = "병동 간호사 모집",
+                        jobsCd = "304000",
+                        receiptCloseDt = closesOn.format(DateTimeFormatter.BASIC_ISO_DATE),
+                        expiresAt = closesOn.atStartOfDay(),
+                    ),
+                    company = CompanyFetchResult(corpNm = "동기화 병원"),
+                )
+            ),
+            activeExternalIds = setOf("K-SYNC-RACE"),
+            isCompleteSnapshot = false,
+        )
+        jobSyncWriter.write(SourceType.WORK24, batch(today.plusDays(10)), LocalDateTime.now())
+        val extended = batch(today.plusDays(17))
+        val written = CountDownLatch(1)
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            // 먼저 온 서버는 다 쓴 뒤에도 커밋까지 시간이 걸린다
+            val first = executor.submit(
+                Callable {
+                    data.inTransaction {
+                        jobSyncWriter.write(SourceType.WORK24, extended, LocalDateTime.now()).changes.also {
+                            written.countDown()
+                            Thread.sleep(1_000)
+                        }
+                    }
+                }
+            )
+            assertThat(written.await(30, TimeUnit.SECONDS)).isTrue()
+
+            val second = jobSyncWriter.write(SourceType.WORK24, extended, LocalDateTime.now()).changes
+
+            assertThat(first.get(30, TimeUnit.SECONDS).single().deadline?.after?.date).isEqualTo(today.plusDays(17))
+            assertThat(second).isEmpty()
+        } finally {
+            executor.shutdownNow()
+            data.inTransaction {
+                entityManager.createQuery("SELECT p FROM JobPosting p WHERE p.wantedAuthNo = 'K-SYNC-RACE'", JobPosting::class.java)
+                    .resultList.forEach(entityManager::remove)
+                entityManager.createQuery("DELETE FROM JobSyncState s").executeUpdate()
+            }
+        }
     }
 
     /** [count] 개의 요청을 같은 때에 시작한다 */

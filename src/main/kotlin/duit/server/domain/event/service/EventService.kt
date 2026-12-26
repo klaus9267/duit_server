@@ -9,6 +9,7 @@ import duit.server.domain.common.dto.pagination.PageInfo
 import duit.server.domain.common.dto.pagination.PageResponse
 import duit.server.domain.common.dto.pagination.PaginationField
 import duit.server.domain.common.extensions.findByIdOrThrow
+import duit.server.domain.deadline.service.PostingChangeNotificationService
 import duit.server.domain.event.dto.Event4CalendarRequest
 import duit.server.domain.event.dto.EventCreateRequest
 import duit.server.domain.event.dto.EventCursorPaginationParam
@@ -52,6 +53,7 @@ class EventService(
     private val hostService: HostService,
     private val eventTypeCatalog: EventTypeCatalog,
     private val eventTypeResolver: EventTypeResolver,
+    private val postingChangeNotificationService: PostingChangeNotificationService,
 ) {
     @Transactional
     fun createEvent(
@@ -270,9 +272,11 @@ class EventService(
         }
 
         val previousHostIds = event.hosts.mapNotNull { it.id }
+        val previousRecruitmentEndAt = event.recruitmentEndAt
         event.update(updateRequest, eventType, eventThumbnailUrl, hosts)
         val saved = eventRepository.save(event)
         hostService.deleteHostsWithoutEvents(previousHostIds - saved.hosts.mapNotNull { it.id }.toSet())
+        postingChangeNotificationService.notifyEventDeadlineChanged(saved, previousRecruitmentEndAt)
 
         // 캐시 무효화
         eventCacheEvictService.evictAll()

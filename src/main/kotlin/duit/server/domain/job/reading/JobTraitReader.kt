@@ -5,6 +5,7 @@ import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.job.entity.JobShiftTime
 import duit.server.domain.job.entity.JobTraits
 import java.time.LocalDate
+import kotlin.reflect.KMutableProperty1
 
 /**
  * 공고 글을 읽어 기관 종류·받는 경력·근무를 정한다. 앱이 카드와 상세에 보여 주는 말과 필터 결과가 어긋나지 않도록
@@ -18,6 +19,21 @@ object JobTraitReader {
      * 2026-12-24 진행 중인 공고 934건에서 가장 긴 칸은 1,851자다
      */
     private const val READ_LIMIT = 3_000
+
+    /** 받는 경력을 정할 때 읽는 칸. 규칙이 새 칸을 보게 되면 여기에도 더한다 (공고가 바뀌었는지 견줄 때 쓴다) */
+    val CAREER_TEXTS: List<KMutableProperty1<JobPosting, String?>> = listOf(
+        JobPosting::wantedTitle,
+        JobPosting::relJobsNm,
+        JobPosting::jobCont,
+        JobPosting::enterTpNm,
+        JobPosting::forLang,
+        JobPosting::major,
+        JobPosting::certificate,
+        JobPosting::compAbl,
+        JobPosting::pfCond,
+        JobPosting::etcPfCond,
+        JobPosting::etcHopeCont,
+    )
 
     fun read(posting: JobPosting, today: LocalDate): JobTraits {
         val title = decodeEntities(posting.wantedTitle.text()).appTrim()

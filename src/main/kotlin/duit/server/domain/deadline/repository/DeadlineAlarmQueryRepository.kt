@@ -75,6 +75,9 @@ class DeadlineAlarmQueryRepository(
     private val isOpenNursePosting: BooleanExpression =
         jobPosting.isActive.isTrue.and(JobPostingListing.nurseTarget(jobPosting))
 
+    private val wantsChanges: BooleanExpression =
+        settings.postingChanged.isTrue.orDefault(DeadlineAlarmPreference.DEFAULT.postingChanged)
+
     /** 알림을 [hour] 시에 받는 사용자의 북마크 중, 마감까지 고를 수 있는 날([DeadlineAlarmPreference.DAYS_BEFORE])만큼 남은 것 */
     fun findClosing(today: LocalDate, hour: Int): List<BookmarkedDeadline> {
         val days = DeadlineAlarmPreference.DAYS_BEFORE.map { today.plusDays(it.toLong()) }
@@ -104,6 +107,27 @@ class DeadlineAlarmQueryRepository(
         events(today, user.id.eq(userId), eventNotOpened(today)) +
             jobPostings(user.id.eq(userId), jobPostingNotOpened(today)) +
             volunteerPrograms(user.id.eq(userId), program.recruitStartDate.goe(today), opensForFirstTime(today))
+
+    /** 바뀐 공고를 북마크하고, 공고가 바뀌면 알려 달라고 한 사람. 그 사이 내려간 공고는 뺀다 */
+    fun findJobChangeReceivers(jobPostingIds: Collection<Long>): List<JobChangeReceiver> =
+        jobPostingIds.chunked(IN_CLAUSE_CHUNK_SIZE).flatMap { ids ->
+            queryFactory.select(user.id, jobPosting.id)
+                .from(jobBookmark)
+                .join(jobBookmark.jobPosting(), jobPosting)
+                .join(jobBookmark.user(), user)
+                .leftJoin(settings).on(settings.userId.eq(user.id))
+                .where(jobPosting.id.`in`(ids), isOpenNursePosting, wantsBookmarkAlarms, wantsChanges)
+                .fetch()
+                .map { JobChangeReceiver(userId = it.get(user.id)!!, jobPostingId = it.get(jobPosting.id)!!) }
+        }
+
+    fun findEventChangeReceiverIds(eventId: Long): List<Long> =
+        queryFactory.select(user.id)
+            .from(eventBookmark)
+            .join(eventBookmark.user(), user)
+            .leftJoin(settings).on(settings.userId.eq(user.id))
+            .where(eventBookmark.event().id.eq(eventId), wantsEventAlarms, wantsChanges)
+            .fetch()
 
     fun findLabels(targets: Collection<DeadlineTarget>): Map<DeadlineTarget, DeadlineTargetLabel> =
         targets.groupBy({ it.type }, { it.id }).flatMap { (type, ids) ->
@@ -306,3 +330,5 @@ class DeadlineAlarmQueryRepository(
         private const val VOLUNTEER_PRIORITY = 1
     }
 }
+
+data class JobChangeReceiver(val userId: Long, val jobPostingId: Long)

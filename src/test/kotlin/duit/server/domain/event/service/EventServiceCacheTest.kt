@@ -60,7 +60,7 @@ class EventServiceCacheTest {
             eventRepository, securityUtil, discordService,
             EventHostResolver(hostService, fileStorageService), fileStorageService, eventQueryService, eventCacheEvictService,
             mockk(relaxed = true), bookmarkedEventIdsCache, mockk(relaxed = true), hostService,
-            eventTypes, EventTypeResolver(eventTypes),
+            eventTypes, EventTypeResolver(eventTypes), mockk(relaxed = true),
         )
         every { hostService.deleteHostsWithoutEvents(any()) } returns 0
     }
