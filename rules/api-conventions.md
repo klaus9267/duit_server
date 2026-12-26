@@ -515,6 +515,7 @@ fun createEvent(
 - 앱은 모르는 종류의 알람을 받으면 업데이트 안내를 띄운다. 그래서 이미 배포된 앱이 아는 종류만 `AlarmType.kt` 의 집합에 적어 두고 그 종류만 준다. 새 종류를 만들어도 이 집합에는 더하지 않는다
   - v1: 행사 알람 (`V1_INBOX_ALARM_TYPES`). v2 기본: 행사와 채용 구독 (`V2_INBOX_ALARM_TYPES`). v2 `includeVolunteer=true`: 봉사 알람도 (`V2_VOLUNTEER_INBOX_ALARM_TYPES`)
   - v2 `includeAll=true`: 앞으로 더할 종류까지 모두. 모르는 종류를 글로 보여 줄 수 있는 앱만 보낸다
+- 봉사 화면이 생기기 전의 앱(v1 과 v2 기본 요청)은 행사의 모집 시작·마감 알람에 날짜와 상관없이 "내일 …" 이라고 적는다. 그래서 이 두 요청에는 마감 하루 전에 올린 `RECRUITMENT_END` 만 준다 (`AlarmRepository.findInbox` 의 `saysTomorrow`). 3일 전이나 당일 마감, 접수 시작은 푸시로만 가고, `includeVolunteer=true` 나 `includeAll=true` 로 물으면 모두 준다
 - v2 응답의 `title`·`body` = 알림함에 그대로 보여 줄 글, `link` = 대상이 없는 알람을 눌렀을 때 앱에서 열 곳 (모두 null 가능)
   - 앱: 모르는 `type` 이면 `title`·`body` 를 그대로 보여 준다. `target` 은 `includeAll=true` 일 때만 null 일 수 있다
   - 서버: 새로 더하는 종류는 `title` 을 늘 채운다. 예전부터 있던 종류는 null 일 수 있고, 그때는 앱이 `type` 과 `target` 으로 문구를 만든다
