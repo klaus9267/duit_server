@@ -17,7 +17,9 @@ class SyncService(
     fun sync(request: SyncRequest): SyncResponse {
         val userId = securityUtil.getCurrentUserId()
         val deviceId = securityUtil.getCurrentDevice().deviceId
-        require(request.changes.values.sumOf { it.size } <= MAX_CHANGES) { "한 번에 ${MAX_CHANGES}건까지 보낼 수 있습니다" }
+        val changes: List<Any?> = request.changes.values.flatten()
+        require(null !in changes) { "changes 에 null 이 있습니다" }
+        require(changes.size <= MAX_CHANGES) { "한 번에 ${MAX_CHANGES}건까지 보낼 수 있습니다" }
 
         if (request.opened) loginDeviceService.markOpened(deviceId)
         return if (request.changes.isEmpty()) syncLedger.pull(userId, SyncCursor.parseOrNull(request.cursor))

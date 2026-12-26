@@ -16,6 +16,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.http.MediaType
@@ -443,6 +445,16 @@ class SyncIntegrationTest : CommittedIntegrationTestSupport() {
 
             post(phone, """{"sentAt":$now,"changes":{"dutyDays":[${dates.joinToString(",") { day(it, "D") }}]}}""")
                 .andExpect(status().isBadRequest)
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = [
+            """{"dutyDays":null}""",
+            """{"dutyDays":[null]}""",
+            """{"dutyDays":[{"key":"2026-12-26","changedAt":1,"value":null,"changedFields":[null]}]}""",
+        ])
+        fun `목록에 null 이 섞여 있으면 400`(changes: String) {
+            post(phone, """{"sentAt":$now,"changes":$changes}""").andExpect(status().isBadRequest)
         }
 
         @Test
