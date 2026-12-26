@@ -55,9 +55,7 @@ class SyncLedger(
     /** 보낸 변경을 적고 다른 기기에서 바뀐 것을 가져간다 */
     @Transactional
     fun exchange(userId: Long, deviceId: Long, request: SyncRequest, now: Long = System.currentTimeMillis()): SyncResponse {
-        syncStateRepository.insertIfAbsent(userId, epoch = now)
-        val state = syncStateRepository.findForUpdate(userId)
-            ?: throw EntityNotFoundException("사용자를 찾을 수 없습니다: $userId") // 그사이 탈퇴했다
+        val state = lock(userId, now)
         val seen = state.seenBy(SyncCursor.parseOrNull(request.cursor))
         val revisionBefore = state.revision
 
@@ -74,6 +72,24 @@ class SyncLedger(
             respond(state, seen, revisionBefore)
         }
         return response.copy(conflicts = writer.conflicts(), rejected = writer.rejected)
+    }
+
+    /**
+     * 기기가 아니라 서버가 그 사람의 값을 고친다. [action] 이 고친 줄마다 [SyncEdit.mark] 를 부르면 모든 기기에 알린다.
+     * 그 사람을 잠근 뒤에 읽은 것만 믿을 수 있으므로 트랜잭션 밖에서 부르고, 읽는 일도 [action] 안에서 한다
+     */
+    @Transactional
+    fun edit(userId: Long, now: Long = System.currentTimeMillis(), action: (SyncEdit) -> Unit) {
+        val state = lock(userId, now)
+        val revisionBefore = state.revision
+        action(SyncEdit(state, now))
+        if (state.revision > revisionBefore) runAfterCommit { syncPushNotifier.changed(userId, deviceId = null) }
+    }
+
+    private fun lock(userId: Long, now: Long): SyncState {
+        syncStateRepository.insertIfAbsent(userId, epoch = now)
+        return syncStateRepository.findForUpdate(userId)
+            ?: throw EntityNotFoundException("사용자를 찾을 수 없습니다: $userId") // 그사이 탈퇴했다
     }
 
     /** 이 기기가 받은 마지막 번호. 이 번호들로 셀 수 없는 cursor 면 null 이고, 처음부터 다시 준다 */
