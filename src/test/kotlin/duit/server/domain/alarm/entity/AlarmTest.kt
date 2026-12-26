@@ -45,10 +45,22 @@ class AlarmTest {
     }
 
     @Test
-    fun `앱이 모르는 종류는 옛 알림함 목록에 넣지 않는다`() {
-        val added = setOf(AlarmType.JOB_RECRUITMENT_END, AlarmType.JOB_RECRUITMENT_START, AlarmType.JOB_CHANGED, AlarmType.EVENT_CHANGED)
-
-        assertThat(AlarmType.entries - V2_VOLUNTEER_INBOX_ALARM_TYPES).containsExactlyInAnyOrderElementsOf(added)
+    fun `이미 배포된 앱에 주는 종류는 늘리지 않는다`() {
+        assertThat(V2_VOLUNTEER_INBOX_ALARM_TYPES).containsExactlyInAnyOrder(
+            AlarmType.EVENT_START,
+            AlarmType.RECRUITMENT_START,
+            AlarmType.RECRUITMENT_END,
+            AlarmType.EVENT_SUBSCRIPTION_KEYWORD,
+            AlarmType.EVENT_SUBSCRIPTION_HOST,
+            AlarmType.EVENT_SUBSCRIPTION_TYPE,
+            AlarmType.JOB_SUBSCRIPTION_KEYWORD,
+            AlarmType.JOB_SUBSCRIPTION_COMPANY,
+            AlarmType.VOLUNTEER_SUBSCRIPTION_ORGANIZATION,
+            AlarmType.VOLUNTEER_SUBSCRIPTION_KEYWORD,
+            AlarmType.VOLUNTEER_SUBSCRIPTION_REGION,
+            AlarmType.VOLUNTEER_RECRUITMENT_END,
+            AlarmType.VOLUNTEER_RECRUITMENT_START,
+        )
         assertThat(V2_INBOX_ALARM_TYPES.filter { it.name.startsWith("VOLUNTEER_") }).isEmpty()
         assertThat(V1_INBOX_ALARM_TYPES.filter { it.name.startsWith("VOLUNTEER_") || it.name.startsWith("JOB_") }).isEmpty()
     }
