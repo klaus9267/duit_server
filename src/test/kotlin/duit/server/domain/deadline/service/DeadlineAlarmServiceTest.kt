@@ -82,7 +82,7 @@ class DeadlineAlarmServiceTest {
             preference = DeadlineAlarmPreference.DEFAULT,
         )
         return DeadlineAlarmDraft(
-            PlannedAlarm(bookmark, DeadlineAlarmKind.DEADLINE, nine, daysBefore = 3),
+            BookmarkAlarm(bookmark, DeadlineAlarmKind.DEADLINE, nine, daysBefore = 3),
             DeadlineTargetLabel("가람대학교병원", "신규간호사 채용"),
             previousAlarmId = null,
         )

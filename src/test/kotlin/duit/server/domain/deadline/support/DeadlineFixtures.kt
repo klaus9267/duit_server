@@ -6,6 +6,10 @@ import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
 import duit.server.domain.host.entity.Host
+import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.jobapplication.entity.JobApplication
+import duit.server.domain.jobapplication.entity.JobApplicationDetail
+import duit.server.domain.jobapplication.entity.JobApplicationId
 import duit.server.domain.user.entity.User
 import duit.server.domain.volunteer.entity.VolunteerCategory
 import duit.server.domain.volunteer.entity.VolunteerOrganization
@@ -59,6 +63,9 @@ object DeadlineFixtures {
         statusGroup = statusGroup,
         host = host,
     )
+
+    fun application(user: User, posting: JobPosting, detail: JobApplicationDetail) =
+        JobApplication(JobApplicationId(user.id!!, posting.id!!), user, postingSchedule = null, detail)
 
     fun organization(name: String = "가람복지관") = VolunteerOrganization(organizationKey = "$name-${System.nanoTime()}", name = name)
 

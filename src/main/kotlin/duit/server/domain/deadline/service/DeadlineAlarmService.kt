@@ -16,7 +16,7 @@ import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * 북마크한 행사·채용공고·봉사의 마감과 접수 시작을 하루 세 번([DeadlineAlarmPreference.HOURS]) 알린다.
+ * 북마크한 행사·채용공고·봉사의 마감과 접수 시작, 지원한 곳의 발표와 면접을 하루 세 번([DeadlineAlarmPreference.HOURS]) 알린다.
  *
  * - 부를 때마다 오늘 지난 회차 중 끝내지 않은 것을 차례로 한다. 제시각에 서버가 꺼져 있었어도 켜지면 그날 안에 보낸다.
  *   밤에는 보내지 않는다. 그날을 넘긴 회차는 알릴 때를 놓친 것이라 하지 않는다.

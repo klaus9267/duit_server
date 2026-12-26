@@ -39,13 +39,14 @@ class DeadlineAlarmPlanner(
     private val alarmRepository: AlarmRepository,
 ) {
 
-    /** [slotAt] 회차에 보낼 알림. 그 사이 마감한 공고는 뺀다 (늦게 도는 회차) */
+    /** [slotAt] 회차에 보낼 알림. 그 사이 마감한 북마크는 뺀다 (늦게 도는 회차) */
     fun planSlot(slotAt: LocalDateTime, now: LocalDateTime): DeadlineAlarmSlotPlan {
         val today = slotAt.toLocalDate()
-        val planned = DeadlineAlarmRules.plan(
+        val bookmarks = DeadlineAlarmRules.plan(
             closing = queryRepository.findClosing(today, slotAt.hour),
-            opening = if (slotAt.hour == DeadlineAlarmRules.OPENING_HOUR) queryRepository.findOpening(today) else emptyList(),
-        ).filter { it.at == slotAt && !it.bookmark.isClosed(now) }
+            opening = if (slotAt.hour == DeadlineAlarmRules.MORNING_HOUR) queryRepository.findOpening(today) else emptyList(),
+        ).filterNot { it.bookmark.isClosed(now) }
+        val planned = (bookmarks + DeadlineAlarmRules.plan(queryRepository.findApplied(today))).filter { it.at == slotAt }
 
         val previous = previousAlarms(planned)
         val remaining = planned.filterNot { previous[it.key()].isRaisedOn(today) }
@@ -61,10 +62,11 @@ class DeadlineAlarmPlanner(
     /** [userId] 에게 앞으로 올 알림을 가까운 것부터 [size] 개 */
     fun findUpcoming(userId: Long, now: LocalDateTime, size: Int): List<Pair<PlannedAlarm, DeadlineTargetLabel>> {
         val today = now.toLocalDate()
-        val planned = DeadlineAlarmRules.plan(
+        val bookmarks = DeadlineAlarmRules.plan(
             closing = queryRepository.findClosingOf(userId, today),
             opening = queryRepository.findOpeningOf(userId, today),
-        ).filter { it.at > now }
+        )
+        val planned = (bookmarks + DeadlineAlarmRules.plan(queryRepository.findAppliedOf(userId, today))).filter { it.at > now }
 
         val previous = previousAlarms(planned.filter { it.at.toLocalDate() == today })
         val upcoming = planned
@@ -77,7 +79,7 @@ class DeadlineAlarmPlanner(
 
     private fun previousAlarms(planned: List<PlannedAlarm>): Map<AlarmKey, RaisedAlarm> =
         planned.groupBy { it.target.type }.flatMap { (targetType, alarms) ->
-            val types = DeadlineAlarmKind.entries.map { it.alarmTypeOf(targetType) }
+            val types = alarms.map(PlannedAlarm::type).distinct()
             alarms.map { it.target.id }.distinct().chunked(IN_CLAUSE_CHUNK_SIZE)
                 .flatMap { ids ->
                     when (targetType) {

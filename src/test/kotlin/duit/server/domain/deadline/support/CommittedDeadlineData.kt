@@ -4,6 +4,8 @@ import duit.server.domain.deadline.entity.DeadlineAlarmSettings
 import duit.server.domain.event.entity.Event
 import duit.server.domain.host.entity.Host
 import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.jobapplication.entity.JobApplication
+import duit.server.domain.jobapplication.entity.JobApplicationDetail
 import duit.server.domain.user.entity.AlarmSettings
 import duit.server.domain.user.entity.User
 import duit.server.domain.volunteer.entity.VolunteerBookmark
@@ -48,9 +50,14 @@ class CommittedDeadlineData(
 
     fun bookmark(user: User, program: VolunteerProgram) = save(VolunteerBookmark(user = user, program = program))
 
+    /** 키를 회원에게서 받는 엔티티라 [settings] 처럼 저장한다 */
+    fun application(user: User, posting: JobPosting, detail: JobApplicationDetail): JobApplication = inTransaction {
+        DeadlineFixtures.application(entityManager.getReference(User::class.java, user.id), posting, detail).also(entityManager::persist)
+    }
+
     fun deleteAll() = inTransaction {
         val users = created.filterIsInstance<User>().mapNotNull(User::id)
-        listOf("Alarm", "DeadlineAlarmSettings", "Bookmark", "JobBookmark", "VolunteerBookmark", "UserDeviceToken")
+        listOf("Alarm", "DeadlineAlarmSettings", "Bookmark", "JobBookmark", "VolunteerBookmark", "JobApplication", "UserDeviceToken")
             .forEach { delete("$it e WHERE e.user.id IN :ids", users) }
         delete("User u WHERE u.id IN :ids", users)
         delete("VolunteerProgram p WHERE p.id IN :ids", created.filterIsInstance<VolunteerProgram>().mapNotNull(VolunteerProgram::id))
