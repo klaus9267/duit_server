@@ -491,7 +491,9 @@ class SyncIntegrationTest : CommittedIntegrationTestSupport() {
 
             val response = sync(phone, changes = """{"dutyTypes":[${types.joinToString(",")}]}""")
 
-            assertThat(response["rejected"].map { it["key"].textValue() }).containsExactly("t201")
+            val rejection = response["rejected"].single()
+            assertThat(rejection["key"].textValue()).isEqualTo("t201")
+            assertThat(rejection["code"].textValue()).isEqualTo("FULL")
         }
     }
 

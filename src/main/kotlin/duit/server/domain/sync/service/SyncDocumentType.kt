@@ -11,6 +11,9 @@ class SyncDocumentType<V : SyncValue>(
     val collection: String,
     val valueType: Class<V>,
     private val isKey: (String) -> Boolean,
+
+    /** 한 사람이 둘 수 있는 개수. 키를 앱이 마음대로 정하는 종류에는 꼭 있어야 한다. 키로 개수가 정해지는 종류면 null */
+    val maxCount: ((userId: Long) -> Int)? = null,
 ) {
     init {
         require(collection.length <= SyncDocument.COLLECTION_LENGTH)

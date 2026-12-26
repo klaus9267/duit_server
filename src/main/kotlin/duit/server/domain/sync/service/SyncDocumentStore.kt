@@ -40,8 +40,18 @@ class SyncDocumentStore(
     override fun findChanged(userId: Long, after: Long, upTo: Long, limit: Limit): List<SyncDocument> =
         syncDocumentRepository.findChanged(userId, after, upTo, limit)
 
-    override fun create(user: User, collection: String, key: String): SyncDocument =
-        syncDocumentRepository.save(SyncDocument(SyncDocumentId(user.id!!, collection, key), user))
+    override fun requireRoom(userId: Long, collection: String) {
+        val max = types.getValue(collection).maxCount?.invoke(userId) ?: return
+        if (syncDocumentRepository.countLive(userId, collection) >= max) throw SyncFullException("${max}개까지 둘 수 있습니다")
+    }
+
+    override fun create(user: User, collection: String, key: String): SyncDocument {
+        val id = SyncDocumentId(user.id!!, collection, key)
+        if (types.getValue(collection).maxCount != null && syncDocumentRepository.countAll(id.userId, collection) >= MAX_ROWS) {
+            throw SyncFullException("더 만들 수 없습니다")
+        }
+        return syncDocumentRepository.save(SyncDocument(id, user))
+    }
 
     override fun read(row: SyncDocument): SyncValue = objectMapper.readValue(row.body, valueType(row.collection))
 
@@ -54,5 +64,10 @@ class SyncDocumentStore(
         if (image == row.imageHash) return
         privateImageRepository.touch(row.getId().userId, listOfNotNull(row.imageHash, image), LocalDateTime.now())
         row.imageHash = image
+    }
+
+    companion object {
+        /** 키를 앱이 마음대로 정하는 종류에서 한 사람이 만드는 줄 수. 지운 줄도 다른 기기에 알려야 해서 남으므로, 만들고 지우기를 되풀이해도 끝없이 늘지 않게 한다 */
+        const val MAX_ROWS = 3_000
     }
 }

@@ -60,5 +60,17 @@ enum class SyncSide {
 data class SyncRejectionResponse(
     val collection: String,
     val key: String,
+
+    @field:Schema(description = "까닭. FULL 이면 하나를 지운 뒤에 다시 보낸다")
+    val code: SyncRejectionCode,
+
     val message: String,
 )
+
+enum class SyncRejectionCode {
+    /** 값이나 키가 잘못됐거나 이 서버가 모르는 종류다 */
+    INVALID,
+
+    /** 한 사람이 둘 수 있는 개수가 다 찼다 */
+    FULL,
+}
