@@ -193,4 +193,5 @@ The test `application.yml` shadows the main `application.yml` on the classpath, 
 | `rules/domain-glossary.md` | 도메인 용어, 상태 흐름, 비즈니스 규칙 | 비즈니스 로직 작업 시 |
 | `rules/anti-patterns.md` | 발견된 문제점, 기술 부채 목록, 개선 필요 사항 | 리팩토링/코드리뷰 시 |
 | `rules/assistant.md` | AI 비서 구조·격리·컨텍스트 창·비용 한도·클라이언트 계약(SSE·위젯) | AI 비서(`domain.assistant`) 작업 시 |
+| `rules/duty-space.md` | 근무 공간: 기기끼리 맞추는 규칙, 근무표·공휴일, 앱과의 약속, 서버가 받지 않는 값 | 근무 공간(`domain.sync`, `domain.duty`) 작업 시 |
 | `rules/work-log.md` | 작업 일지, 기술적 결정 기록 | 작업 시작/완료 시 기록 |
