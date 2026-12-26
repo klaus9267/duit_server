@@ -1,0 +1,87 @@
+package duit.server.domain.friend.repository
+
+import duit.server.domain.duty.entity.DutySharing
+import duit.server.domain.friend.entity.Friendship
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+interface FriendshipRepository : JpaRepository<Friendship, Long> {
+
+    /** 내 친구 모두 (친구가 된 순서). 친구가 나에게 보여 주는 것은 상대 쪽 행에서 읽는다 */
+    @Query(
+        """
+        SELECT new duit.server.domain.friend.repository.FriendRow(
+            mine.id, friend.id, COALESCE(profile.name, friend.nickname), mine.favorite, mine.shares, theirs.shares, mine.createdAt)
+        FROM Friendship mine
+            JOIN mine.friend friend
+            JOIN Friendship theirs ON theirs.user.id = mine.friend.id AND theirs.friend.id = mine.user.id
+            LEFT JOIN PublicProfile profile ON profile.userId = friend.id
+        WHERE mine.user.id = :userId
+        ORDER BY mine.id
+        """
+    )
+    fun findFriends(@Param("userId") userId: Long): List<FriendRow>
+
+    /** 내 친구 목록의 [friendId] 가 가리키는 회원. 내 친구가 아니면 null */
+    @Query("SELECT f.friend.id FROM Friendship f WHERE f.id = :friendId AND f.user.id = :userId")
+    fun findFriendUserId(@Param("userId") userId: Long, @Param("friendId") friendId: Long): Long?
+
+    /** [userId] 의 친구 목록에서 [otherId] 를 가리키는 번호. 친구가 아니면 null */
+    @Query("SELECT f.id FROM Friendship f WHERE f.user.id = :userId AND f.friend.id = :otherId")
+    fun findFriendId(@Param("userId") userId: Long, @Param("otherId") otherId: Long): Long?
+
+    @Query("SELECT f.id FROM Friendship f WHERE f.user.id = :userId AND f.id IN :friendIds")
+    fun findExistingIds(@Param("userId") userId: Long, @Param("friendIds") friendIds: Collection<Long>): List<Long>
+
+    @Query("SELECT COUNT(f) FROM Friendship f WHERE f.user.id = :userId")
+    fun countFriends(@Param("userId") userId: Long): Long
+
+    /** null 인 것은 그대로 둔다 */
+    @Modifying
+    @Query(
+        """
+        UPDATE Friendship f SET
+            f.favorite = COALESCE(:favorite, f.favorite),
+            f.shares.duty = COALESCE(:duty, f.shares.duty),
+            f.shares.daysOff = COALESCE(:daysOff, f.shares.daysOff),
+            f.shares.sleep = COALESCE(:sleep, f.shares.sleep),
+            f.shares.status = COALESCE(:status, f.shares.status)
+        WHERE f.user.id = :userId AND f.id IN :friendIds
+        """
+    )
+    fun update(
+        @Param("userId") userId: Long,
+        @Param("friendIds") friendIds: Collection<Long>,
+        @Param("favorite") favorite: Boolean?,
+        @Param("duty") duty: Boolean?,
+        @Param("daysOff") daysOff: Boolean?,
+        @Param("sleep") sleep: Boolean?,
+        @Param("status") status: Boolean?,
+    )
+
+    /** 두 사람을 잇는 두 행. 친구가 아니면 비어 있다 */
+    @Query(
+        "SELECT f.id FROM Friendship f WHERE (f.user.id = :userId AND f.friend.id = :otherId) " +
+            "OR (f.user.id = :otherId AND f.friend.id = :userId)"
+    )
+    fun findPairIds(@Param("userId") userId: Long, @Param("otherId") otherId: Long): List<Long>
+}
+
+data class FriendRow(
+    val friendId: Long,
+    val userId: Long,
+    val name: String,
+    val favorite: Boolean,
+    /** 내가 친구에게 보여 주는 것 */
+    val shares: DutySharing,
+    /** 친구가 나에게 보여 주는 것 */
+    val sharesWithMe: DutySharing,
+    val createdAt: LocalDateTime,
+) {
+    /** 친구가 된 달부터 서로의 근무가 보인다. 그 전의 근무는 보여 주기로 한 적이 없다 */
+    val visibleFrom: LocalDate = createdAt.toLocalDate().withDayOfMonth(1)
+}

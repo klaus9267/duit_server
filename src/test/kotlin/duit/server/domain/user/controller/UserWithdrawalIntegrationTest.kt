@@ -13,10 +13,19 @@ import duit.server.domain.duty.entity.DutyDayId
 import duit.server.domain.duty.entity.DutyType
 import duit.server.domain.duty.entity.DutyTypeId
 import duit.server.domain.event.entity.Event
+import duit.server.domain.friend.entity.FriendGroup
+import duit.server.domain.friend.entity.FriendLink
+import duit.server.domain.friend.entity.FriendLinkKind
+import duit.server.domain.friend.entity.FriendRequest
+import duit.server.domain.friend.entity.Friendship
+import duit.server.domain.friend.entity.UserBlock
 import duit.server.domain.host.entity.Host
 import duit.server.domain.image.entity.PrivateImage
 import duit.server.domain.image.entity.PrivateImageId
 import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.profile.entity.PublicProfile
+import duit.server.domain.report.entity.UserReport
+import duit.server.domain.report.entity.UserReportReason
 import duit.server.domain.subscription.entity.Subscription
 import duit.server.domain.subscription.entity.SubscriptionType
 import duit.server.domain.sync.entity.SyncDocument
@@ -70,6 +79,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
     private lateinit var event: Event
     private lateinit var jobPosting: JobPosting
     private lateinit var member: User
+    private lateinit var other: User
 
     @BeforeEach
     fun setUpCommittedFixtures() {
@@ -79,10 +89,12 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
             jobPosting = TestFixtures.jobPosting(title = "탈퇴 공고").also(entityManager::persist)
             member = TestFixtures.user(nickname = "탈퇴회원", providerId = UID, deviceToken = "withdraw-token")
                 .also(entityManager::persist)
+            other = TestFixtures.user(nickname = "남는회원", providerId = "$UID-other").also(entityManager::persist)
             val company = jobPosting.company!!
+            val now = LocalDateTime.now()
             val loginDevice = LoginDevice(
                 user = member, deviceKey = "withdraw-device-key", name = "iPhone", platform = DevicePlatform.IPHONE,
-                authTime = 0, openedAt = LocalDateTime.now(),
+                authTime = 0, openedAt = now,
             )
             listOf(
                 TestFixtures.admin(user = member, adminId = "withdraw-admin"),
@@ -108,7 +120,16 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
                 SyncDocument(SyncDocumentId(member.id!!, "dutyMonths", "2026-12"), member),
                 DutyType(DutyTypeId(member.id!!, "D"), member),
                 DutyDay(DutyDayId(member.id!!, LocalDate.of(2026, 12, 26)), member),
-                PrivateImage(PrivateImageId(member.id!!, "a".repeat(64)), member, ByteArray(1), LocalDateTime.now()),
+                PrivateImage(PrivateImageId(member.id!!, "a".repeat(64)), member, ByteArray(1), now),
+                PublicProfile(user = member),
+                Friendship(user = member, friend = other, createdAt = now),
+                Friendship(user = other, friend = member, createdAt = now),
+                FriendGroup(user = member, name = "동기"),
+                FriendLink(user = member, token = "withdraw-link", kind = FriendLinkKind.ONE, createdAt = now),
+                FriendRequest(requester = other, receiver = member, requestedAt = now),
+                UserBlock(user = member, blocked = other, createdAt = now),
+                UserBlock(user = other, blocked = member, createdAt = now),
+                UserReport(reporter = member, reported = other, reason = UserReportReason.HARASSMENT, reportedName = "남는회원", createdAt = now),
             ).forEach(entityManager::persist)
             member.deviceTokens.single().loginDevice = loginDevice
         }
@@ -120,7 +141,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
         transactionTemplate.executeWithoutResult {
             // 탈퇴가 막혀 실패한 테스트도 다음 테스트에 행을 남기지 않는다
             OWNED_ENTITIES.forEach { deleteWhere("$it e WHERE e.user.id = :id", member.id) }
-            deleteWhere("User u WHERE u.id = :id", member.id)
+            listOf(member, other).forEach { deleteWhere("User u WHERE u.id = :id", it.id) }
             deleteWhere("JobPosting jp WHERE jp.id = :id", jobPosting.id)
             deleteWhere("Company c WHERE c.id = :id", jobPosting.company!!.id)
             deleteWhere("View v WHERE v.event.id = :id", event.id)
@@ -186,7 +207,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
     }
 
     @Test
-    fun `회원을 가리키는 외래키는 ON DELETE CASCADE 이거나 탈퇴 코드가 지운다`() {
+    fun `회원을 가리키는 외래키는 탈퇴할 때 행을 지우거나 비운다`() {
         val deletedByUserCascade = setOf("admins", "alarms", "bookmarks", "user_device_tokens")
         val deletedByWithdraw = setOf("subscriptions", "job_bookmarks", "company_bookmarks")
 
@@ -198,7 +219,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
               ON child.CONSTRAINT_SCHEMA = fk.CONSTRAINT_SCHEMA AND child.CONSTRAINT_NAME = fk.CONSTRAINT_NAME
             JOIN INFORMATION_SCHEMA.TABLE_CONSTRAINTS parent
               ON parent.CONSTRAINT_SCHEMA = fk.UNIQUE_CONSTRAINT_SCHEMA AND parent.CONSTRAINT_NAME = fk.UNIQUE_CONSTRAINT_NAME
-            WHERE LOWER(parent.TABLE_NAME) = 'users' AND fk.DELETE_RULE <> 'CASCADE'
+            WHERE LOWER(parent.TABLE_NAME) = 'users' AND fk.DELETE_RULE NOT IN ('CASCADE', 'SET NULL')
             """,
             String::class.java,
         ).toSet()
@@ -233,6 +254,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
         private val OWNED_ENTITIES = listOf(
             "Admin", "Bookmark", "Alarm", "UserDeviceToken", "JobBookmark", "CompanyBookmark", "Subscription", "AssistantThread",
             "LoginDevice", "DeadlineAlarmSettings", "SyncState", "SyncDocument", "DutyType", "DutyDay", "PrivateImage",
+            "PublicProfile", "Friendship", "FriendGroup", "FriendLink", "UserBlock",
         )
     }
 }

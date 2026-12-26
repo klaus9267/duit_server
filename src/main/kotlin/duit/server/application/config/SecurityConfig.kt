@@ -103,6 +103,7 @@ class SecurityConfig(
                         "/api/v1/volunteers/organizations",
                         "/api/v1/volunteers/organizations/{organizationId}",
                         "/api/v1/holidays",
+                        "/api/v1/friend-links/open/{token}",
                     ).permitAll()
 
                     // CORS preflight 요청 (OPTIONS) 허용

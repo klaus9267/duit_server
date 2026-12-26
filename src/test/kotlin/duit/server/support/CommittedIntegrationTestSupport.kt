@@ -3,6 +3,10 @@ package duit.server.support
 import duit.server.application.security.DeviceSession
 import duit.server.domain.device.entity.DevicePlatform
 import duit.server.domain.device.entity.LoginDevice
+import duit.server.domain.duty.entity.DutyDay
+import duit.server.domain.duty.entity.DutyDayDetail
+import duit.server.domain.duty.entity.DutyDayId
+import duit.server.domain.friend.entity.Friendship
 import duit.server.domain.user.entity.User
 import duit.server.support.fixture.TestFixtures
 import org.junit.jupiter.api.AfterEach
@@ -10,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 import java.util.concurrent.Callable
@@ -51,13 +56,31 @@ abstract class CommittedIntegrationTestSupport : IntegrationTestSupport() {
     protected fun authHeader(userId: Long, device: DeviceSession): String =
         "Bearer ${jwtTokenProvider.createAccessToken(userId, device)}"
 
+    /** 두 사람은 이미 친구다. @return [userId] 와 [otherId] 의 친구 목록에서 상대를 가리키는 번호 */
+    protected fun createFriendship(userId: Long, otherId: Long, createdAt: LocalDateTime = LocalDateTime.now()): Pair<Long, Long> =
+        transactionTemplate.execute {
+            val user = entityManager.getReference(User::class.java, userId)
+            val other = entityManager.getReference(User::class.java, otherId)
+            val mine = Friendship(user = user, friend = other, createdAt = createdAt).also(entityManager::persist)
+            val theirs = Friendship(user = other, friend = user, createdAt = createdAt).also(entityManager::persist)
+            mine.id!! to theirs.id!!
+        }!!
+
+    /** 근무표에 적어 둔 날들. 값은 근무 종류 번호다 (D, E, N, O …) */
+    protected fun createDuties(userId: Long, vararg duties: Pair<LocalDate, String>) = transactionTemplate.executeWithoutResult {
+        val user = entityManager.getReference(User::class.java, userId)
+        duties.forEach { (date, typeId) ->
+            entityManager.persist(DutyDay(DutyDayId(userId, date), user).apply { detail = DutyDayDetail(typeId) })
+        }
+    }
+
     @AfterEach
     fun deleteCreatedUsers() {
         transactionTemplate.executeWithoutResult {
             userIds.forEach { userId ->
-                // 푸시 토큰의 외래키에는 ON DELETE CASCADE 가 없다
-                listOf("DELETE FROM user_device_tokens WHERE user_id = :id", "DELETE FROM users WHERE id = :id").forEach {
-                    entityManager.createNativeQuery(it).setParameter("id", userId).executeUpdate()
+                // 앞의 두 테이블의 외래키에는 ON DELETE CASCADE 가 없다
+                listOf("user_device_tokens WHERE user_id", "admins WHERE user_id", "users WHERE id").forEach {
+                    entityManager.createNativeQuery("DELETE FROM $it = :id").setParameter("id", userId).executeUpdate()
                 }
             }
         }
