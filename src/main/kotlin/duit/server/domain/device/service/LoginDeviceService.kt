@@ -86,10 +86,7 @@ class LoginDeviceService(
     }
 
     @Transactional
-    fun signOutCurrent() = signOut(
-        securityUtil.getCurrentDeviceOrNull()?.deviceId
-            ?: throw IllegalStateException("기기 정보 없이 로그인한 상태입니다. 다시 로그인해 주세요.")
-    )
+    fun signOutCurrent() = signOut(securityUtil.getCurrentDevice().deviceId)
 
     /**
      * 지금 요청을 보낸 기기의 행을 잠가서 준다. 이 기기에 무엇을 이어 두는 동안 다른 기기가 로그아웃시키지 못하게 한다.
