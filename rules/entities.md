@@ -160,7 +160,7 @@ class Event(...) {
 | WardRosterFill | ward_roster_fills | X | 없음 | 회원의 한 달 달력을 병동 근무표에 맞춰야 한다는 표시. PK(user_id, month_start). 다시 남길 때마다 request_count 가 오르고, 맞추면 지운다 (`WardRosterFiller`) |
 | DiaryVault | diary_vaults | O (created, updated) | nextRevision(), changeKeys() | OneToOne(User, `ON DELETE CASCADE`, PK 공유). "다른 기기에서도 보기" 를 켠 회원에게 하나 있는 잠근 일지. `vault_id` = 앱이 켤 때 만든 값, `password_*`·`recovery_*` = 비밀번호와 복구 코드로 감싼 열쇠. 쓰는 트랜잭션은 이 행을 가장 먼저 잠근다 (`DiaryVaultAccess`). 끄면 장·사진과 함께 지운다. 규칙은 `rules/duty-space.md` "잠근 일지" |
 | DiaryEntry | diary_entries | X (`saved_at` 직접 지정) | has(), rewrite(). 앱이 키를 정하므로 `Persistable`(isNew) | ManyToOne(User, `ON DELETE CASCADE`, PK 의 일부). PK(user_id, entry_id), `entry_id` 는 앱이 일지 열쇠로 만든 값이고 대소문자를 구분한다. `body` = 폰이 잠근 글. 서버는 풀 수 없고, 날짜나 역할을 담는 칸도 만들지 않는다. `version` = 이 장을 몇 번째 고친 것인지. 보낸 기기가 본 것과 다르면 덮어쓰지 않는다. 지운 장도 행을 남긴다 |
-| DiaryPhoto | diary_photos | X | 없음 | ManyToOne(User, `ON DELETE CASCADE`, PK 의 일부). PK(user_id, photo_hash) = 암호문의 SHA-256. 저장은 `DiaryPhotoRepository.upsert` 만 쓴다. 어느 `diary_entries.photo_hash` 도 가리키지 않으면 하루 뒤에 지운다 |
+| DiaryPhoto | diary_photos | X | 없음 | ManyToOne(User, `ON DELETE CASCADE`, PK 의 일부). PK(user_id, photo_hash) = 암호문의 SHA-256. 저장은 `DiaryPhotoRepository.upsert` 만 쓴다. 어느 `diary_entries.photo_hash` 도 가리키지 않으면 마지막으로 쓴 때(`last_used_at`)부터 7일 뒤에 지운다 |
 | Holiday | holidays | X | 없음 | 없음. PK = 날짜. V29 에 2025~2027년이 들어 있다 |
 | Host | hosts | **X (미구현)** | 없음 | OneToMany(EventHost). 행사 삭제·주최 교체 뒤 남은 행사와 구독이 없으면 삭제된다 (`HostService.deleteHostsWithoutEvents`) |
 | View | views | **X (미구현)** | 없음 | OneToOne(Event) |

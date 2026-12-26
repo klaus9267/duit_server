@@ -23,9 +23,9 @@ class DiaryPhoto(
     @Column(nullable = false, columnDefinition = "MEDIUMBLOB")
     val content: ByteArray,
 
-    /** 마지막으로 올렸거나 장에 붙이거나 뗀 시각. 어느 장도 쓰지 않은 지 하루가 되었는지 본다 */
+    /** 마지막으로 올렸거나 장에 붙이거나 뗀 시각. 어느 장도 쓰지 않은 지 얼마나 되었는지 본다 */
     @Column(nullable = false)
-    val uploadedAt: LocalDateTime,
+    val lastUsedAt: LocalDateTime,
 ) {
     companion object {
         const val HASH_LENGTH = 64

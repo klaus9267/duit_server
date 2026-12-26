@@ -119,27 +119,27 @@ class DiaryPhotoIntegrationTest : CommittedIntegrationTestSupport() {
     }
 
     @Test
-    fun `어느 장도 쓰지 않은 지 하루가 지난 사진만 지운다`() {
+    fun `어느 장도 쓰지 않은 지 7일이 지난 사진만 지운다`() {
         val used = photo("붙인 사진")
         val unused = photo("바꾸기 전 사진")
         listOf(used, unused).forEach { phone.putPhoto(it) }
         val cursor = phone.sync(change(pageId, 0, cipher.lockEntry(pageId, "첫 야간"), hashOf(used))).cursor()
         val now = LocalDateTime.now()
 
-        diaryPhotoService.deleteUnused(now.plusHours(23))
+        diaryPhotoService.deleteUnused(now.plusDays(7).minusHours(1))
         assertThat(countPhotos()).isEqualTo(2)
 
-        diaryPhotoService.deleteUnused(now.plusHours(25))
+        diaryPhotoService.deleteUnused(now.plusDays(7).plusHours(1))
         phone.getPhoto(hashOf(used)).andExpect(status().isOk)
         phone.getPhoto(hashOf(unused)).andExpect(status().isNotFound)
 
         phone.sync(change(pageId, 1, null), cursor = cursor)
-        diaryPhotoService.deleteUnused(now.plusHours(25))
+        diaryPhotoService.deleteUnused(now.plusDays(7).plusHours(1))
         assertThat(countPhotos()).isZero()
     }
 
     @Test
-    fun `오래전에 올린 사진도 장에서 떼거나 장을 지우면 그때부터 하루는 남긴다`() {
+    fun `오래전에 올린 사진도 장에서 떼거나 장을 지우면 그때부터 7일은 남긴다`() {
         val otherPageId = cipher.entryId("NURSE", "2026-12-27")
         val (replaced, deleted) = listOf(photo("바꾸기 전 사진"), photo("지운 장의 사진")).onEach { phone.putPhoto(it) }
         val cursor = phone.sync(
@@ -151,9 +151,9 @@ class DiaryPhotoIntegrationTest : CommittedIntegrationTestSupport() {
         phone.sync(change(pageId, 1, cipher.lockEntry(pageId, "첫 야간")), change(otherPageId, 1, null), cursor = cursor)
         val now = LocalDateTime.now()
 
-        diaryPhotoService.deleteUnused(now.plusHours(23))
+        diaryPhotoService.deleteUnused(now.plusDays(7).minusHours(1))
         assertThat(countPhotos()).isEqualTo(2)
-        diaryPhotoService.deleteUnused(now.plusHours(25))
+        diaryPhotoService.deleteUnused(now.plusDays(7).plusHours(1))
         assertThat(countPhotos()).isZero()
     }
 
@@ -162,7 +162,7 @@ class DiaryPhotoIntegrationTest : CommittedIntegrationTestSupport() {
         val photo = photo("바다")
         phone.putPhoto(photo)
         ageAllPhotos()
-        val before = LocalDateTime.now().minusDays(1)
+        val before = LocalDateTime.now().minusDays(7)
         val found = transactionTemplate.execute { diaryPhotoRepository.findUnused(before, Limit.unlimited()) }!!.filter { it.userId == userId }
         assertThat(found).hasSize(1)
 
@@ -186,10 +186,10 @@ class DiaryPhotoIntegrationTest : CommittedIntegrationTestSupport() {
         assertThat(response["saved"].single()["version"].intValue()).isEqualTo(2)
     }
 
-    /** 이틀 전에 올린 것으로 바꾼다 */
+    /** 여드레 전에 올린 것으로 바꾼다 */
     private fun ageAllPhotos() = transactionTemplate.executeWithoutResult {
-        entityManager.createQuery("UPDATE DiaryPhoto p SET p.uploadedAt = :at WHERE p.id.userId = :userId")
-            .setParameter("at", LocalDateTime.now().minusDays(2)).setParameter("userId", userId).executeUpdate()
+        entityManager.createQuery("UPDATE DiaryPhoto p SET p.lastUsedAt = :at WHERE p.id.userId = :userId")
+            .setParameter("at", LocalDateTime.now().minusDays(8)).setParameter("userId", userId).executeUpdate()
     }
 
     private fun countPhotos(): Long =

@@ -28,7 +28,7 @@ class DiaryPhotoController(
     @Operation(
         summary = "잠근 사진 올리기",
         description = "본문은 폰이 잠근 webp 그대로다 (잠그기 전 200KB까지). photoHash 는 본문의 SHA-256 을 소문자 16진수로 적은 것이다. " +
-            "사진을 붙인 장보다 먼저 올린다. 이미 있는 사진을 다시 올려도 된다. 하루 넘게 쓰지 않는 사진은 지운다",
+            "사진을 붙인 장보다 먼저 올린다. 이미 있는 사진을 다시 올려도 된다. 7일 넘게 쓰지 않는 사진은 지운다",
     )
     @RequireAuth
     @ResponseStatus(HttpStatus.NO_CONTENT)

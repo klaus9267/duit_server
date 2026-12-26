@@ -47,7 +47,7 @@ class DiaryPhotoService(
         }
     }
 
-    /** 어느 장도 쓰지 않는 사진을 [CLEANUP_BATCH] 장까지 지운다. 지운 장은 되돌릴 수 있으므로 하루는 남긴다. 지운 수를 준다 */
+    /** 어느 장도 쓰지 않는 사진을 [CLEANUP_BATCH] 장까지 지운다. 지운 장은 되돌릴 수 있고, 되돌리는 기기에 사진이 없을 수도 있어 [UNUSED_RETENTION] 동안 남긴다. 지운 수를 준다 */
     @Transactional
     fun deleteUnused(now: LocalDateTime = LocalDateTime.now()): Int {
         val before = now.minus(UNUSED_RETENTION)
@@ -62,6 +62,6 @@ class DiaryPhotoService(
 
         /** 한 트랜잭션이 지우는 수. 사진이 커서 많이 지우면 오래 걸린다 */
         const val CLEANUP_BATCH = 100
-        private val UNUSED_RETENTION: Duration = Duration.ofDays(1)
+        private val UNUSED_RETENTION: Duration = Duration.ofDays(7)
     }
 }

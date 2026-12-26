@@ -255,8 +255,8 @@ class DiaryMySqlTest : MySqlIntegrationTestSupport() {
     }
 
     private fun ageAllPhotos(userId: Long) = transactionTemplate.executeWithoutResult {
-        entityManager.createQuery("UPDATE DiaryPhoto p SET p.uploadedAt = :at WHERE p.id.userId = :userId")
-            .setParameter("at", LocalDateTime.now().minusDays(2)).setParameter("userId", userId).executeUpdate()
+        entityManager.createQuery("UPDATE DiaryPhoto p SET p.lastUsedAt = :at WHERE p.id.userId = :userId")
+            .setParameter("at", LocalDateTime.now().minusDays(8)).setParameter("userId", userId).executeUpdate()
     }
 
     private fun diaryOf(userId: Long, device: DeviceSession, vaultId: String) =

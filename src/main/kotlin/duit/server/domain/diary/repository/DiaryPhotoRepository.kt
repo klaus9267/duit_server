@@ -14,11 +14,11 @@ interface DiaryPhotoRepository : JpaRepository<DiaryPhoto, DiaryPhotoId> {
     @Query("SELECT COUNT(p) FROM DiaryPhoto p WHERE p.id.userId = :userId")
     fun countByUserId(@Param("userId") userId: Long): Long
 
-    /** 이미 있으면 올린 시각만 바꾼다. 곧 쓸 사진을 [deleteUnused] 가 지우지 않게 한다 */
+    /** 이미 있으면 시각만 바꾼다. 곧 쓸 사진을 [deleteUnused] 가 지우지 않게 한다 */
     @Modifying
     @Query(
-        "INSERT INTO diary_photos (user_id, photo_hash, content, uploaded_at) VALUES (:userId, :photoHash, :content, :now) " +
-            "ON DUPLICATE KEY UPDATE uploaded_at = :now",
+        "INSERT INTO diary_photos (user_id, photo_hash, content, last_used_at) VALUES (:userId, :photoHash, :content, :now) " +
+            "ON DUPLICATE KEY UPDATE last_used_at = :now",
         nativeQuery = true,
     )
     fun upsert(
@@ -30,7 +30,7 @@ interface DiaryPhotoRepository : JpaRepository<DiaryPhoto, DiaryPhotoId> {
 
     /** 장에 새로 붙이거나 장에서 떼는 사진의 시각을 바꾼다. 있는 사진 수를 준다 */
     @Modifying
-    @Query("UPDATE DiaryPhoto p SET p.uploadedAt = :now WHERE p.id.userId = :userId AND p.id.photoHash IN :photoHashes")
+    @Query("UPDATE DiaryPhoto p SET p.lastUsedAt = :now WHERE p.id.userId = :userId AND p.id.photoHash IN :photoHashes")
     fun touch(
         @Param("userId") userId: Long,
         @Param("photoHashes") photoHashes: Collection<String>,
@@ -43,7 +43,7 @@ interface DiaryPhotoRepository : JpaRepository<DiaryPhoto, DiaryPhotoId> {
      */
     @Query(
         "SELECT p.id.photoHash FROM DiaryPhoto p " +
-            "WHERE p.id.userId = :userId AND p.id.photoHash IN :photoHashes AND p.uploadedAt = :now"
+            "WHERE p.id.userId = :userId AND p.id.photoHash IN :photoHashes AND p.lastUsedAt = :now"
     )
     fun findTouched(
         @Param("userId") userId: Long,
@@ -51,9 +51,9 @@ interface DiaryPhotoRepository : JpaRepository<DiaryPhoto, DiaryPhotoId> {
         @Param("now") now: LocalDateTime,
     ): Set<String>
 
-    /** [before] 보다 먼저 올렸고 어느 장도 쓰지 않는 사진. 두 서버가 함께 지워도 서로 기다리다 멈추지 않게 늘 같은 순서로 준다 */
+    /** [before] 뒤로 쓴 적이 없고 어느 장도 쓰지 않는 사진. 두 서버가 함께 지워도 서로 기다리다 멈추지 않게 늘 같은 순서로 준다 */
     @Query(
-        "SELECT p.id FROM DiaryPhoto p WHERE p.uploadedAt < :before AND NOT EXISTS (" +
+        "SELECT p.id FROM DiaryPhoto p WHERE p.lastUsedAt < :before AND NOT EXISTS (" +
             "SELECT 1 FROM DiaryEntry e WHERE e.id.userId = p.id.userId AND e.photoHash = p.id.photoHash) " +
             "ORDER BY p.id.userId, p.id.photoHash"
     )
@@ -61,7 +61,7 @@ interface DiaryPhotoRepository : JpaRepository<DiaryPhoto, DiaryPhotoId> {
 
     /** 찾은 뒤에 다시 올렸거나 장에 붙인 사진은 지우지 않는다 */
     @Modifying
-    @Query("DELETE FROM DiaryPhoto p WHERE p.id = :id AND p.uploadedAt < :before")
+    @Query("DELETE FROM DiaryPhoto p WHERE p.id = :id AND p.lastUsedAt < :before")
     fun deleteUnused(@Param("id") id: DiaryPhotoId, @Param("before") before: LocalDateTime): Int
 
     @Modifying
