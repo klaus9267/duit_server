@@ -102,6 +102,7 @@ class SecurityConfig(
                         "/api/v1/volunteers/{programId}",
                         "/api/v1/volunteers/organizations",
                         "/api/v1/volunteers/organizations/{organizationId}",
+                        "/api/v1/holidays",
                     ).permitAll()
 
                     // CORS preflight 요청 (OPTIONS) 허용
