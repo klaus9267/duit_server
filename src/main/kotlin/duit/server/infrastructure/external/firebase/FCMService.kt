@@ -3,6 +3,7 @@ package duit.server.infrastructure.external.firebase
 import com.google.firebase.messaging.AndroidConfig
 import com.google.firebase.messaging.ApnsConfig
 import com.google.firebase.messaging.Aps
+import com.google.firebase.messaging.ApsAlert
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.Message
 import com.google.firebase.messaging.MessagingErrorCode
@@ -24,6 +25,18 @@ class FCMService(
         body: String,
         data: Map<String, String> = emptyMap()
     ) = send(deviceTokens, type = data["type"].orEmpty()) { token -> buildMessage(token, title, body, data) }
+
+    /**
+     * 서버에 없는 값(수험번호)을 폰이 글에 더해서 띄우는 알림.
+     * iOS 는 알림 확장이 글을 고친다. 고치지 못해도 보낸 글이 뜬다. 안드로이드는 data 의 title·body 로 앱이 직접 띄우므로
+     * 기기별로 로그인하는 앱에만 보낸다
+     */
+    fun sendAlarmsToComplete(
+        deviceTokens: List<String>,
+        title: String,
+        body: String,
+        data: Map<String, String> = emptyMap(),
+    ) = send(deviceTokens, type = data["type"].orEmpty()) { token -> buildMessageToComplete(token, title, body, data) }
 
     /** 화면에 띄우지 않고 앱만 깨운다. 꺼져 있던 폰에는 종류마다 마지막 하나만 간다 */
     fun sendSilently(deviceTokens: List<String>, type: SilentPushType) =
@@ -81,6 +94,28 @@ class FCMService(
             .setNotification(Notification.builder().setTitle(title).setBody(body).build())
             .putAllData(data)
             .setApnsConfig(APNS_CONFIG)
+            .setAndroidConfig(ANDROID_CONFIG)
+            .build()
+
+    /** 바깥에 notification 을 두면 안드로이드가 앱을 거치지 않고 띄운다. 띄울 글을 iOS 에는 apns 안에, 안드로이드에는 data 에 싣는다 */
+    private fun buildMessageToComplete(token: String, title: String, body: String, data: Map<String, String>): Message =
+        Message.builder()
+            .setToken(token)
+            .putAllData(data + mapOf("title" to title, "body" to body))
+            .setApnsConfig(
+                ApnsConfig.builder()
+                    .putHeader("apns-push-type", "alert")
+                    .putHeader("apns-priority", "10")
+                    .setAps(
+                        Aps.builder()
+                            .setAlert(ApsAlert.builder().setTitle(title).setBody(body).build())
+                            .setMutableContent(true)
+                            .setContentAvailable(true)
+                            .setSound("default")
+                            .build()
+                    )
+                    .build()
+            )
             .setAndroidConfig(ANDROID_CONFIG)
             .build()
 

@@ -17,7 +17,7 @@ interface UserDeviceTokenRepository : JpaRepository<UserDeviceToken, Long> {
 
     /** 여러 사용자의 토큰을 한 번에 (구독 푸시 발송용) */
     @Query(
-        "SELECT new duit.server.domain.user.repository.UserTokenRow(t.user.id, t.token) " +
+        "SELECT new duit.server.domain.user.repository.UserTokenRow(t.user.id, t.token, t.loginDevice.id) " +
             "FROM UserDeviceToken t WHERE t.user.id IN :userIds"
     )
     fun findAllByUserIdIn(@Param("userIds") userIds: Collection<Long>): List<UserTokenRow>
@@ -38,6 +38,7 @@ interface UserDeviceTokenRepository : JpaRepository<UserDeviceToken, Long> {
     fun deleteAllByTokenIn(@Param("tokens") tokens: Collection<String>): Int
 }
 
-data class UserTokenRow(val userId: Long, val token: String)
+/** [loginDeviceId] 는 기기별로 로그인하는 앱의 토큰에만 있다 */
+data class UserTokenRow(val userId: Long, val token: String, val loginDeviceId: Long?)
 
 data class LoginDeviceTokenRow(val userId: Long, val loginDeviceId: Long, val token: String)
