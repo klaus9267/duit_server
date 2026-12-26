@@ -248,6 +248,7 @@ class AssistantWidgetInputIntegrationTest : IntegrationTestSupport() {
     }
 
     private class RecordingLive : LiveConnection {
+        override val device = null
         val events = CopyOnWriteArrayList<Pair<String, JsonNode>>()
 
         override fun send(name: String, data: JsonNode): Boolean {

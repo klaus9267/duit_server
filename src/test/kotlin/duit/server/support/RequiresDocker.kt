@@ -5,6 +5,7 @@ import org.junit.jupiter.api.extension.ExecutionCondition
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.testcontainers.DockerClientFactory
+import java.lang.annotation.Inherited
 
 /**
  * Testcontainers 테스트에 붙인다. 로컬에서 Docker 를 쓸 수 없으면 건너뛰고, CI 에서는 그대로 실행해 실패시킨다.
@@ -14,6 +15,7 @@ import org.testcontainers.DockerClientFactory
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)
+@Inherited
 @ExtendWith(DockerRequiredCondition::class)
 annotation class RequiresDocker
 

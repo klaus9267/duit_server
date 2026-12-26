@@ -1,5 +1,7 @@
 package duit.server.infrastructure.external.firebase
 
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.google.api.client.json.gson.GsonFactory
 import com.google.firebase.messaging.BatchResponse
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingException
@@ -90,6 +92,22 @@ class FCMServiceTest {
         every { userDeviceTokenService.deleteTokens(any()) } throws IllegalStateException("db")
 
         assertDoesNotThrow { fcmService.sendAlarms(listOf("a"), "제목", "본문") }
+    }
+
+    @Test
+    @DisplayName("조용한 푸시는 알림 없이 종류만 담아 보낸다")
+    fun sendsSilentlyWithoutNotification() {
+        val messages = slot<List<Message>>()
+        every { firebaseMessaging.sendEach(capture(messages)) } returns batchResponse(success())
+
+        fcmService.sendSilently(listOf("a"), SilentPushType.DEVICE_SIGNED_OUT)
+
+        val message = ObjectMapper().readTree(GsonFactory.getDefaultInstance().toString(messages.captured.single()))
+        assertEquals("device_signed_out", message["data"]["type"].asText())
+        assertEquals(false, message.has("notification"))
+        assertEquals("background", message["apns"]["headers"]["apns-push-type"].asText())
+        assertEquals("5", message["apns"]["headers"]["apns-priority"].asText())
+        assertEquals("normal", message["android"]["priority"].asText())
     }
 
     private fun success(): SendResponse = mockk { every { isSuccessful } returns true }

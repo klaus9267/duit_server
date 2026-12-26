@@ -71,6 +71,11 @@ private val eventHosts: MutableList<EventHost> = mutableListOf()
 - 반대 측: `mappedBy` + `cascade` + `orphanRemoval` 설정
 - **회원을 가리키는 `user`**: `@OnDelete(action = OnDeleteAction.CASCADE)` 를 붙이고 마이그레이션 외래키에도 `ON DELETE CASCADE` 를 쓴다. 빠뜨리면 그 행이 있는 회원은 탈퇴할 수 없다 (`UserWithdrawalIntegrationTest` 가 검사). 그 전에 만든 구독·채용공고 북마크·회사 북마크는 `UserService.withdraw` 가 먼저 지운다
 
+### 행 잠금 (`@Lock(PESSIMISTIC_WRITE)`, 2026-12-26~)
+- **회원처럼 다른 엔티티의 id 로 찾는 잠금 조회는 `@Query` 로 직접 쓴다** (`WHERE d.user.id = :userId`). 메서드 이름으로 만든 쿼리(`findBy...UserId...`)는 `users` 를 조인하고, `FOR UPDATE` 가 회원 행까지 잠가 그 회원의 다른 insert(외래키 확인)와 서로 기다린다
+- **없으면 만들고 잠그기**: 있는지 보통 조회로 보고 → 없으면 `INSERT … ON DUPLICATE KEY UPDATE <키 컬럼> = <키 컬럼>` → 잠금 조회. `INSERT IGNORE` 는 겹친 요청들이 공유 잠금을 함께 쥔 채 잠금 조회의 배타 잠금을 서로 기다린다. 없는 행을 잠금 조회하면 빈 자리(gap)가 잠겨 다른 회원의 insert 까지 막는다
+- 잠금과 동시 요청은 H2 가 아니라 `MySqlIntegrationTestSupport` 로 운영 스키마의 MySQL 에서 확인한다. 겹치는 요청은 셋 이상으로 시험한다 (둘로는 위의 교착이 드러나지 않는다)
+
 ### 불변/가변 프로퍼티
 - `val`: ID, 생성일, FK 관계(변경되지 않는 것)
 - `var`: 업데이트 가능한 필드 (title, status, updatedAt 등)
@@ -123,7 +128,8 @@ class Event(...) {
 | EventType | event_types | O (created, updated) | changeLegacyCode(). 코드를 직접 정하므로 `Persistable`(isNew) | 없음. `events.event_type`(V19)·`subscriptions.event_type`(V20, VARCHAR 30)이 `code` 를 외래키로 가리킨다. `uk_event_types_name`, `ck_event_types_legacy_code`(legacy_code 는 기본 유형 11개 중 하나). 이름·설명은 `EventTypeTexts` 로 다듬어 저장한다. 관리·응답 규칙은 api-conventions "행사 유형" |
 | EventHost | event_hosts | X | 없음 (Event.replaceHosts 가 관리) | ManyToOne(Event, Host). `sort_order` = 주최 순서, UNIQUE(event_id, host_id) |
 | User | users | O (created, updated) | updateNickname(), updateSettings(), registerDeviceToken(), takeOverDeviceToken(), unregisterDeviceToken() | OneToMany(Bookmark, Alarm, UserDeviceToken), OneToOne(Admin) |
-| UserDeviceToken | user_device_tokens | O (created, updated) | markRegistered(), transferTo() | ManyToOne(User) |
+| UserDeviceToken | user_device_tokens | O (created, updated) | markRegistered(), transferTo() | ManyToOne(User), ManyToOne(LoginDevice?, `ON DELETE SET NULL`) |
+| LoginDevice | login_devices | O (created, updated) | signIn(), signOut(), accepts() | ManyToOne(User, `ON DELETE CASCADE`). 로그인한 기기 (V25). `uk_login_devices_user_key`(user_id, device_key) = 앱이 설치될 때 만든 값으로 같은 기기를 알아본다. `session_no` = 토큰에 넣는 번호, 로그아웃하면 +1. `auth_time` = 이 기기가 쓴 소셜 로그인 시각(epoch 초). 로그아웃한 행도 남긴다. 규칙은 아래 "로그인한 기기" |
 | Host | hosts | **X (미구현)** | 없음 | OneToMany(EventHost). 행사 삭제·주최 교체 뒤 남은 행사와 구독이 없으면 삭제된다 (`HostService.deleteHostsWithoutEvents`) |
 | View | views | **X (미구현)** | 없음 | OneToOne(Event) |
 | Bookmark | bookmarks | O (created, updated) | 없음 | ManyToOne(User, Event) |
@@ -237,15 +243,24 @@ class Event(...) {
 - 다른 사용자가 이미 등록한 토큰을 등록하면 현재 사용자로 옮긴다. 한 기기의 토큰은 마지막으로 로그인한 계정의 것이다 (거부하면 새 계정은 푸시를 못 받고 이전 계정 알림이 그 기기로 간다)
 - `updated_at` 은 앱이 그 토큰을 마지막으로 등록한 시각이다. 같은 토큰을 다시 등록하면 하루에 한 번 갱신한다
 - 사용자당 토큰은 `User.MAX_DEVICE_TOKENS`(10)개까지 두고, 넘으면 `updated_at` 이 오래된 것부터 지운다
+- 기기별로 로그인한 앱의 토큰은 `login_device_id` 로 기기에 잇고 기기마다 마지막 것 하나만 둔다. 기기를 로그아웃시키면 그 토큰을 지운다. 기기 정보를 보내지 않는 앱의 토큰은 NULL
 - FCM 이 `UNREGISTERED`·`SENDER_ID_MISMATCH` 로 거부한 토큰은 `FCMService` 가 지운다. 일시 오류(`UNAVAILABLE` 등)는 지우지 않는다
 - 사용자 삭제 시 `orphanRemoval = true`로 연결된 디바이스 토큰도 함께 제거한다
 - `users.device_token` 컬럼은 더 이상 매핑하지 않는다. 알림 발송과 테스트 푸시는 모두 `user_device_tokens` 를 쓴다 (컬럼 삭제는 배포 후 별도 마이그레이션)
 - `users.email` 컬럼도 매핑하지 않는다 (2026-12-25~). 이메일은 쓰는 곳이 없어 저장하지 않는다. 새 가입자는 NULL 이고, 그 전에 저장한 값은 그대로 남아 있다. 이메일이 필요해지면 Firebase Admin SDK 가 `users.provider_id` 로 찾아 준다
 
+## 로그인한 기기 (`LoginDevice`, 2026-12-26~)
+
+- 같은 사람이 같은 기기로 다시 로그인하면 같은 행을 쓴다. 앱을 지웠다 깔면 새 기기다
+- 로그아웃하면 `session_no` 가 하나 올라가고, 그보다 작은 번호의 토큰은 받지 않는다. 요청마다 DB 를 보지 않도록 로그아웃한 기기의 번호를 메모리(`SignedOutDevices`)에 두고, 다른 서버에서 한 로그아웃은 `SignedOutDeviceLoader` 가 10초마다 읽어 온다. DB 가 안 되면 마지막으로 읽은 값으로 판단한다
+- 앱은 저장해 둔 소셜 로그인으로 스스로 다시 들어온다. 로그아웃한 기기는 그보다 뒤에 새로 한 소셜 로그인(`auth_time`)만 받는다. 꺼져 있던 기기가 한참 뒤에 켜질 수 있어 로그아웃한 행도 남긴다
+- 사용자당 로그인한 기기 20대, 로그아웃한 기기 50대까지. 넘으면 오래전에 연 기기부터 로그아웃시키고, 오래전에 로그아웃한 행부터 지운다 (새 기기가 로그인할 때 확인)
+
 ## Enum 목록
 
 | Enum | 값 | 사용처 |
 |------|---|-------|
+| DevicePlatform | IPHONE, IPAD, ANDROID_PHONE, ANDROID_TABLET, WEB | LoginDevice.platform |
 | EventStatus | PENDING, RECRUITMENT_WAITING, RECRUITING, EVENT_WAITING, ACTIVE, FINISHED | Event.status |
 | EventStatusGroup | PENDING, ACTIVE, FINISHED | Event.statusGroup |
 | LegacyEventType | CONFERENCE, SEMINAR, WEBINAR, WORKSHOP, CONTEST, CONTINUING_EDUCATION, EDUCATION, VOLUNTEER, TRAINING, SUPPORTERS, ETC | 옛 앱이 아는 기본 유형 (EventType.legacyCode 의 값). 행사 유형 자체는 2026-12-20 부터 테이블(`event_types`)이라 enum 이 아니다 |

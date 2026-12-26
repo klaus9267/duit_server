@@ -23,21 +23,26 @@ class FCMService(
         title: String,
         body: String,
         data: Map<String, String> = emptyMap()
-    ) {
+    ) = send(deviceTokens, label = title) { token -> buildMessage(token, title, body, data) }
+
+    /** 화면에 띄우지 않고 앱만 깨운다. 꺼져 있던 폰에는 종류마다 마지막 하나만 간다 */
+    fun sendSilently(deviceTokens: List<String>, type: SilentPushType) =
+        send(deviceTokens, label = type.value) { token -> buildSilentMessage(token, type) }
+
+    private fun send(deviceTokens: List<String>, label: String, message: (String) -> Message) {
         val invalidTokens = deviceTokens.distinct()
             .chunked(MAX_MESSAGES_PER_REQUEST)
-            .flatMap { tokens -> send(tokens, title, body, data) }
+            .flatMap { tokens -> sendChunk(tokens, label, message) }
 
         deleteInvalidTokens(invalidTokens)
     }
 
     /** 다시 보낼 수 없는 토큰을 돌려준다 */
-    private fun send(tokens: List<String>, title: String, body: String, data: Map<String, String>): List<String> {
-        val messages = tokens.map { token -> buildMessage(token, title, body, data) }
+    private fun sendChunk(tokens: List<String>, label: String, message: (String) -> Message): List<String> {
         val response = try {
-            firebaseMessaging.sendEach(messages)
+            firebaseMessaging.sendEach(tokens.map(message))
         } catch (e: Exception) {
-            log.error("FCM 발송 중 예외 발생 - tokens: {}개, title: {}", tokens.size, title, e)
+            log.error("FCM 발송 중 예외 발생 - tokens: {}개, title: {}", tokens.size, label, e)
             return emptyList()
         }
         if (response.failureCount == 0) return emptyList()
@@ -75,6 +80,26 @@ class FCMService(
             .putAllData(data)
             .setApnsConfig(APNS_CONFIG)
             .setAndroidConfig(ANDROID_CONFIG)
+            .build()
+
+    private fun buildSilentMessage(token: String, type: SilentPushType): Message =
+        Message.builder()
+            .setToken(token)
+            .putData("type", type.value)
+            .setApnsConfig(
+                ApnsConfig.builder()
+                    .putHeader("apns-push-type", "background")
+                    .putHeader("apns-priority", "5")
+                    .putHeader("apns-collapse-id", type.value)
+                    .setAps(Aps.builder().setContentAvailable(true).build())
+                    .build()
+            )
+            .setAndroidConfig(
+                AndroidConfig.builder()
+                    .setPriority(AndroidConfig.Priority.NORMAL)
+                    .setCollapseKey(type.value)
+                    .build()
+            )
             .build()
 
     companion object {

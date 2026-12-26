@@ -188,6 +188,7 @@ class AssistantLiveEventsIntegrationTest : IntegrationTestSupport() {
     }
 
     private class RecordingLive : LiveConnection {
+        override val device = null
         val events = CopyOnWriteArrayList<Pair<String, JsonNode>>()
 
         @Volatile

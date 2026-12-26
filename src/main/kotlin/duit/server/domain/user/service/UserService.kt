@@ -5,6 +5,7 @@ import duit.server.domain.bookmark.service.BookmarkedEventIdsCache
 import duit.server.domain.common.dto.pagination.PageInfo
 import duit.server.domain.common.dto.pagination.PageResponse
 import duit.server.domain.common.extensions.findByIdOrThrow
+import duit.server.domain.device.service.LoginDeviceService
 import duit.server.domain.job.repository.CompanyBookmarkRepository
 import duit.server.domain.job.repository.JobBookmarkRepository
 import duit.server.domain.subscription.repository.SubscriptionRepository
@@ -26,6 +27,7 @@ import kotlin.random.Random
 class UserService(
     private val userRepository: UserRepository,
     private val userDeviceTokenRepository: UserDeviceTokenRepository,
+    private val loginDeviceService: LoginDeviceService,
     private val subscriptionRepository: SubscriptionRepository,
     private val jobBookmarkRepository: JobBookmarkRepository,
     private val companyBookmarkRepository: CompanyBookmarkRepository,
@@ -112,12 +114,13 @@ class UserService(
     @Transactional
     fun registerDeviceToken(token: String) {
         val user = findUserById(securityUtil.getCurrentUserId())
+        val device = loginDeviceService.lockCurrentDeviceOrNull()
         val registered = userDeviceTokenRepository.findByToken(token)
 
         when {
-            registered == null -> user.registerDeviceToken(token)
-            registered.user.id == user.id -> registered.markRegistered()
-            else -> user.takeOverDeviceToken(registered)
+            registered == null -> user.registerDeviceToken(token, device)
+            registered.user.id == user.id -> registered.markRegistered(device)
+            else -> user.takeOverDeviceToken(registered, device)
         }
     }
 

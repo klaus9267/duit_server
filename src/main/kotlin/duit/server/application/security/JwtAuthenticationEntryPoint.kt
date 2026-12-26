@@ -24,9 +24,12 @@ class JwtAuthenticationEntryPoint(
         response: HttpServletResponse,
         authException: AuthenticationException
     ) {
+        // 앱은 DEVICE_SIGNED_OUT 이면 스스로 다시 로그인하지 않고 로그인 화면을 보여 준다
+        val signedOut = request.getAttribute(JwtAuthenticationFilter.DEVICE_SIGNED_OUT_ATTRIBUTE) == true
+        val errorCode = if (signedOut) ErrorCode.DEVICE_SIGNED_OUT else ErrorCode.UNAUTHORIZED
         val errorResponse = ErrorResponse(
-            code = ErrorCode.UNAUTHORIZED.name,
-            message = ErrorCode.UNAUTHORIZED.message,
+            code = errorCode.name,
+            message = errorCode.message,
             fieldErrors = emptyList(),
             timestamp = LocalDateTime.now(),
             path = request.requestURI,

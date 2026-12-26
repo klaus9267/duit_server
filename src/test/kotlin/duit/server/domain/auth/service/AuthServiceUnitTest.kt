@@ -35,7 +35,7 @@ class AuthServiceUnitTest {
                 jwtTokenProvider = mockk()
                 userRepository = mockk()
                 userService = mockk()
-                authService = AuthService(firebaseTokenVerifier, jwtTokenProvider, userRepository, userService)
+                authService = AuthService(firebaseTokenVerifier, jwtTokenProvider, userRepository, userService, mockk())
             }
 
             @Test
@@ -94,7 +94,7 @@ class AuthServiceUnitTest {
                 jwtTokenProvider = mockk()
                 userRepository = mockk()
                 userService = mockk()
-                authService = AuthService(firebaseTokenVerifier, jwtTokenProvider, userRepository, userService)
+                authService = AuthService(firebaseTokenVerifier, jwtTokenProvider, userRepository, userService, mockk())
             }
 
             @Test
@@ -216,7 +216,7 @@ class AuthServiceUnitTest {
                 jwtTokenProvider = mockk()
                 userRepository = mockk()
                 userService = mockk()
-                authService = AuthService(firebaseTokenVerifier, jwtTokenProvider, userRepository, userService)
+                authService = AuthService(firebaseTokenVerifier, jwtTokenProvider, userRepository, userService, mockk())
             }
 
             @Test
@@ -269,7 +269,7 @@ class AuthServiceUnitTest {
                 jwtTokenProvider = mockk()
                 userRepository = mockk()
                 userService = mockk()
-                authService = AuthService(firebaseTokenVerifier, jwtTokenProvider, userRepository, userService)
+                authService = AuthService(firebaseTokenVerifier, jwtTokenProvider, userRepository, userService, mockk())
             }
 
             @Test

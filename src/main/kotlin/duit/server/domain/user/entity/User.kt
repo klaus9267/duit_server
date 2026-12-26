@@ -3,6 +3,7 @@ package duit.server.domain.user.entity
 import duit.server.domain.admin.entity.Admin
 import duit.server.domain.alarm.entity.Alarm
 import duit.server.domain.bookmark.entity.Bookmark
+import duit.server.domain.device.entity.LoginDevice
 import jakarta.persistence.*
 import org.springframework.data.annotation.CreatedDate
 import org.springframework.data.annotation.LastModifiedDate
@@ -71,20 +72,23 @@ class User(
         this.updatedAt = LocalDateTime.now()
     }
 
-    fun registerDeviceToken(token: String) {
+    /** @param device 토큰을 등록한 기기. 기기 정보를 보내지 않는 앱이면 null */
+    fun registerDeviceToken(token: String, device: LoginDevice? = null) {
         if (deviceTokens.none { it.token == token }) {
-            addDeviceToken(UserDeviceToken(user = this, token = token))
+            addDeviceToken(UserDeviceToken(user = this, token = token, loginDevice = device))
         }
     }
 
     // 한 기기에서 계정을 바꾸면 그 기기의 토큰은 마지막으로 로그인한 계정의 것이다
-    fun takeOverDeviceToken(deviceToken: UserDeviceToken) {
-        deviceToken.transferTo(this)
+    fun takeOverDeviceToken(deviceToken: UserDeviceToken, device: LoginDevice? = null) {
+        deviceToken.transferTo(this, device)
         addDeviceToken(deviceToken)
     }
 
-    // 재설치·기기 변경으로 토큰이 계속 쌓이므로, 개수를 넘으면 가장 오래전에 등록된 토큰부터 지운다
+    // 한 기기의 토큰은 마지막에 등록한 것 하나다.
+    // 기기를 모르는 토큰은 재설치·기기 변경으로 계속 쌓이므로, 개수를 넘으면 가장 오래전에 등록된 토큰부터 지운다
     private fun addDeviceToken(deviceToken: UserDeviceToken) {
+        deviceToken.loginDevice?.let { device -> deviceTokens.removeIf { it.loginDevice?.id == device.id } }
         deviceTokens.add(deviceToken)
         deviceTokens.sortedByDescending { it.updatedAt }
             .drop(MAX_DEVICE_TOKENS)
