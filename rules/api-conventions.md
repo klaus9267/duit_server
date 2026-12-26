@@ -45,6 +45,9 @@ api/v{version}/{resource}
 | DutyLinkController | `api/v1/duty-link` | v1 | 4 | `open` 만 공개 |
 | UserReportController | `api/v1/user-reports` | v1 | 1 | 전부 |
 | AdminUserReportController | `api/v1/admin/user-reports` | v1 | 2 | 관리자 전용 |
+| WardController | `api/v1/wards` | v1 | 7 | 전부 (`find` 와 `open` 의 보기만 공개) |
+| MyWardController | `api/v1/ward` | v1 | 13 | 전부 |
+| WardRosterController | `api/v1/ward/rosters` | v1 | 3 | 전부 |
 | BookmarkController | `api/v1/bookmarks` | v1 | 2 | 전부 |
 | AlarmController | `api/v1/alarms` | v1 | 7 | 전부 |
 | AlarmControllerV2 | `api/v2/alarms` | v2 | 1 | 전부 |
@@ -156,6 +159,10 @@ fun publicEndpoint() = ...
 - 보여 주는 것, 친구가 되는 길, 약속, 신고, 앱 없이 보는 링크의 약속은 `rules/friends.md`
 - 응답에 회원 번호(`users.id`)를 넣지 않는다. 사람은 그 자리에서만 쓰는 번호(친구 행, 요청 행, 방의 구성원 행)로 가리킨다
 - 짧은 번호를 넣어 보는 주소는 `CodeAttemptLimiter` 로 센다. 10분에 5번 틀리면 429 `TOO_MANY_ATTEMPTS` 와 `Retry-After`
+
+### 병동 (`/api/v1/wards`, `/api/v1/ward` …, 2026-12-27~)
+- `wards` 는 만들고 들어가는 것, `ward` 는 내가 들어가 있는 하나다. 근무표, 초대, 사람들의 달력을 채우는 규칙은 `rules/ward.md`
+- 응답과 오류에 아직 들어오지 않은 사람의 온전한 이름을 넣지 않는다. 근무표를 받지 않은 이유는 몇 번째 줄인지로 알린다
 
 ### 화면에 뜨지 않는 푸시 (`SilentPushSender`, 2026-12-26~)
 - data 의 `type` 만 보낸다 (`SilentPushType`). 폰이 절전 중이거나 앱을 강제로 껐으면 늦게 오거나 오지 않으므로, 앱이 켜질 때 스스로 확인하는 것을 앞당기는 데에만 쓴다. 꺼져 있던 폰에는 종류마다 마지막 하나만 간다
@@ -438,6 +445,9 @@ fun createEvent(
 | CONFLICT | 409 | 리소스 충돌 | IllegalStateException |
 | VALIDATION_FAILED | 400 | 검증 실패 | MethodArgumentNotValidException |
 | DATA_INTEGRITY_VIOLATION | 409 | 제약 조건 위반 | DataIntegrityViolationException |
+| TOO_MANY_ATTEMPTS | 429 | "여러 번 틀려서 잠시 쉬어요…" (+ `Retry-After`) | ApiException, 짧은 번호나 이름을 잇따라 틀림 (`CodeAttemptLimiter`) |
+| FEATURE_NOT_READY | 503 | "아직 준비하고 있어요…" | ApiException, 서버에 그 기능의 키가 아직 없음 (Discord 알림 없음) |
+| WARD_ALREADY_EXISTS | 409 | "이미 있는 병동이에요…" | ApiException, 같은 이름의 병동 만들기 |
 | ASSISTANT_UNAVAILABLE · ASSISTANT_PAUSED · ASSISTANT_OVERLOADED | 503 | "앗.. 지금은 요청을 처리할 수 없어요…" 등 사용자에게 그대로 보일 문구 (+ `Retry-After`) | AssistantException (Discord 알림 없음) |
 | ASSISTANT_DAILY_LIMIT | 429 | 오늘 대화를 모두 씀 | AssistantException |
 | ASSISTANT_BUSY | 409 | 앞 질문에 답하는 중 | AssistantException |
@@ -561,7 +571,7 @@ fun createEvent(
   - 행사는 시각만 바뀐 것, 마감일이 새로 생기거나 없어진 것, 이미 지난 날로 바뀐 것을 알리지 않는다. 봉사 카드는 회차에 따라 마감일이 자주 움직여 알리지 않는다
 - 푸시는 한 회차에 사용자당 한 건이다. 알림이 하나면 `type`(알람 종류 소문자)·대상 ID·`alarmId`, 여럿이면 구독 알림과 같은 묶음(`type=subscription_digest`, `count`, `tab`)이고 가장 급한 것이 대표다
 - 글 알람: 행사·공고·봉사를 가리키지 않는 알림은 `MessageAlarmService.send(messages, urgent)` 로 보낸다. 부르는 쪽 트랜잭션과 함께 커밋되고 푸시는 커밋 뒤에 나간다. 푸시를 끈 사용자는 알림함에만 남고, 조용한 시간이면 아침으로 미룬다 (`urgent` 는 바로 보낸다). 푸시 데이터는 `type`·`link`·`alarmId` + 받은 `data` 인데, 아침으로 미룬 푸시에는 `data` 가 없으므로 화면을 여는 데 필요한 값은 `link` 에 담는다
-- 이전 이미지(V26 전)로 되돌릴 때: 이전 서버는 새 종류의 알람을 읽지 못해 그런 알람을 받은 사용자의 알림함이 열리지 않는다. 전환하기 전에 한 번, 전환 직후에 한 번 더 지운다: `DELETE FROM alarms WHERE type IN ('JOB_RECRUITMENT_END', 'JOB_RECRUITMENT_START', 'JOB_CHANGED', 'EVENT_CHANGED', 'FRIEND_REQUEST', 'FRIEND_ADDED', 'MEETUP_INVITED', 'MEETUP_SETTLED', 'MEETUP_CANCELLED', 'MEETUP_ANSWERED', 'USER_REPORT_RESULT')`. 새 종류를 더하면 여기에도 더한다
+- 이전 이미지(V26 전)로 되돌릴 때: 이전 서버는 새 종류의 알람을 읽지 못해 그런 알람을 받은 사용자의 알림함이 열리지 않는다. 전환하기 전에 한 번, 전환 직후에 한 번 더 지운다: `DELETE FROM alarms WHERE type IN ('JOB_RECRUITMENT_END', 'JOB_RECRUITMENT_START', 'JOB_CHANGED', 'EVENT_CHANGED', 'FRIEND_REQUEST', 'FRIEND_ADDED', 'MEETUP_INVITED', 'MEETUP_SETTLED', 'MEETUP_CANCELLED', 'MEETUP_ANSWERED', 'USER_REPORT_RESULT', 'WARD_JOIN_REQUEST', 'WARD_JOINED', 'WARD_ROSTER', 'WARD_OWNER')`. 새 종류를 더하면 여기에도 더한다
 
 ### 채용공고 목록 위치 조건
 - `GET /api/v1/job-postings` 의 선택 파라미터: `latitude`·`longitude`(기준 위치, 함께 보냄), `radiusKm`(0.1~100, 기준 위치 필요), `field=DISTANCE`(가까운 순, 기준 위치 필요). 위경도는 한국 범위(위도 32.0~39.5, 경도 123.5~132.5) 밖이면 400. 개수 API 도 같은 위치 조건을 받고, 로그인한 사용자면 목록과 같은 목적(`JOB_POSTING_SEARCH`)으로 이용사실을 남긴다

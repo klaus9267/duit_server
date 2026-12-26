@@ -1,7 +1,7 @@
 # 근무 공간 (domain.sync, domain.duty, domain.holiday)
 
 > 간호사의 근무표와, 그것을 둘러싼 기능의 서버 규칙과 앱과의 약속.
-> 앱은 이 문서대로 만든다. 값의 정확한 타입은 Swagger 와 각 `*Detail` 클래스에 있다. 친구에게 보여 주는 것과 링크는 `friends.md`.
+> 앱은 이 문서대로 만든다. 값의 정확한 타입은 Swagger 와 각 `*Detail` 클래스에 있다. 친구에게 보여 주는 것과 링크는 `friends.md`, 병동 근무표는 `ward.md`.
 
 ## 원칙
 
