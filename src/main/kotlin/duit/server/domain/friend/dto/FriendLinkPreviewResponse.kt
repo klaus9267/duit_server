@@ -17,6 +17,6 @@ data class FriendLinkPreviewResponse(
     @field:Schema(description = "로그인한 사람이 만든 링크인지")
     val mine: Boolean,
 
-    @field:Schema(description = "오늘부터 7일의 근무와 쉬는 날. QR 이면 비어 있다")
+    @field:Schema(description = "오늘부터 7일의 근무와 쉬는 날. QR 과 쉬는 날 링크면 비어 있다")
     val duties: List<SharedDutyResponse>,
 )

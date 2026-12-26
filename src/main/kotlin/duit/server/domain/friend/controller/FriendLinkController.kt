@@ -1,6 +1,8 @@
 package duit.server.domain.friend.controller
 
 import duit.server.application.common.RequireAuth
+import duit.server.domain.friend.dto.DaysOffOpenRequest
+import duit.server.domain.friend.dto.DaysOffResponse
 import duit.server.domain.friend.dto.FriendAcceptResponse
 import duit.server.domain.friend.dto.FriendLinkPreviewResponse
 import duit.server.domain.friend.dto.FriendLinkRequest
@@ -21,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController
 
 @RestController
 @RequestMapping("api/v1/friend-links")
-@Tag(name = "Friend Link", description = "누르면 친구가 되는 링크와 QR")
+@Tag(name = "Friend Link", description = "누르면 친구가 되는 링크와 QR, 쉬는 날만 보이는 링크")
 class FriendLinkController(
     private val friendLinkService: FriendLinkService,
 ) {
@@ -50,10 +52,21 @@ class FriendLinkController(
     @GetMapping("/open/{token}")
     @Operation(
         summary = "받은 링크 열어 보기",
-        description = "로그인하지 않아도 된다. token 은 주소의 마지막 부분이다. 닫혔거나 지났거나 없는 링크는 모두 404",
+        description = "로그인하지 않아도 된다. token 은 주소의 마지막 부분이다. 닫혔거나 지났거나 없는 링크는 모두 404. " +
+            "쉬는 날 링크면 누가 보냈는지만 준다",
     )
     @ResponseStatus(HttpStatus.OK)
     fun previewLink(@PathVariable token: String): FriendLinkPreviewResponse = friendLinkService.preview(token)
+
+    @PostMapping("/open/{token}/days-off")
+    @Operation(
+        summary = "쉬는 날 링크로 쉬는 날 보기",
+        description = "로그인하지 않아도 된다. 한 사람에게 보낸 링크(DAYS_OFF_ONE)는 처음 연 브라우저에서만 다시 열리고, 다른 곳에서는 404. " +
+            "링크를 미리 읽는 메신저가 먼저 열지 않게 사람이 연 화면에서만 부른다",
+    )
+    @ResponseStatus(HttpStatus.OK)
+    fun openDaysOff(@PathVariable token: String, @Valid @RequestBody request: DaysOffOpenRequest): DaysOffResponse =
+        friendLinkService.openDaysOff(token, request)
 
     @PostMapping("/open/{token}/accept")
     @Operation(

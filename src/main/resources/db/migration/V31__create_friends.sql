@@ -1,4 +1,4 @@
--- 친구 (domain.profile, domain.friend, domain.report)
+-- 친구 (domain.profile, domain.friend, domain.meetup, domain.report)와 근무 링크 (domain.duty.DutyLink)
 --
 -- public_profiles: 친구와 병동 사람에게 보이는 이름. 닉네임과 달리 겹쳐도 된다. 정하지 않았으면 NULL 이고 닉네임을 보여 준다.
 --   사람과 사람 사이의 일을 바꾸는 요청은 관련된 사람들의 이 행을 번호 순서로 먼저 잠근다.
@@ -8,9 +8,11 @@
 --   방에서 함께 친구가 된 사람들의 그룹은 같은 gathering_id 를 갖고, 서로 시작일(start_on)을 볼 수 있다.
 -- friend_rooms, friend_room_members: 번호 하나로 여럿이 한꺼번에 친구가 되는 방. 10분 동안 열리고 다음 날 지운다.
 -- nearby_people, nearby_presses: 지금 친구 추가 화면을 켜 둔 사람과, 근처 사람을 누른 것. 화면을 닫으면 지운다. 위치는 없다.
--- friend_links: 누르면 친구가 되는 링크와 QR. 지난 것은 매일 지운다.
+-- friend_links: 누르면 친구가 되는 링크와 QR, 쉬는 날만 보여 주는 링크. 지난 것은 매일 지운다.
 -- friend_requests: 상대가 확인해야 하는 친구 요청. 거절은 보낸 사람에게 알리지 않는다.
+-- meetups, meetup_guests: 친구에게 그날 볼지 물어본 것과 적어 둔 약속, 그 답. 친구를 끊으면 그 친구와의 것만 빠지고, 날짜가 지나면 지운다.
 -- user_blocks, user_reports: 차단과 신고. 신고한 사람이 탈퇴해도 신고는 남는다.
+-- duty_links: 앱 없이 내 근무를 보는 링크. 한 사람에 하나이고, 닫으면 행을 지워 옛 주소가 다시 열리지 않는다.
 CREATE TABLE public_profiles (
     user_id BIGINT NOT NULL,
     name VARCHAR(20) NULL COMMENT '보이는 이름. NULL 이면 닉네임',
@@ -68,10 +70,11 @@ CREATE TABLE friend_links (
     id BIGINT NOT NULL AUTO_INCREMENT,
     user_id BIGINT NOT NULL COMMENT '링크를 만든 사람',
     token VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '주소에 들어가는 추측할 수 없는 값',
-    kind VARCHAR(20) NOT NULL COMMENT 'QR, ONE(한 사람), MANY(여러 명)',
+    kind VARCHAR(20) NOT NULL COMMENT 'QR, ONE(한 사람), MANY(여러 명), DAYS_OFF_ONE, DAYS_OFF_MANY(쉬는 날만)',
     created_at DATETIME(6) NOT NULL,
     expires_at DATETIME(6) NOT NULL,
     closed_at DATETIME(6) NULL COMMENT '주인이 닫았거나 한 사람용 링크로 친구가 된 때',
+    viewer_key VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT 'DAYS_OFF_ONE 을 처음 연 브라우저. 그 뒤로는 여기서만 열린다',
     PRIMARY KEY (id),
     UNIQUE KEY uk_friend_links_token (token),
     INDEX idx_friend_links_user (user_id),
@@ -162,6 +165,35 @@ CREATE TABLE nearby_presses (
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_0900_ai_ci;
 
+CREATE TABLE meetups (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NOT NULL COMMENT '물어본 사람',
+    meet_on DATE NOT NULL,
+    settled BIT(1) NOT NULL COMMENT '1 이면 만나기로 적어 둔 약속, 0 이면 볼지 물어본 것',
+    free_from_minute INT NULL COMMENT '이 시각부터 빈다 (0시부터 센 분). 아침부터 비면 NULL',
+    free_until_minute INT NULL COMMENT '이 시각 전까지 빈다. 밤까지 비면 NULL',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_meetups_user_date (user_id, meet_on),
+    INDEX idx_meetups_date (meet_on),
+    CONSTRAINT fk_meetups_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_0900_ai_ci;
+
+CREATE TABLE meetup_guests (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    meetup_id BIGINT NOT NULL,
+    friendship_id BIGINT NOT NULL COMMENT '물어본 사람의 친구 목록에 있는 행',
+    answer VARCHAR(20) NULL COMMENT 'YES, NO. 아직 답하지 않았으면 NULL',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_meetup_guests_meetup_friendship (meetup_id, friendship_id),
+    INDEX idx_meetup_guests_friendship (friendship_id),
+    CONSTRAINT fk_meetup_guests_meetup FOREIGN KEY (meetup_id) REFERENCES meetups (id) ON DELETE CASCADE,
+    CONSTRAINT fk_meetup_guests_friendship FOREIGN KEY (friendship_id) REFERENCES friendships (id) ON DELETE CASCADE
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_0900_ai_ci;
+
 CREATE TABLE user_blocks (
     id BIGINT NOT NULL AUTO_INCREMENT,
     user_id BIGINT NOT NULL COMMENT '차단한 사람',
@@ -191,6 +223,18 @@ CREATE TABLE user_reports (
     INDEX idx_user_reports_reported (reported_id),
     CONSTRAINT fk_user_reports_reporter FOREIGN KEY (reporter_id) REFERENCES users (id) ON DELETE SET NULL,
     CONSTRAINT fk_user_reports_reported FOREIGN KEY (reported_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_0900_ai_ci;
+
+CREATE TABLE duty_links (
+    user_id BIGINT NOT NULL,
+    token VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '주소에 들어가는 추측할 수 없는 값',
+    hides_past BIT(1) NOT NULL COMMENT '1 이면 오늘부터, 0 이면 이번 달 1일부터 보인다',
+    shows_sleep BIT(1) NOT NULL COMMENT '나이트 뒤 자는 시간도 보인다',
+    PRIMARY KEY (user_id),
+    UNIQUE KEY uk_duty_links_token (token),
+    CONSTRAINT fk_duty_links_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_0900_ai_ci;

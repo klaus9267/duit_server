@@ -153,7 +153,7 @@ class FriendLinkIntegrationTest : CommittedIntegrationTestSupport() {
     }
 
     @ParameterizedTest
-    @EnumSource(FriendLinkKind::class)
+    @EnumSource(FriendLinkKind::class, names = ["QR", "ONE", "MANY"])
     fun `나를 차단한 사람의 링크는 없는 링크와 똑같이 보이고, 내가 차단한 사람의 링크는 차단을 풀라고 한다`(kind: FriendLinkKind) {
         val (friendId, _) = createFriendship(me, sua)
         call(POST, "/api/v1/user-blocks", me, mapOf("friendId" to friendId)).andExpect(status().isNoContent)
@@ -164,6 +164,60 @@ class FriendLinkIntegrationTest : CommittedIntegrationTestSupport() {
             .isEqualTo(accept("no-such-token", sua).json()["message"])
         open(mine, sua).andExpect(status().isNotFound)
         accept(theirs, me).andExpect(status().isConflict)
+    }
+
+    @Test
+    fun `쉬는 날 링크에는 내일부터 2주 안의 쉬는 날과 비는 시각만 보인다`() {
+        createDuties(
+            me, today to "O", today.plusDays(1) to "N", today.plusDays(2) to "O", today.plusDays(3) to "sk",
+            today.plusDays(4) to "hf", today.plusDays(5) to "D", today.plusDays(14) to "V", today.plusDays(15) to "O",
+        )
+        val link = createLink("DAYS_OFF_MANY")
+        assertThat(link["url"].textValue()).contains("/o/")
+
+        val opened = openDaysOff(link.token(), "first-browser-0001").andExpect(status().isOk).json()
+
+        assertThat(opened["ownerName"].textValue()).isEqualTo("강채린")
+        assertThat(opened["daysOff"].map { listOf(it["date"].asText(), it["freeFromMinute"].asText(), it["partial"].asText()) })
+            .containsExactly(
+                listOf("${today.plusDays(2)}", "840", "false"),
+                listOf("${today.plusDays(3)}", "null", "false"),
+                listOf("${today.plusDays(4)}", "null", "true"),
+                listOf("${today.plusDays(14)}", "null", "false"),
+            )
+        // 휴가인지, 무슨 휴가인지는 어디에도 없다
+        assertThat(opened["daysOff"].first().fieldNames().asSequence().toList()).containsExactly("date", "freeFromMinute", "partial")
+    }
+
+    @Test
+    fun `한 사람에게 보낸 쉬는 날은 처음 연 브라우저에서만 다시 열린다`() {
+        val token = createLink("DAYS_OFF_ONE").token()
+        // 메신저가 링크를 미리 읽어도 닫히지 않는다
+        assertThat(open(token, null).andExpect(status().isOk).json()["duties"]).isEmpty()
+
+        repeat(2) { openDaysOff(token, "first-browser-0001").andExpect(status().isOk) }
+        openDaysOff(token, "second-browser-001").andExpect(status().isNotFound)
+        assertThat(links()).hasSize(1)
+
+        val many = createLink("DAYS_OFF_MANY").token()
+        listOf("first-browser-0001", "second-browser-001").forEach { openDaysOff(many, it).andExpect(status().isOk) }
+    }
+
+    @Test
+    fun `쉬는 날 링크로는 친구가 되지 않고, 친구 링크로는 쉬는 날을 볼 수 없다`() {
+        accept(createLink("DAYS_OFF_MANY").token(), sua).andExpect(status().isNotFound)
+        openDaysOff(createLink("ONE").token(), "first-browser-0001").andExpect(status().isNotFound)
+        assertThat(friends(me)).isEmpty()
+    }
+
+    @Test
+    fun `지났거나 닫은 쉬는 날 링크는 열리지 않고, 브라우저를 밝히지 않으면 400`() {
+        val old = createLink("DAYS_OFF_ONE").token().also { age(it, Duration.ofDays(7)) }
+        val closed = createLink("DAYS_OFF_ONE")
+        call(DELETE, "$LINKS/${closed["id"]}", me)
+
+        listOf(old, closed.token()).forEach { openDaysOff(it, "first-browser-0001").andExpect(status().isNotFound) }
+        openDaysOff(createLink("DAYS_OFF_ONE").token(), "").andExpect(status().isBadRequest)
     }
 
     @Test
@@ -200,6 +254,9 @@ class FriendLinkIntegrationTest : CommittedIntegrationTestSupport() {
     private fun open(token: String, userId: Long?): ResultActions = call(GET, "$LINKS/open/$token", userId)
 
     private fun accept(token: String, userId: Long): ResultActions = call(POST, "$LINKS/open/$token/accept", userId)
+
+    private fun openDaysOff(token: String, viewer: String): ResultActions =
+        call(POST, "$LINKS/open/$token/days-off", null, mapOf("viewer" to viewer))
 
     private fun friends(userId: Long): JsonNode = call(GET, "/api/v1/friends", userId).json()
 
