@@ -80,6 +80,15 @@ interface AssistantTurnRepository : JpaRepository<AssistantTurn, Long> {
     )
     fun interruptRunning(@Param("userId") userId: Long, @Param("now") now: LocalDateTime): Int
 
+    /** 오래된 차례부터 번호만 */
+    @Query("SELECT t.id FROM AssistantTurn t WHERE t.user.id = :userId AND t.id <= :throughTurnId ORDER BY t.id")
+    fun findIdsThrough(@Param("userId") userId: Long, @Param("throughTurnId") throughTurnId: Long, limit: Limit): List<Long>
+
+    /** 차례를 지운다. 그 차례의 위젯 입력은 DB 외래키가 함께 지운다 */
+    @Modifying(clearAutomatically = true)
+    @Query("DELETE FROM AssistantTurn t WHERE t.user.id = :userId AND t.id IN :turnIds")
+    fun deleteOwnedIn(@Param("userId") userId: Long, @Param("turnIds") turnIds: Collection<Long>): Int
+
     @Query("SELECT COUNT(t) FROM AssistantTurn t WHERE t.user.id = :userId")
     fun countOwned(@Param("userId") userId: Long): Long
 

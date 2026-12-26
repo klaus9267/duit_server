@@ -27,6 +27,7 @@ import duit.server.domain.assistant.runtime.AssistantRunner
 import duit.server.domain.assistant.runtime.TurnChannel
 import duit.server.domain.assistant.service.AssistantActionService
 import duit.server.domain.assistant.service.AssistantClock
+import duit.server.domain.assistant.service.AssistantConversationEraser
 import duit.server.domain.assistant.service.AssistantDutyAccess
 import duit.server.domain.assistant.service.AssistantException
 import duit.server.domain.assistant.service.AssistantMemoryService
@@ -69,6 +70,7 @@ class AssistantController(
     private val actionService: AssistantActionService,
     private val widgetInputService: AssistantWidgetInputService,
     private val dutyAccess: AssistantDutyAccess,
+    private val conversationEraser: AssistantConversationEraser,
     private val liveHub: AssistantLiveHub,
     private val securityUtil: SecurityUtil,
     private val objectMapper: ObjectMapper,
@@ -178,6 +180,15 @@ heartbeatSeconds 마다 ping 주석이 온다. 연결은 30분 뒤 닫히니 다
         @Parameter(description = "이 차례보다 앞선 기록") @RequestParam(required = false) before: Long?,
         @Parameter(description = "개수 (1~50)") @RequestParam(defaultValue = "20") size: Int,
     ): AssistantHistoryResponse = turnService.history(securityUtil.getCurrentUserId(), before, size)
+
+    @DeleteMapping("messages")
+    @Operation(
+        summary = "대화 지우기",
+        description = "나눈 대화를 모두 지운다. 비서가 기억하는 것과 오늘 물은 횟수, 근무표 읽기 설정은 남는다. 답을 쓰는 중이면 409 ASSISTANT_BUSY",
+    )
+    @RequireAuth
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun clearHistory() = conversationEraser.clear(securityUtil.getCurrentUserId())
 
     @PutMapping("duty-access")
     @Operation(

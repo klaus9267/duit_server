@@ -60,6 +60,14 @@ interface AssistantThreadRepository : JpaRepository<AssistantThread, Long> {
         @Param("now") now: LocalDateTime,
     ): Int
 
+    /** 지난 대화를 모두 잊는다. 돌고 있던 압축이 지운 대화를 요약해 되돌려 놓지 못하게, 접은 자리를 [throughTurnId] 로 옮긴다 */
+    @Modifying(clearAutomatically = true)
+    @Query(
+        "UPDATE AssistantThread t SET t.summary = NULL, t.summaryTokens = 0, t.summaryThroughTurnId = :throughTurnId, t.updatedAt = :now " +
+            "WHERE t.user.id = :userId"
+    )
+    fun forget(@Param("userId") userId: Long, @Param("throughTurnId") throughTurnId: Long, @Param("now") now: LocalDateTime): Int
+
     @Query("SELECT t.dutyAccess FROM AssistantThread t WHERE t.user.id = :userId")
     fun findDutyAccess(@Param("userId") userId: Long): Boolean?
 
