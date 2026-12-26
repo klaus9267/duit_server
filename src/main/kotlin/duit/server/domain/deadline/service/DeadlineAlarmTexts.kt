@@ -2,6 +2,7 @@ package duit.server.domain.deadline.service
 
 import duit.server.domain.alarm.dto.AlarmTargetType
 import duit.server.domain.common.extensions.ellipsize
+import duit.server.domain.common.extensions.toKoreanText
 import duit.server.domain.deadline.dto.DeadlineTargetLabel
 import duit.server.domain.deadline.dto.deadlineEnd
 import duit.server.domain.deadline.dto.isDateOnly
@@ -62,7 +63,7 @@ object DeadlineAlarmTexts {
         return if (closesAt.isDateOnly()) "${date}까지" else "$date ${clockText(closesAt)}까지"
     }
 
-    private fun clockText(at: LocalDateTime): String = if (at.minute == 0) "${at.hour}시" else "${at.hour}시 ${at.minute}분"
+    private fun clockText(at: LocalDateTime): String = at.toLocalTime().toKoreanText()
 
     private fun daysText(daysBefore: Int): String = when (daysBefore) {
         0 -> "당일"

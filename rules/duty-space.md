@@ -1,7 +1,7 @@
 # 근무 공간 (domain.sync, domain.duty, domain.holiday)
 
 > 간호사의 근무표와, 그것을 둘러싼 기능의 서버 규칙과 앱과의 약속.
-> 앱은 이 문서대로 만든다. 값의 정확한 타입은 Swagger 와 각 `*Detail` 클래스에 있다.
+> 앱은 이 문서대로 만든다. 값의 정확한 타입은 Swagger 와 각 `*Detail` 클래스에 있다. 친구에게 보여 주는 것과 링크는 `friends.md`.
 
 ## 원칙
 
@@ -93,7 +93,7 @@
 | `wakeAlarmSettings` | `main` | `WakeAlarmSettings`: 준비·이동·일찍 도착, 근무마다 켜고 끄기와 앞뒤로 맞춘 시간, 끄는 방법, 태블릿이 대신 울리기 | `sync_documents` |
 | `wakeAlarmDays` | 근무한 날짜 | `WakeAlarmDay`: 이번 한 번만 끈 알람 `skipsWake`·`skipsNap`·`skipsAfterNight` | `sync_documents` |
 
-- **근무 종류 ID**: 처음부터 있는 종류는 `D E N O V T em hf sl sk` 다. 사용자가 만든 종류는 임의의 영문·숫자 8자로 짓는다. 글자를 ID 로 쓰면 두 기기에서 따로 만든 종류가 하나로 합쳐진다. 대소문자를 구분한다
+- **근무 종류 ID**: 처음부터 있는 종류는 `D E N O V T em hf sl sk` 다 (내용은 `friends.md`). 사용자가 만든 종류는 임의의 영문·숫자 8자로 짓는다. 글자를 ID 로 쓰면 두 기기에서 따로 만든 종류가 하나로 합쳐진다. 대소문자를 구분한다
 - 근무 종류의 글자는 앱에서 3자, 이름은 12자까지 받는다 (서버는 16자·50자까지)
 
 - **꾸민 달력은 역할과 상관없이 하나다**: 간호학생이 간호사로 바꿔도 꾸민 날이 그대로 남는다
