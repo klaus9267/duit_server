@@ -2,7 +2,6 @@ package duit.server.domain.sync.service
 
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.JsonMappingException
-import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
 import duit.server.domain.common.extensions.runAfterCommit
@@ -31,7 +30,8 @@ import kotlin.math.abs
  *
  * - 변경마다 번호를 매기고([SyncState]), 기기는 마지막으로 받은 번호(cursor) 뒤의 것만 가져간다
  * - 이미 받아 본 값을 고친 것이면 보낸 값을 쓴다. 기기 시계가 틀려도 그렇다
- * - 아직 받지 않은 변경과 겹치면 나중에 바꾼 쪽을 쓰고, 남지 않은 쪽을 앱에 알려 되돌릴 수 있게 한다
+ * - 아직 받지 않은 다른 기기의 변경과 겹치면 나중에 바꾼 쪽을 쓰고, 남지 않은 쪽을 앱에 알려 되돌릴 수 있게 한다
+ * - 서버가 고친 것([edit])과 겹치면 언제 고쳤든 사람이 고친 칸을 쓴다
  * - 같은 요청이 다시 와도 결과가 같다. 값이 그대로면 번호를 올리지 않는다
  */
 @Service
@@ -69,7 +69,7 @@ class SyncLedger(
         val response = if (request.more && (seen ?: 0) < revisionBefore) {
             NOTHING_STORED.copy(cursor = seen?.let { request.cursor }, reset = seen == null, more = true)
         } else {
-            respond(state, seen, revisionBefore)
+            respond(state, seen, revisionBefore, writer.mergedRows)
         }
         return response.copy(conflicts = writer.conflicts(), rejected = writer.rejected)
     }
@@ -82,7 +82,7 @@ class SyncLedger(
     fun edit(userId: Long, now: Long = System.currentTimeMillis(), action: (SyncEdit) -> Unit) {
         val state = lock(userId, now)
         val revisionBefore = state.revision
-        action(SyncEdit(state, now))
+        action(SyncEdit(state))
         if (state.revision > revisionBefore) runAfterCommit { syncPushNotifier.changed(userId, deviceId = null) }
     }
 
@@ -96,8 +96,8 @@ class SyncLedger(
     private fun SyncState.seenBy(cursor: SyncCursor?): Long? =
         cursor?.takeIf { it.epoch == epoch && it.revision <= revision }?.revision
 
-    /** [seen] 번 뒤로 [upTo] 번까지 바뀐 것. 그 뒤는 이번 요청이 방금 적은 것이라 돌려주지 않는다 */
-    private fun respond(state: SyncState, seen: Long?, upTo: Long): SyncResponse {
+    /** [seen] 번 뒤로 [upTo] 번까지 바뀐 것. 그 뒤는 이번 요청이 방금 적은 것이라 보낸 값과 다를 수 있는 [mergedRows] 만 준다 */
+    private fun respond(state: SyncState, seen: Long?, upTo: Long, mergedRows: Collection<SyncedRow<*>> = emptyList()): SyncResponse {
         val after = seen ?: 0
         val rows = if (after == upTo) emptyList() else {
             stores.flatMap { it.findChanged(state.userId!!, after, upTo, Limit.of(PAGE_SIZE + 1)) }
@@ -105,11 +105,13 @@ class SyncLedger(
         }
         val page = rows.take(PAGE_SIZE)
         val more = rows.size > page.size
+        // 더 받을 것이 남았으면 합친 줄도 그때 차례가 온다
+        val given = if (more) page else page + mergedRows
         return SyncResponse(
             cursor = SyncCursor(state.epoch, if (more) page.last().stamp.revision else state.revision).toString(),
             reset = seen == null,
             more = more,
-            changes = page
+            changes = given
                 // 이전 버전 서버로 되돌린 동안에는 모르는 종류의 줄이 있을 수 있다. 나머지는 그대로 준다
                 .filter { it.collection in storeByCollection }
                 .groupBy({ it.collection }) { SyncChangeResponse(it.key, it.stamp.changedAt, storeOf(it.collection)!!.readOrNull(it)) },
@@ -134,6 +136,9 @@ class SyncLedger(
     /** 한 기기가 보낸 변경을 적는다. [seen] 번 뒤에 바뀐 줄은 이 기기가 모르는 변경이다 */
     private inner class Writer(private val state: SyncState, private val deviceId: Long, private val seen: Long) {
         val rejected = mutableListOf<SyncRejectionResponse>()
+
+        /** 이 기기가 모르던 값에 합쳐 적은 줄 */
+        val mergedRows = LinkedHashSet<SyncedRow<*>>()
         private val conflicts = mutableListOf<Conflict>()
 
         fun writeAll(collection: String, changes: List<SyncChangeRequest>) {
@@ -157,18 +162,22 @@ class SyncLedger(
         ) {
             val row = rows[change.key]
             val stored = row?.let { store.readOrNull(it) }
-            val sent = parse(change.value, stored, store.valueType(collection))
-            if (row != null && sent == stored) return row.stamp.touch(change.changedAt)
-
-            if (row != null && row.stamp.revision > seen) {
+            val sent = parse(change, stored, store.valueType(collection))
+            if (row != null && sent == stored) {
+                if (change.changedAt > row.stamp.changedAt) row.stamp.touch(change.changedAt, deviceId)
+                return
+            }
+            if (row != null && row.stamp.changedRevision > seen) {
                 val keepsSent = change.changedAt > row.stamp.changedAt
-                // 이 기기가 스스로 바꾼 것이면 앞선 응답을 받지 못했을 뿐이라 알릴 것이 없다
-                if (row.stamp.changedBy != deviceId) {
-                    conflicts += if (keepsSent) Conflict(collection, change.key, SyncSide.SENT, stored, row.stamp.changedBy)
-                    else Conflict(collection, change.key, SyncSide.STORED, sent, row.stamp.changedBy)
+                val changedBy = row.stamp.changedBy
+                // 이 기기가 바꿨던 것이면 앞선 응답을 받지 못했을 뿐이고, 시각이 같으면 받았던 것을 처음부터 다시 보낸 것이다
+                if (changedBy != deviceId && change.changedAt != row.stamp.changedAt) {
+                    conflicts += if (keepsSent) Conflict(collection, change.key, SyncSide.SENT, stored, changedBy)
+                    else Conflict(collection, change.key, SyncSide.STORED, sent, changedBy)
                 }
                 if (!keepsSent) return
             }
+            if (row != null && row.stamp.revision > seen) mergedRows += row
 
             val target = row ?: store.create(state.user, collection, change.key).also { rows[change.key] = it }
             store.write(target, sent)
@@ -180,14 +189,19 @@ class SyncLedger(
             )
         }
 
-        /** 앱이 보낸 칸만 저장된 값에 덮어쓴다. 다른 기기의 새 앱이 쓰는 칸을 옛 앱이 지우지 않는다 */
-        private fun parse(sent: JsonNode?, stored: SyncValue?, type: Class<out SyncValue>): SyncValue? {
-            requireNotNull(sent) { "value 가 없습니다. 지우려면 null 을 보내 주세요" }
+        /**
+         * 사람이 고친 칸만 저장된 값에 덮어쓴다. 다른 기기의 새 앱이 쓰는 칸을 옛 앱이 지우지 않는다.
+         * 저장된 값이 없거나 그사이 지워졌으면 보낸 칸을 모두 적는다
+         */
+        private fun parse(change: SyncChangeRequest, stored: SyncValue?, type: Class<out SyncValue>): SyncValue? {
+            val sent = requireNotNull(change.value) { "value 가 없습니다. 지우려면 null 을 보내 주세요" }
             if (sent.isNull) return null
             require(sent is ObjectNode) { "value 는 객체여야 합니다" }
 
             val merged = stored?.let { objectMapper.valueToTree<ObjectNode>(it) } ?: objectMapper.createObjectNode()
-            merged.setAll<ObjectNode>(sent)
+            val changedFields = change.changedFields?.takeIf { stored != null }
+            if (changedFields == null) merged.setAll<ObjectNode>(sent)
+            else merged.fieldNames().asSequence().filter { it in changedFields }.toList().forEach { merged.set<ObjectNode>(it, sent[it]) }
             merged.remove(merged.fieldNames().asSequence().filter { merged[it].isNull }.toList())
             return objectMapper.treeToValue(merged, type).also { it.requireValid() }
         }

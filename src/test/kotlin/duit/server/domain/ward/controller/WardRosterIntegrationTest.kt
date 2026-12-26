@@ -2,6 +2,8 @@ package duit.server.domain.ward.controller
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.node.NullNode
+import duit.server.domain.duty.entity.DutyDayDetail
+import duit.server.domain.duty.entity.DutyDayId
 import duit.server.domain.duty.repository.DutyDayRepository
 import duit.server.domain.duty.repository.DutyTypeRepository
 import duit.server.domain.sync.dto.SyncChangeRequest
@@ -189,6 +191,26 @@ class WardRosterIntegrationTest : CommittedIntegrationTestSupport() {
         }
 
         @Test
+        fun `근무표를 다시 올리기 전에 적고 늦게 보낸 연장 근무도 남고, 근무는 새 근무표를 따른다`() {
+            joinHarin()
+            ward.upload(harin, month, "김하린" to "D").andExpect(status().isOk)
+            val seen = syncLedger.pull(harin, null).cursor
+            val written = System.currentTimeMillis()
+            ward.upload(harin, month, "김하린" to "N").andExpect(status().isOk)
+
+            val overtime = SyncChangeRequest(
+                key = month.atDay(1).toString(),
+                changedAt = written,
+                value = objectMapper.valueToTree(mapOf("typeId" to "D", "overtimeMinutes" to 40)),
+                changedFields = setOf("overtimeMinutes"),
+            )
+            exchange(harin, seen, "dutyDays", listOf(overtime))
+
+            val day = transactionTemplate.execute { dutyDayRepository.findAllById(listOf(DutyDayId(harin, month.atDay(1)))).single() }!!
+            assertThat(day.detail).isEqualTo(DutyDayDetail(typeId = "N", overtimeMinutes = 40))
+        }
+
+        @Test
         fun `새 근무표에서 빠지거나 근무표를 지우면 근무표를 따르던 날만 빈다`() {
             joinHarin()
             ward.upload(harin, month, "김하린" to "D D D", "강예린" to "E").andExpect(status().isOk)
@@ -309,10 +331,12 @@ class WardRosterIntegrationTest : CommittedIntegrationTestSupport() {
     private fun sync(userId: Long, collection: String, vararg values: Pair<String, Map<String, Any?>?>) {
         val now = System.currentTimeMillis()
         val changes = values.map { (key, value) -> SyncChangeRequest(key, now, value?.let { objectMapper.valueToTree<JsonNode>(it) } ?: NullNode.instance) }
-        val seen = syncLedger.pull(userId, null).cursor
+        exchange(userId, syncLedger.pull(userId, null).cursor, collection, changes)
+    }
 
-        val response = syncLedger.exchange(userId, createDevice(userId).deviceId, SyncRequest(cursor = seen, sentAt = now, changes = mapOf(collection to changes)))
-        assertThat(response.rejected).isEmpty()
+    private fun exchange(userId: Long, cursor: String?, collection: String, changes: List<SyncChangeRequest>) {
+        val request = SyncRequest(cursor = cursor, sentAt = System.currentTimeMillis(), changes = mapOf(collection to changes))
+        assertThat(syncLedger.exchange(userId, createDevice(userId).deviceId, request).rejected).isEmpty()
     }
 
     companion object {

@@ -4,6 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.ninjasquad.springmockk.MockkBean
 import duit.server.application.config.RequestBodyLimitConfig
 import duit.server.application.security.DeviceSession
+import duit.server.domain.duty.entity.DutyDay
+import duit.server.domain.duty.entity.DutyDayId
+import duit.server.domain.duty.repository.DutyDayRepository
 import duit.server.domain.sync.service.SyncLedger
 import duit.server.domain.sync.service.SyncPushNotifier
 import duit.server.support.CommittedIntegrationTestSupport
@@ -13,6 +16,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.data.repository.findByIdOrNull
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -26,6 +31,12 @@ class SyncIntegrationTest : CommittedIntegrationTestSupport() {
 
     @MockkBean(relaxed = true)
     private lateinit var syncPushNotifier: SyncPushNotifier
+
+    @Autowired
+    private lateinit var syncLedger: SyncLedger
+
+    @Autowired
+    private lateinit var dutyDayRepository: DutyDayRepository
 
     private var userId: Long = 0
     private lateinit var phone: DeviceSession
@@ -245,6 +256,125 @@ class SyncIntegrationTest : CommittedIntegrationTestSupport() {
     }
 
     @Nested
+    @DisplayName("고친 칸을 함께 보내면")
+    inner class ChangedFields {
+
+        @Test
+        fun `그 칸만 적고, 모르는 사이에 바뀐 나머지 칸을 합친 값을 돌려준다`() {
+            sync(phone, dutyDays = listOf(day("2026-12-26", "D", at = now - 9_000)))
+            val seen = sync(phone).cursor()
+            sync(tablet, sync(tablet).cursor(), dutyDays = listOf(day("2026-12-26", "E", at = now - 5_000)))
+
+            val overtime = change("2026-12-26", now - 1_000, """{"typeId":"D","overtimeMinutes":40}""", """["overtimeMinutes","없는 칸"]""")
+            val response = sync(phone, seen, dutyDays = listOf(overtime))
+
+            assertThat(response["changes"]["dutyDays"].single()["value"]).isEqualTo(
+                json("""{"typeId":"E","overtimeMinutes":40,"mealSkipped":false,"wishedOff":false,"callOuts":[]}""")
+            )
+            assertThat(response["conflicts"].single()["other"]["typeId"].textValue()).isEqualTo("E")
+            assertThat(typeOf("2026-12-26")).isEqualTo("E")
+            // 받은 뒤에는 더 올 것이 없다
+            assertThat(sync(phone, response.cursor())["changes"]).isEmpty()
+        }
+
+        @Test
+        fun `고친 칸이 값에 없으면 비운다`() {
+            val first = sync(phone, dutyDays = listOf(change("2026-12-26", now, """{"typeId":"D","overtimeMinutes":40,"wishedOff":true}""")))
+
+            sync(phone, first.cursor(), dutyDays = listOf(change("2026-12-26", now, """{"typeId":"D"}""", """["overtimeMinutes"]""")))
+
+            assertThat(sync(tablet)["changes"]["dutyDays"].single()["value"]).isEqualTo(
+                json("""{"typeId":"D","overtimeMinutes":null,"mealSkipped":false,"wishedOff":true,"callOuts":[]}""")
+            )
+        }
+
+        @Test
+        fun `저장된 것이 없거나 그사이 지워졌으면 폰에 보이던 값을 모두 적는다`() {
+            val seen = sync(phone, dutyDays = listOf(day("2026-12-26", "D", at = now - 9_000))).cursor()
+            sync(tablet, sync(tablet).cursor(), dutyDays = listOf(change("2026-12-26", now - 5_000, "null")))
+
+            val fields = """["overtimeMinutes"]"""
+            sync(
+                phone, seen,
+                dutyDays = listOf("2026-12-26", "2026-12-27").map { change(it, now - 1_000, """{"typeId":"D","overtimeMinutes":40}""", fields) },
+            )
+
+            val days = sync(tablet)["changes"]["dutyDays"]
+            assertThat(days.map { it["value"]["typeId"].textValue() to it["value"]["overtimeMinutes"].intValue() })
+                .containsExactly("D" to 40, "D" to 40)
+        }
+    }
+
+    @Nested
+    @DisplayName("서버가 고친 것과 겹쳤을 때")
+    inner class ServerEdits {
+
+        @Test
+        fun `먼저 고치고 늦게 보낸 칸도 남고, 고치지 않은 칸은 서버가 고친 그대로다`() {
+            fillRoster("D")
+            val seen = sync(phone).cursor()
+            fillRoster("E")
+
+            val overtime = change("2026-12-26", now - 3_600_000, """{"typeId":"D","overtimeMinutes":40}""", """["overtimeMinutes"]""")
+            val response = sync(phone, seen, dutyDays = listOf(overtime))
+
+            assertThat(response["conflicts"]).isEmpty()
+            val merged = response["changes"]["dutyDays"].single()["value"]
+            assertThat(merged["typeId"].textValue()).isEqualTo("E")
+            assertThat(merged["overtimeMinutes"].intValue()).isEqualTo(40)
+            assertThat(sync(tablet)["changes"]["dutyDays"].single()["value"]).isEqualTo(merged)
+        }
+
+        @Test
+        fun `서버가 고친 것은 사람이 바꾼 때를 바꾸지 않는다`() {
+            fillRoster("D")
+            assertThat(sync(tablet)["changes"]["dutyDays"].single()["changedAt"].longValue()).isZero()
+
+            val overtime = change("2026-12-26", now - 1_000, """{"overtimeMinutes":40}""", """["overtimeMinutes"]""")
+            sync(phone, sync(phone).cursor(), dutyDays = listOf(overtime))
+            fillRoster("E")
+
+            assertThat(sync(tablet)["changes"]["dutyDays"].single()["changedAt"].longValue()).isEqualTo(now - 1_000)
+        }
+
+        @Test
+        fun `받아 본 다른 기기의 변경 뒤에 서버가 고쳤으면 겹친 것이 아니고, 시계가 늦어도 보낸 칸이 남는다`() {
+            fillRoster("D")
+            sync(tablet, sync(tablet).cursor(), dutyDays = listOf(change("2026-12-26", now, """{"wishedOff":true}""", """["wishedOff"]""")))
+            val seen = sync(phone).cursor()
+            fillRoster("E")
+
+            val overtime = change("2026-12-26", now - 5_000, """{"typeId":"D","overtimeMinutes":40,"wishedOff":true}""", """["overtimeMinutes"]""")
+            val response = sync(phone, seen, dutyDays = listOf(overtime))
+
+            assertThat(response["conflicts"]).isEmpty()
+            assertThat(response["changes"]["dutyDays"].single()["value"]).isEqualTo(
+                json("""{"typeId":"E","overtimeMinutes":40,"mealSkipped":false,"wishedOff":true,"callOuts":[]}""")
+            )
+        }
+
+        @Test
+        fun `받았던 것을 처음부터 다시 보내면 서버가 고친 값이 남고, 겹쳤다고 하지 않는다`() {
+            fillRoster("D")
+            sync(tablet, sync(tablet).cursor(), dutyDays = listOf(change("2026-12-26", now - 5_000, """{"wishedOff":true}""", """["wishedOff"]""")))
+            val received = sync(phone)["changes"]["dutyDays"].single()
+            fillRoster("E")
+
+            val response = sync(phone, dutyDays = listOf(change("2026-12-26", received["changedAt"].longValue(), received["value"].toString())))
+
+            assertThat(response["conflicts"]).isEmpty()
+            assertThat(response["changes"]["dutyDays"].single()["value"]["typeId"].textValue()).isEqualTo("E")
+        }
+
+        /** 병동 근무표가 바뀐 것처럼 서버가 그날을 채운다 */
+        private fun fillRoster(typeId: String) = syncLedger.edit(userId) { edit ->
+            val id = DutyDayId(userId, LocalDate.of(2026, 12, 26))
+            val day = dutyDayRepository.findByIdOrNull(id) ?: dutyDayRepository.save(DutyDay(id, edit.user))
+            if (day.followRoster(typeId)) edit.mark(day)
+        }
+    }
+
+    @Nested
     @DisplayName("응답을 받지 못했을 때")
     inner class Resend {
 
@@ -400,7 +530,8 @@ class SyncIntegrationTest : CommittedIntegrationTestSupport() {
 
     private fun day(date: String, typeId: String, at: Long = now) = change(date, at, """{"typeId":"$typeId"}""")
 
-    private fun change(key: String, changedAt: Long, value: String) = """{"key":"$key","changedAt":$changedAt,"value":$value}"""
+    private fun change(key: String, changedAt: Long, value: String, changedFields: String = "null") =
+        """{"key":"$key","changedAt":$changedAt,"value":$value,"changedFields":$changedFields}"""
 
     private fun json(text: String): JsonNode = objectMapper.readTree(text)
 

@@ -27,6 +27,17 @@ data class SyncChangeRequest(
     @field:Schema(description = "사람이 바꾼 시각 (epoch 밀리초)", example = "1798300799000")
     val changedAt: Long,
 
-    @field:Schema(description = "바꾼 값. null 이면 지운 것이다. 보내지 않은 칸은 저장된 값을 그대로 두고, null 로 보낸 칸은 비운다", nullable = true)
+    @field:Schema(
+        description = "바꾼 뒤에 폰에 보이는 값. null 이면 지운 것이다",
+        nullable = true,
+    )
     val value: JsonNode?,
+
+    @field:Schema(
+        description = "사람이 고친 칸의 이름. 이 칸만 적고(value 에 없으면 비운다), 나머지는 다른 기기나 서버가 바꾼 것을 남긴다. " +
+            "저장된 값이 없으면 value 를 그대로 적는다. null 이면 value 에 있는 칸을 모두 고친 것으로 본다",
+        example = "[\"overtimeMinutes\"]",
+        nullable = true,
+    )
+    val changedFields: Set<String>? = null,
 )
