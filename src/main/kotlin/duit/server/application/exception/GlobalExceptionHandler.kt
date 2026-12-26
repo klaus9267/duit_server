@@ -14,11 +14,15 @@ import org.springframework.beans.BeanInstantiationException
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.dao.DataAccessException
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.core.AuthenticationException
 import org.springframework.validation.BindException
+import org.springframework.web.HttpMediaTypeNotAcceptableException
+import org.springframework.web.HttpMediaTypeNotSupportedException
 import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.MissingServletRequestParameterException
@@ -47,7 +51,7 @@ class GlobalExceptionHandler(
         request: HttpServletRequest
     ): ResponseEntity<ErrorResponse> {
         log.info("요청 거절: {} - {}", request.requestURI, ex.errorCode.name)
-        val builder = ResponseEntity.status(ex.errorCode.httpStatus)
+        val builder = jsonError(ex.errorCode.httpStatus)
         ex.retryAfterSeconds?.let { builder.header("Retry-After", it.toString()) }
         return builder.body(
             ErrorResponse(
@@ -188,7 +192,7 @@ class GlobalExceptionHandler(
         )
         
         log.warn("Validation failed for request: {} - {}", request.requestURI, reasonsOf(fieldErrors))
-        return ResponseEntity.badRequest().body(errorResponse)
+        return jsonError(HttpStatus.BAD_REQUEST).body(errorResponse)
     }
     
     @ExceptionHandler(BindException::class, ConstraintViolationException::class)
@@ -223,7 +227,7 @@ class GlobalExceptionHandler(
         )
         
         log.warn("Binding failed for request: {} - {}", request.requestURI, reasonsOf(fieldErrors))
-        return ResponseEntity.badRequest().body(errorResponse)
+        return jsonError(HttpStatus.BAD_REQUEST).body(errorResponse)
     }
 
     @ExceptionHandler(NoResourceFoundException::class)
@@ -241,6 +245,8 @@ class GlobalExceptionHandler(
 
     @ExceptionHandler(
         HttpRequestMethodNotSupportedException::class,
+        HttpMediaTypeNotAcceptableException::class,
+        HttpMediaTypeNotSupportedException::class,
         NoHandlerFoundException::class,
         MethodArgumentTypeMismatchException::class,
         MissingServletRequestParameterException::class
@@ -251,6 +257,8 @@ class GlobalExceptionHandler(
     ): ResponseEntity<ErrorResponse> {
         val errorCode = when (ex) {
             is HttpRequestMethodNotSupportedException -> ErrorCode.METHOD_NOT_ALLOWED
+            is HttpMediaTypeNotAcceptableException -> ErrorCode.NOT_ACCEPTABLE
+            is HttpMediaTypeNotSupportedException -> ErrorCode.UNSUPPORTED_MEDIA_TYPE
             is NoHandlerFoundException -> ErrorCode.NOT_FOUND
             else -> ErrorCode.INVALID_REQUEST
         }
@@ -313,6 +321,10 @@ class GlobalExceptionHandler(
         )
     }
     
+    // 오류는 늘 JSON 이다. 형식을 정하지 않으면 사진이나 SSE 를 받겠다는 요청(Accept)에 맞추다가 본문이 빠진다
+    private fun jsonError(status: HttpStatus): ResponseEntity.BodyBuilder =
+        ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON)
+
     // 거절한 까닭만 로그에 남긴다. 예외 메시지에는 사용자가 보낸 글(메모, 이름)이 섞여 있다
     private fun reasonsOf(fieldErrors: List<FieldError>): String = fieldErrors.joinToString { "${it.field}: ${it.message}" }
 
@@ -356,6 +368,6 @@ class GlobalExceptionHandler(
             }
         }
 
-        return ResponseEntity.status(errorCode.httpStatus).body(errorResponse)
+        return jsonError(errorCode.httpStatus).body(errorResponse)
     }
 }

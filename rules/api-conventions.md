@@ -430,6 +430,7 @@ fun createEvent(
 }
 ```
 - 클래스 단위 검증(`@ValidDateRange` 등) 위반도 `fieldErrors` 에 담는다. 이때 `field` 는 요청 객체 이름(`eventCreateRequest`), `rejectedValue` 는 null (2026-12-05 전에는 빠져서 거절 사유가 응답에 없었다)
+- 오류 본문은 요청의 `Accept` 와 상관없이 늘 `application/json` 이다 (2026-12-27~). 그림이나 SSE 를 받겠다고 한 요청도 같다. 오류 응답은 `GlobalExceptionHandler.jsonError` 로 만든다
 
 ### ErrorCode 매핑
 
@@ -442,6 +443,10 @@ fun createEvent(
 | DEVICE_SIGNED_OUT | 401 | "이 기기는 로그아웃되었어요. 다시 로그인해 주세요." | ApiException, 로그아웃한 기기의 토큰 |
 | FORBIDDEN | 403 | 접근 권한 없음 | AccessDeniedException |
 | NOT_FOUND | 404 | 리소스 없음 | EntityNotFoundException |
+| METHOD_NOT_ALLOWED | 405 | 지원하지 않는 HTTP 메서드 | HttpRequestMethodNotSupportedException |
+| NOT_ACCEPTABLE | 406 | `Accept` 의 형식으로 줄 수 없음 | HttpMediaTypeNotAcceptableException |
+| PAYLOAD_TOO_LARGE | 413 | 본문이 주소마다 정한 크기를 넘음 | `RequestBodyLimitConfig` |
+| UNSUPPORTED_MEDIA_TYPE | 415 | 보낸 `Content-Type` 을 받지 않음 | HttpMediaTypeNotSupportedException |
 | CONFLICT | 409 | 리소스 충돌 | IllegalStateException |
 | VALIDATION_FAILED | 400 | 검증 실패 | MethodArgumentNotValidException |
 | DATA_INTEGRITY_VIOLATION | 409 | 제약 조건 위반 | DataIntegrityViolationException |

@@ -13,6 +13,8 @@ enum class ErrorCode(
     FORBIDDEN("접근 권한이 없습니다", HttpStatus.FORBIDDEN),
     NOT_FOUND("요청한 리소스를 찾을 수 없습니다", HttpStatus.NOT_FOUND),
     METHOD_NOT_ALLOWED("지원하지 않는 HTTP 메서드입니다", HttpStatus.METHOD_NOT_ALLOWED),
+    NOT_ACCEPTABLE("요청한 형식으로는 줄 수 없습니다", HttpStatus.NOT_ACCEPTABLE),
+    UNSUPPORTED_MEDIA_TYPE("보낸 내용의 형식을 지원하지 않습니다", HttpStatus.UNSUPPORTED_MEDIA_TYPE),
     CONFLICT("리소스 충돌이 발생했습니다", HttpStatus.CONFLICT),
     VALIDATION_FAILED("입력값 검증에 실패했습니다", HttpStatus.BAD_REQUEST),
     PAYLOAD_TOO_LARGE("보낸 내용이 너무 큽니다", HttpStatus.PAYLOAD_TOO_LARGE),
