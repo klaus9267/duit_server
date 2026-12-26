@@ -34,6 +34,10 @@ interface FriendshipRepository : JpaRepository<Friendship, Long> {
     @Query("SELECT f.id FROM Friendship f WHERE f.user.id = :userId AND f.friend.id = :otherId")
     fun findFriendId(@Param("userId") userId: Long, @Param("otherId") otherId: Long): Long?
 
+    /** 내 친구 목록의 [friendIds] 가 가리키는 회원들 */
+    @Query("SELECT f.friend.id FROM Friendship f WHERE f.user.id = :userId AND f.id IN :friendIds")
+    fun findFriendUserIds(@Param("userId") userId: Long, @Param("friendIds") friendIds: Collection<Long>): List<Long>
+
     @Query("SELECT f.id FROM Friendship f WHERE f.user.id = :userId AND f.id IN :friendIds")
     fun findExistingIds(@Param("userId") userId: Long, @Param("friendIds") friendIds: Collection<Long>): List<Long>
 
@@ -50,28 +54,6 @@ interface FriendshipRepository : JpaRepository<Friendship, Long> {
             "WHERE f.user.id = :userId AND f.friend.id IN :otherIds"
     )
     fun findAllTo(@Param("userId") userId: Long, @Param("otherIds") otherIds: Collection<Long>): List<FriendshipRow>
-
-    /**
-     * [userIds] 를 모두 서로 친구로 잇는다. [skipped] 는 잇지 않을 짝 (`나-상대` 로 적은 회원 번호, 양쪽 방향).
-     * 한 짝씩 넣으면 50명일 때 2,450번이라 한 문장으로 넣는다
-     */
-    @Modifying
-    @Query(
-        """
-        INSERT INTO friendships (user_id, friend_id, shows_duty, shows_days_off, shows_sleep, shows_status, favorite, created_at)
-        SELECT a.id, b.id, :#{#shares.duty}, :#{#shares.daysOff}, :#{#shares.sleep}, :#{#shares.status}, FALSE, :now
-        FROM users a JOIN users b ON b.id <> a.id
-        WHERE a.id IN (:userIds) AND b.id IN (:userIds) AND CONCAT(a.id, '-', b.id) NOT IN (:skipped)
-        ORDER BY a.id, b.id
-        """,
-        nativeQuery = true,
-    )
-    fun connectAll(
-        @Param("userIds") userIds: Collection<Long>,
-        @Param("skipped") skipped: Collection<String>,
-        @Param("shares") shares: DutySharing,
-        @Param("now") now: LocalDateTime,
-    )
 
     @Query("SELECT COUNT(f) FROM Friendship f WHERE f.user.id = :userId")
     fun countFriends(@Param("userId") userId: Long): Long

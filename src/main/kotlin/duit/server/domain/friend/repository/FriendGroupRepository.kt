@@ -48,15 +48,6 @@ interface FriendGroupMemberRepository : JpaRepository<FriendGroupMember, FriendG
     @Query("SELECT m.id.friendshipId FROM FriendGroupMember m WHERE m.id.groupId = :groupId")
     fun findFriendIds(@Param("groupId") groupId: Long): List<Long>
 
-    /** 이미 들어 있는 친구는 그대로 둔다. 내 친구인지 확인한 번호만 넘긴다 */
-    @Modifying
-    @Query(
-        "INSERT INTO friend_group_members (group_id, friendship_id) " +
-            "SELECT :groupId, f.id FROM friendships f WHERE f.id IN (:friendIds) ON DUPLICATE KEY UPDATE group_id = group_id",
-        nativeQuery = true,
-    )
-    fun addAll(@Param("groupId") groupId: Long, @Param("friendIds") friendIds: Collection<Long>)
-
     @Modifying
     @Query("DELETE FROM FriendGroupMember m WHERE m.id.groupId = :groupId AND m.id.friendshipId IN :friendIds")
     fun removeAll(@Param("groupId") groupId: Long, @Param("friendIds") friendIds: Collection<Long>)

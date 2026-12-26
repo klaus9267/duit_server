@@ -1,7 +1,8 @@
 package duit.server.domain.friend.service
 
 import duit.server.domain.friend.entity.FriendGroup
-import duit.server.domain.friend.repository.FriendGroupMemberRepository
+import duit.server.domain.friend.entity.FriendGroupMemberId
+import duit.server.domain.friend.repository.FriendBatchRepository
 import duit.server.domain.friend.repository.FriendGroupRepository
 import duit.server.domain.user.repository.UserRepository
 import org.springframework.stereotype.Component
@@ -15,7 +16,7 @@ import java.time.LocalDateTime
 class FriendGatherer(
     private val friendConnector: FriendConnector,
     private val friendGroupRepository: FriendGroupRepository,
-    private val friendGroupMemberRepository: FriendGroupMemberRepository,
+    private val friendBatchRepository: FriendBatchRepository,
     private val userRepository: UserRepository,
 ) {
 
@@ -23,11 +24,12 @@ class FriendGatherer(
     fun gather(userIds: Collection<Long>, gatheringId: Long, name: String, now: LocalDateTime) {
         val friendIds = friendConnector.connectAll(userIds, now).groupBy({ it.userId }, { it.friendId })
         val groups = friendGroupRepository.findAllByGathering(gatheringId, userIds).associateBy { it.user.id!! }
-        userIds.forEach { userId ->
+        val members = userIds.flatMap { userId ->
             val group = groups[userId] ?: friendGroupRepository.save(
                 FriendGroup(user = userRepository.getReferenceById(userId), name = name, gatheringId = gatheringId)
             )
-            friendIds[userId]?.let { friendGroupMemberRepository.addAll(group.id!!, it) }
+            friendIds[userId].orEmpty().map { FriendGroupMemberId(group.id!!, it) }
         }
+        friendBatchRepository.insertGroupMembers(members)
     }
 }

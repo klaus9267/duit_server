@@ -25,7 +25,8 @@ class PeopleTransaction(
     }
 
     private fun <T> attempt(userIds: Collection<Long>, action: () -> T): T = transactionTemplate.execute {
-        publicProfileRepository.lockAll(userIds)
+        // 언제나 번호 순서로 잠근다. 그래야 겹친 요청이 서로를 기다리지 않는다
+        userIds.toSortedSet().forEach(publicProfileRepository::lock)
         action()
     }!!
 

@@ -49,7 +49,7 @@ class PublicProfileService(
         namesOf(listOf(userId))[userId] ?: throw EntityNotFoundException("사용자를 찾을 수 없습니다: $userId")
 
     private fun rename(userId: Long, name: String) {
-        publicProfileRepository.lockAll(listOf(userId))
+        publicProfileRepository.lock(userId)
         publicProfileRepository.updateName(userId, name)
     }
 

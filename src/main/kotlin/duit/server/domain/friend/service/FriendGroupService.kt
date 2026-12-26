@@ -6,6 +6,8 @@ import duit.server.domain.friend.dto.FriendGroupRequest
 import duit.server.domain.friend.dto.FriendGroupResponse
 import duit.server.domain.friend.dto.StartDateRequest
 import duit.server.domain.friend.entity.FriendGroup
+import duit.server.domain.friend.entity.FriendGroupMemberId
+import duit.server.domain.friend.repository.FriendBatchRepository
 import duit.server.domain.friend.repository.FriendGroupMemberRepository
 import duit.server.domain.friend.repository.FriendGroupRepository
 import duit.server.domain.friend.repository.FriendshipRepository
@@ -23,6 +25,7 @@ import java.time.LocalDate
 class FriendGroupService(
     private val friendGroupRepository: FriendGroupRepository,
     private val friendGroupMemberRepository: FriendGroupMemberRepository,
+    private val friendBatchRepository: FriendBatchRepository,
     private val friendshipRepository: FriendshipRepository,
     private val peopleTransaction: PeopleTransaction,
     private val userRepository: UserRepository,
@@ -73,7 +76,7 @@ class FriendGroupService(
         val current = friendGroupMemberRepository.findFriendIds(groupId)
         // 모두 지우고 다시 넣지 않는다. 빈 그룹을 함께 고치는 요청끼리 인덱스의 빈자리를 잠근 채 서로를 기다린다
         (current - next.toSet()).takeIf { it.isNotEmpty() }?.let { friendGroupMemberRepository.removeAll(groupId, it) }
-        (next - current.toSet()).takeIf { it.isNotEmpty() }?.let { friendGroupMemberRepository.addAll(groupId, it) }
+        friendBatchRepository.insertGroupMembers((next - current.toSet()).map { FriendGroupMemberId(groupId, it) })
         return next
     }
 

@@ -4,6 +4,7 @@ import duit.server.domain.duty.entity.DutySharing
 import duit.server.domain.friend.entity.FriendRequest
 import duit.server.domain.friend.entity.Friendship
 import duit.server.domain.friend.entity.UserBlock
+import duit.server.domain.friend.repository.FriendBatchRepository
 import duit.server.domain.friend.repository.FriendRequestRepository
 import duit.server.domain.friend.repository.FriendshipRepository
 import duit.server.domain.friend.repository.FriendshipRow
@@ -19,6 +20,7 @@ import java.time.LocalDateTime
 @Transactional(propagation = Propagation.MANDATORY)
 class FriendConnector(
     private val friendshipRepository: FriendshipRepository,
+    private val friendBatchRepository: FriendBatchRepository,
     private val friendRequestRepository: FriendRequestRepository,
     private val userBlockRepository: UserBlockRepository,
     private val userRepository: UserRepository,
@@ -41,10 +43,10 @@ class FriendConnector(
 
     /** 모두 서로 친구로 잇는다. 이미 친구인 짝은 그대로 두고, 한쪽이 차단한 짝은 건너뛴다. @return 이제 [userIds] 끼리 친구인 것 모두 */
     fun connectAll(userIds: Collection<Long>, now: LocalDateTime): List<FriendshipRow> {
-        val connected = friendshipRepository.findAllAmong(userIds).map { "${it.userId}-${it.otherId}" }
-        val blocked = userBlockRepository.findAllAmong(userIds)
-            .flatMap { listOf("${it.userId}-${it.blockedId}", "${it.blockedId}-${it.userId}") }
-        friendshipRepository.connectAll(userIds, (connected + blocked).ifEmpty { listOf("") }, DutySharing(), now)
+        val connected = friendshipRepository.findAllAmong(userIds).map { it.userId to it.otherId }
+        val blocked = userBlockRepository.findAllAmong(userIds).flatMap { listOf(it.userId to it.blockedId, it.blockedId to it.userId) }
+        val everyPair = userIds.flatMap { userId -> (userIds - userId).map { userId to it } }
+        friendBatchRepository.insertFriendships(everyPair - (connected + blocked).toSet(), DutySharing(), now)
         check(friendshipRepository.findCountsOver(userIds, MAX_FRIENDS).isEmpty()) { "친구가 너무 많아 더 추가할 수 없는 사람이 있습니다" }
 
         val friendships = friendshipRepository.findAllAmong(userIds)
