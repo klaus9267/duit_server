@@ -106,6 +106,21 @@
 - 친구를 끊으면 그 친구와 주고받은 것만 사라지고, 날짜가 지나면 서버에서 지운다. 달력에 남길 약속은 앱이 폰 캘린더에 적는다
 - 듀잇을 쓰지 않는 친구(그림으로 넣은 친구)는 보내지 않는다. ‘직접 알려주세요’는 앱이 보여 준다
 
+## 알림
+
+글 알람이라 앱은 `title`·`body` 를 그대로 보여 주고, 누르면 `link` 를 연다. 조용한 시간에 생긴 것은 아침에 모아 보낸다.
+
+| `type` | 받는 사람 | `link` |
+|--------|----------|--------|
+| `FRIEND_REQUEST` | 요청을 받은 사람 (한 사람에게서 하루에 한 번) | `/friends/requests` |
+| `FRIEND_ADDED` | 요청했거나 링크를 보낸 사람. 상대가 받아 주어 친구가 됐다 | `/friends/{friendId}` |
+| `MEETUP_INVITED`, `MEETUP_SETTLED` | 새로 부른 친구 | `/meetups/{date}` |
+| `MEETUP_CANCELLED` | 만나는 줄 아는 친구 | `/meetups/{date}` |
+| `MEETUP_ANSWERED` | 물어본 사람 | `/meetups/{date}` |
+| `USER_REPORT_RESULT` | 신고한 사람 | `/friends/blocked` |
+
+방과 근처 사람은 모두 화면을 보고 있으므로 알림을 보내지 않는다.
+
 ## 신고 (`POST /api/v1/user-reports`)
 
 - 신고하면 바로 차단된다. 운영 채널에는 신고 번호만 알리고, 내용은 관리자 API(`GET /api/v1/admin/user-reports`)로 본다
