@@ -14,12 +14,20 @@ import java.util.concurrent.ConcurrentHashMap
 class FailureLimiter(
     private val maxFailures: Int,
     private val window: Duration,
+    /** 쉬라고 하는 말. 주지 않으면 여러 번 틀렸다고 한다 */
+    private val message: String? = null,
 ) {
     private val failures = ConcurrentHashMap<String, Failures>()
 
     fun requireAllowed(key: String, now: Instant = Instant.now()) {
         val until = failures[key]?.takeIf { it.count >= maxFailures }?.until ?: return
-        if (now < until) throw ApiException(ErrorCode.TOO_MANY_ATTEMPTS, retryAfterSeconds = Duration.between(now, until).toSeconds() + 1)
+        if (now < until) throw ApiException(ErrorCode.TOO_MANY_ATTEMPTS, message, retryAfterSeconds = Duration.between(now, until).toSeconds() + 1)
+    }
+
+    /** 틀렸는지와 상관없이 하는 횟수를 센다. 맞은 것이라도 자꾸 하면 부담이 되는 일에 쓴다 */
+    fun count(key: String, now: Instant = Instant.now()) {
+        requireAllowed(key, now)
+        recordFailure(key, now)
     }
 
     fun recordFailure(key: String, now: Instant = Instant.now()) {
