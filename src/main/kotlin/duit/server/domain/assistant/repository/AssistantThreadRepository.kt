@@ -60,6 +60,13 @@ interface AssistantThreadRepository : JpaRepository<AssistantThread, Long> {
         @Param("now") now: LocalDateTime,
     ): Int
 
+    @Query("SELECT t.dutyAccess FROM AssistantThread t WHERE t.user.id = :userId")
+    fun findDutyAccess(@Param("userId") userId: Long): Boolean?
+
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE AssistantThread t SET t.dutyAccess = :allowed, t.updatedAt = :now WHERE t.user.id = :userId")
+    fun updateDutyAccess(@Param("userId") userId: Long, @Param("allowed") allowed: Boolean, @Param("now") now: LocalDateTime): Int
+
     @Modifying(clearAutomatically = true)
     @Query("UPDATE AssistantThread t SET t.memoryEnabled = :enabled, t.updatedAt = :now WHERE t.user.id = :userId")
     fun updateMemoryEnabled(@Param("userId") userId: Long, @Param("enabled") enabled: Boolean, @Param("now") now: LocalDateTime): Int

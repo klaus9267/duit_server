@@ -2,6 +2,7 @@ package duit.server.domain.assistant.repository
 
 import duit.server.domain.assistant.entity.AssistantTurn
 import duit.server.domain.assistant.entity.AssistantTurnStatus
+import org.springframework.data.domain.Limit
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
@@ -44,9 +45,9 @@ interface AssistantTurnRepository : JpaRepository<AssistantTurn, Long> {
     )
     fun findHistory(@Param("userId") userId: Long, @Param("beforeTurnId") beforeTurnId: Long?, pageable: Pageable): List<AssistantTurn>
 
-    /** 지난 대화에서 말을 찾는다 (비서의 search_conversation_history 도구) */
+    /** 지난 대화에서 말을 찾는다 (비서의 search_conversation 도구). 근무표를 보고 한 답은 찾지 않는다 */
     @Query(
-        "SELECT t FROM AssistantTurn t WHERE t.user.id = :userId AND t.status = :status " +
+        "SELECT t FROM AssistantTurn t WHERE t.user.id = :userId AND t.status = :status AND t.readsDuties = false " +
             "AND (LOWER(t.userText) LIKE :pattern OR LOWER(t.partsJson) LIKE :pattern) ORDER BY t.id DESC"
     )
     fun searchOwned(
@@ -55,6 +56,20 @@ interface AssistantTurnRepository : JpaRepository<AssistantTurn, Long> {
         @Param("status") status: AssistantTurnStatus,
         pageable: Pageable,
     ): List<AssistantTurn>
+
+    /** [since] 뒤에 근무표를 보고 한 답 가운데 가장 최근 것. 아무것도 보여 주지 못하고 실패한 차례는 뺀다 */
+    @Query(
+        "SELECT new duit.server.domain.assistant.repository.TurnPartsView(t.id, t.status, t.partsJson, t.userText) FROM AssistantTurn t " +
+            "WHERE t.user.id = :userId AND t.readsDuties = true AND t.completedAt >= :since AND t.messagesJson IS NOT NULL ORDER BY t.id DESC"
+    )
+    fun findLastFromDuties(@Param("userId") userId: Long, @Param("since") since: LocalDateTime, limit: Limit): List<TurnPartsView>
+
+    /** 지금 답하는 중인 차례. 멈춰 둔 질문에 이어서 답할 때는 가장 최근 차례가 아닐 수 있다 */
+    @Query(
+        "SELECT t.id FROM AssistantTurn t WHERE t.user.id = :userId " +
+            "AND t.status = duit.server.domain.assistant.entity.AssistantTurnStatus.RUNNING ORDER BY t.id DESC"
+    )
+    fun findRunningIds(@Param("userId") userId: Long, limit: Limit): List<Long>
 
     /** 서버가 죽어 RUNNING 으로 남은 이 사용자의 차례를 끝낸다 (잠금을 잡은 직후, 새 차례를 만들기 전) */
     @Modifying(clearAutomatically = true)

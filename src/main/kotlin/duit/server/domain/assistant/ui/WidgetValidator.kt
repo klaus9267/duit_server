@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.node.ArrayNode
 import com.fasterxml.jackson.databind.node.JsonNodeFactory
 import com.fasterxml.jackson.databind.node.ObjectNode
 import org.springframework.stereotype.Component
-import java.security.SecureRandom
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -1133,21 +1132,15 @@ class WidgetValidator(private val objectMapper: ObjectMapper) {
 
         // --- 결과 ---
 
-        private fun output(title: String?, tree: ObjectNode, entities: Map<EntityRef, ObjectNode>): ObjectNode {
-            val widget = factory.objectNode()
-            widget.put("v", VERSION)
-            widget.put("id", newWidgetId())
-            title?.let { widget.put("title", it) }
-            widget.set<JsonNode>("state", stateNode())
-            widget.set<JsonNode>("computed", factory.objectNode().apply {
-                computed.forEach { (key, expr) -> put(key, WidgetExpressions.format(expr)) }
-            })
-            widget.set<JsonNode>("root", tree)
-            widget.set<JsonNode>("entities", factory.objectNode().apply {
+        private fun output(title: String?, tree: ObjectNode, entities: Map<EntityRef, ObjectNode>): ObjectNode = WidgetDocument.of(
+            title = title,
+            root = tree,
+            state = stateNode(),
+            computed = factory.objectNode().apply { computed.forEach { (key, expr) -> put(key, WidgetExpressions.format(expr)) } },
+            entities = factory.objectNode().apply {
                 refs.keys.forEach { ref -> entities[ref]?.let { set<JsonNode>(ref.key, it.deepCopy()) } }
-            })
-            return widget
-        }
+            },
+        )
 
         private fun fallbackText(title: String?, entities: Map<EntityRef, ObjectNode>): String {
             val env = initialEnvironment()
@@ -1198,7 +1191,6 @@ class WidgetValidator(private val objectMapper: ObjectMapper) {
     }
 
     companion object {
-        const val VERSION = 1
         const val MAX_INPUT_BYTES = 64 * 1024
         const val MAX_NODES = 400
         const val MAX_DEPTH = 14
@@ -1220,7 +1212,6 @@ class WidgetValidator(private val objectMapper: ObjectMapper) {
         private const val WIDGET = "widget"
         private const val ROOT = "root"
         private const val TARGET_KEY = "_target"
-        private const val ID_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789"
 
         private val KEY = Regex("""^[a-zA-Z_][a-zA-Z0-9_]{0,31}$""")
         private val LOOSE_REF = Regex("""^([a-zA-Z]+)\s*[/#_\-.=]\s*(\d{1,18})$""")
@@ -1247,10 +1238,6 @@ class WidgetValidator(private val objectMapper: ObjectMapper) {
             "subscribe" to "새 글 알림 받기",
             "unsubscribe" to "알림 끄기",
         )
-        private val random = SecureRandom()
-
-        private fun newWidgetId(): String = "w_" + (1..12).map { ID_CHARS[random.nextInt(ID_CHARS.length)] }.joinToString("")
-
         private fun scalarText(value: JsonNode?): String? = when {
             value == null -> null
             value.isTextual -> value.asText()

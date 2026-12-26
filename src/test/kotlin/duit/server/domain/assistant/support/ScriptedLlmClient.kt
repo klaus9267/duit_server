@@ -1,6 +1,7 @@
 package duit.server.domain.assistant.support
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import duit.server.domain.assistant.service.AssistantClock
 import duit.server.domain.assistant.service.TokenEstimator
 import duit.server.infrastructure.external.llm.ChatCompletion
 import duit.server.infrastructure.external.llm.ChatMessage
@@ -19,6 +20,8 @@ import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
 import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -110,4 +113,18 @@ class ScriptedLlmConfig {
     @Bean
     @Primary
     fun scriptedLlmClient(): ScriptedLlmClient = ScriptedLlmClient()
+
+    @Bean
+    @Primary
+    fun adjustableClock(): AdjustableClock = AdjustableClock()
+}
+
+/** 시각에 따라 답이 달라지는 것을 볼 때만 [fixed] 로 멈춘다. 쓰고 나면 null 로 되돌린다 */
+class AdjustableClock : AssistantClock() {
+    @Volatile
+    var fixed: LocalDateTime? = null
+
+    override fun now(): LocalDateTime = fixed ?: super.now()
+
+    override fun today(): LocalDate = fixed?.toLocalDate() ?: super.today()
 }

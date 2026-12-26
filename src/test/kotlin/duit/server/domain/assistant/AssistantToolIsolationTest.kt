@@ -3,7 +3,9 @@ package duit.server.domain.assistant
 import com.fasterxml.jackson.databind.JsonNode
 import duit.server.domain.assistant.service.AssistantUserScope
 import duit.server.domain.assistant.support.ScriptedLlmConfig
+import duit.server.domain.assistant.tool.AssistantTool
 import duit.server.domain.assistant.tool.AssistantToolRegistry
+import duit.server.domain.duty.service.SharedDutyReader
 import duit.server.support.IntegrationTestSupport
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -33,6 +35,9 @@ class AssistantToolIsolationTest : IntegrationTestSupport() {
     @Autowired
     private lateinit var registry: AssistantToolRegistry
 
+    @Autowired
+    private lateinit var tools: List<AssistantTool>
+
     @AfterEach
     fun clearSecurity() = SecurityContextHolder.clearContext()
 
@@ -53,6 +58,16 @@ class AssistantToolIsolationTest : IntegrationTestSupport() {
         assertEquals(AssistantToolRegistry.ORDER, registry.definitions.map { it.name })
         val writes = setOf("update_bookmarks", "subscribe", "unsubscribe", "remember", "forget", "render_widget", "run_script", "decline_answer")
         assertEquals(AssistantToolRegistry.ORDER.toSet() - writes, registry.readOnlyNames)
+    }
+
+    @Test
+    fun `친구와 병동의 근무, 일지를 읽는 도구는 없다`() {
+        val closed = listOf("friend", "ward", "diary", "link").map { "duit.server.domain.$it." }
+        tools.forEach { tool ->
+            val dependencies = tool.javaClass.constructors.flatMap { it.parameterTypes.toList() }
+            val reached = dependencies.filter { type -> type == SharedDutyReader::class.java || closed.any(type.name::startsWith) }
+            assertTrue(reached.isEmpty(), "${tool.name} 도구가 남의 근무나 일지를 읽을 수 있다: $reached")
+        }
     }
 
     @Test

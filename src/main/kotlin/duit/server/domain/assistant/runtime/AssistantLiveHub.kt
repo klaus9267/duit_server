@@ -1,6 +1,7 @@
 package duit.server.domain.assistant.runtime
 
 import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.node.JsonNodeFactory
 import duit.server.application.security.DeviceSession
 import duit.server.application.security.SignedOutDevices
 import duit.server.domain.assistant.config.AssistantProperties
@@ -82,6 +83,9 @@ class AssistantLiveHub(
             if (closedBySignOut(connection) || !connection.send(name, data)) disconnect(userId, connection)
         }
     }
+
+    /** 저장된 대화가 바뀌었다 (지웠거나 끝난 답을 고쳤다). 앱은 기록을 처음부터 다시 읽는다 */
+    fun publishHistoryChanged(userId: Long) = publish(userId, "history_changed", JsonNodeFactory.instance.objectNode())
 
     fun connectionCount(userId: Long): Int = connections[userId]?.size ?: 0
 

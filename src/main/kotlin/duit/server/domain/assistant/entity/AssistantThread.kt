@@ -57,6 +57,10 @@ class AssistantThread(
     @Column(name = "memory_enabled", nullable = false)
     var memoryEnabled: Boolean = true,
 
+    /** 근무표를 읽어도 된다고 했다. 처음 근무를 물을 때 비서가 묻는다 */
+    @Column(name = "duty_access", nullable = false)
+    var dutyAccess: Boolean = false,
+
     @Column(name = "active_run_token", length = 36)
     var activeRunToken: String? = null,
 

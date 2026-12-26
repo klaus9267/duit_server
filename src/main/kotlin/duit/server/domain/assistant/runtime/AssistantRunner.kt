@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode
 import duit.server.domain.assistant.config.AssistantConfig
 import duit.server.domain.assistant.config.AssistantProperties
 import duit.server.domain.assistant.dto.AssistantScreenContext
+import duit.server.domain.assistant.dto.AssistantSuggestion
+import duit.server.domain.assistant.entity.AssistantTurn
 import duit.server.domain.assistant.entity.AssistantTurnStatus
 import duit.server.domain.assistant.entity.TurnUsage
 import duit.server.domain.assistant.guard.AssistantOutputGuard
@@ -21,6 +23,7 @@ import duit.server.domain.assistant.service.TokenEstimator
 import duit.server.domain.assistant.service.TurnParts
 import duit.server.domain.assistant.tool.AssistantToolRegistry
 import duit.server.domain.assistant.tool.ConfirmAction
+import duit.server.domain.assistant.tool.GetMyDutiesTool
 import duit.server.domain.assistant.tool.ToolContext
 import duit.server.domain.assistant.tool.ToolFailure
 import duit.server.domain.assistant.tool.ToolTurnOutput
@@ -82,6 +85,8 @@ class TurnJob(
  * - 답 글은 출력 검사(시스템 프롬프트·모델명 유출)를 거쳐 나가고, 이미지·외부 링크는 지운다.
  * - 사용자에게 보일 도구 인자(위젯·기억 등)도 같은 검사를 거친다.
  * - 아무것도 보여 주지 못하고 실패한 차례와, 답을 줄 수 없다고 답한 차례는 하루 한도에서 돌려준다.
+ * - 도구가 사용자에게 먼저 물으면([ToolTurnOutput.askAndWait]) 거기서 멈춘다. 사용자가 좋다고 하면 같은 차례를 처음부터 다시 돌린다.
+ * - 근무표를 본 차례는 보기 전까지만 다음 대화에 남긴다 ([withoutDuties]).
  */
 @Component
 class AssistantRunner(
@@ -359,14 +364,18 @@ class AssistantRunner(
         }
         turn.messages.add(assistant)
         runTools(turn, toolCalls)
-        return Step.CONTINUE
+        if (!turn.waiting) return Step.CONTINUE
+        turn.messages.add(ChatMessage(ChatRole.ASSISTANT, content = "(사용자에게 묻고 대답을 기다린다)"))
+        turn.errorCode = AssistantTurn.WAITING
+        return Step.DONE
     }
 
     private fun runTools(turn: TurnRun, calls: List<ToolCall>) {
-        val context = ToolContext(turn.job.scope, turn.job.turnId, clock.now(), turn.output)
+        val context = ToolContext(turn.job.scope, turn.job.turnId, clock.now(), turn.output, afterDuties = turn.readsDuties)
         calls.forEachIndexed { index, call ->
             val content = when {
                 stopReason(turn) != null -> error("사용자가 멈춰서 실행하지 않았습니다")
+                turn.waiting -> error("사용자에게 먼저 물어보느라 실행하지 않았습니다")
                 index >= MAX_TOOL_CALLS_PER_MESSAGE -> error("도구는 한 번에 ${MAX_TOOL_CALLS_PER_MESSAGE}개까지 부를 수 있습니다. 나머지는 다음에 부르세요")
                 call.name !in registry.readOnlyNames && outputGuard.violates(call.arguments) -> {
                     log.warn("AI 비서 도구 인자가 출력 검사에 걸렸습니다: turn={}, tool={}", turn.job.turnId, call.name)
@@ -374,7 +383,9 @@ class AssistantRunner(
                 }
                 else -> {
                     turn.channel.status(registry.status(call.name, call.arguments))
-                    registry.execute(call.name, call.arguments, context).content
+                    val execution = registry.execute(call.name, call.arguments, context)
+                    if (execution.fromDuties) turn.dutyCalls += call.id
+                    execution.content
                 }
             }
             turn.messages.add(ChatMessage(ChatRole.TOOL, content = content, toolCallId = call.id))
@@ -426,10 +437,15 @@ class AssistantRunner(
     private fun finish(turn: TurnRun, outcome: Outcome) {
         val job = turn.job
         val visible = turn.channel.hasVisibleOutput()
-        if (turn.uncounted && outcome.status == AssistantTurnStatus.COMPLETED) step("uncounted", job) {
-            if (usageService.leaveUncounted(turn.userId, job.usageDate)) turn.channel.addNotice("info", "ASSISTANT_NOT_COUNTED", NOT_COUNTED_TEXT)
+        if (outcome.status == AssistantTurnStatus.COMPLETED) {
+            if (turn.uncounted || turn.waiting) step("uncounted", job) {
+                // 묻기만 한 차례는 아직 답한 것이 아니라 조용히 뺀다. 이어서 답할 때 센다
+                val left = usageService.leaveUncounted(turn.userId, job.usageDate)
+                if (left && !turn.waiting) turn.channel.addNotice("info", "ASSISTANT_NOT_COUNTED", NOT_COUNTED_TEXT)
+            }
+            if (turn.suggestions.isNotEmpty()) turn.channel.addSuggestions(turn.suggestions)
         }
-        val messages = wellFormed(turn.messages)
+        val messages = wellFormed(turn.messages).let { if (turn.readsDuties) withoutDuties(it, turn.dutyCalls) else it }
         val stored = messages.takeIf { it.isNotEmpty() && (visible || outcome.status == AssistantTurnStatus.COMPLETED) }
         val tokenEstimate = stored?.let { assembler.estimateTurn(turn.userMessage, it) } ?: 0
         val parts = turn.channel.parts()
@@ -443,13 +459,15 @@ class AssistantRunner(
                     usage = turn.usage,
                     errorCode = outcome.errorCode,
                     now = clock.now(),
+                    readsDuties = turn.readsDuties,
                 )
-                // 다음 대화에 이 차례(와 질문 앞의 [위젯 입력])가 남는다: 알린 값은 다시 붙이지 않는다
-                if (stored != null) job.reportedInputs.forEach { (id, revision) -> widgetInputRepository.markReported(turn.userId, id, revision) }
+                // 다음 대화에 이 차례(와 질문 앞의 [위젯 입력])가 남는다: 알린 값은 다시 붙이지 않는다. 묻고 멈춘 차례는 이어서 답할 때 다시 붙인다
+                if (stored != null && !turn.waiting) job.reportedInputs.forEach { (id, revision) -> widgetInputRepository.markReported(turn.userId, id, revision) }
             }
         }
         step("usage", job) {
-            usageService.record(turn.userId, job.usageDate, turn.usage, completedMessages = if (outcome.status == AssistantTurnStatus.COMPLETED) 1 else 0)
+            val answered = outcome.status == AssistantTurnStatus.COMPLETED && !turn.waiting
+            usageService.record(turn.userId, job.usageDate, turn.usage, completedMessages = if (answered) 1 else 0)
         }
         if (!visible && outcome.status != AssistantTurnStatus.COMPLETED) step("refund", job) { usageService.refund(turn.userId, job.usageDate) }
         step("release", job) { threadService.release(turn.userId, turn.channel.runToken) }
@@ -492,6 +510,17 @@ class AssistantRunner(
             result.add(ChatMessage(ChatRole.ASSISTANT, content = "(답을 마치지 못하고 멈췄다)"))
         }
         return result
+    }
+
+    /**
+     * 근무표를 본 차례를 다음 대화에 남길 모양으로 줄인다: 처음 보기 전까지는 그대로 두고, 본 결과와 그 뒤에 한 말은 뺀다.
+     * 뒤에 한 말에는 근무표에서 나온 것이 섞여 있다. 남기면 다음 답이 옮겨 쓰고, 옮긴 답은 읽기를 꺼도 지난 대화와 요약에 남는다
+     */
+    private fun withoutDuties(messages: List<ChatMessage>, dutyCalls: Set<String>): List<ChatMessage> {
+        val firstRead = messages.indexOfFirst { message -> message.toolCalls.any { it.id in dutyCalls } }
+        val results = messages.drop(firstRead + 1).takeWhile { it.role == ChatRole.TOOL }
+            .map { if (it.toolCallId in dutyCalls) it.copy(content = GetMyDutiesTool.RESULT_IN_HISTORY) else it }
+        return messages.take(firstRead + 1) + results + ChatMessage(ChatRole.ASSISTANT, content = GetMyDutiesTool.ANSWER_IN_HISTORY)
     }
 
     private fun checkStop(turn: TurnRun) {
@@ -569,24 +598,47 @@ class AssistantRunner(
         /** 답을 줄 수 없는 질문이었다 */
         var uncounted = false
 
+        /** 사용자에게 묻고 대답을 기다린다 */
+        var waiting = false
+
+        /** 근무표를 본 도구 호출들 */
+        val dutyCalls = mutableSetOf<String>()
+        val readsDuties: Boolean get() = dutyCalls.isNotEmpty()
+
+        /** 답 아래에 붙일, 이어서 물을 만한 말 */
+        var suggestions = emptyList<AssistantSuggestion>()
+
         /** 모델 답을 받는 중이다 (멈추면 받은 데까지 남긴다) */
         var streaming = false
         val startedNanos = System.nanoTime()
         val deadlineNanos = startedNanos + properties.run.streamTimeout.toNanos() - DEADLINE_MARGIN_NANOS
         var widgets = 0
         val output = object : ToolTurnOutput {
+            override val hasRoomForWidget get() = widgets < MAX_WIDGETS_PER_TURN
+
             override fun emitWidget(widget: ObjectNode, fallbackText: String) {
-                if (widgets >= MAX_WIDGETS_PER_TURN) throw ToolFailure("한 답에 위젯은 ${MAX_WIDGETS_PER_TURN}개까지입니다. 이미 띄운 위젯으로 답을 마치세요")
+                if (!hasRoomForWidget) throw ToolFailure("한 답에 위젯은 ${MAX_WIDGETS_PER_TURN}개까지입니다. 이미 띄운 위젯으로 답을 마치세요")
                 widgets++
                 channel.addWidget(widget, fallbackText)
             }
 
             override fun emitConfirmation(text: String, actions: List<ConfirmAction>) = channel.addConfirm(text, actions)
 
+            override fun askAndWait(text: String, yes: ConfirmAction, no: ConfirmAction) {
+                // 묻는 카드만 보이게 도구를 부르기 전에 쓴 글은 지운다
+                if (channel.openText().isNotBlank()) channel.replaceOpenText("")
+                channel.addConfirm(text, listOf(yes), cancel = no)
+                waiting = true
+            }
+
             override fun mintAction(spec: ServerActionSpec): String = actionService.mint(job.scope, job.turnId, spec, clock.now())
 
             override fun leaveUncounted() {
                 uncounted = true
+            }
+
+            override fun suggest(items: List<AssistantSuggestion>) {
+                suggestions = items
             }
         }
 

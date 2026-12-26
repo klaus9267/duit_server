@@ -3,9 +3,11 @@ package duit.server.domain.assistant.runtime
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
+import duit.server.domain.assistant.dto.AssistantSuggestion
 import duit.server.domain.assistant.entity.AssistantTurnStatus
 import duit.server.domain.assistant.service.ConfirmPart
 import duit.server.domain.assistant.service.NoticePart
+import duit.server.domain.assistant.service.SuggestionsPart
 import duit.server.domain.assistant.service.TextPart
 import duit.server.domain.assistant.service.TurnPart
 import duit.server.domain.assistant.service.WidgetPart
@@ -125,16 +127,18 @@ class TurnChannel(
 
     fun addWidget(widget: ObjectNode, fallbackText: String) = addPart("widget", WidgetPart(widget, fallbackText))
 
-    fun addConfirm(text: String, actions: List<ConfirmAction>) = addPart("confirm", ConfirmPart(text, actions))
+    fun addConfirm(text: String, actions: List<ConfirmAction>, cancel: ConfirmAction? = null) = addPart("confirm", ConfirmPart(text, actions, cancel))
 
     fun addNotice(level: String, code: String, text: String) = addPart("notice", NoticePart(level, code, text))
 
-    /** 사용자에게 무언가 보였다 (글·위젯·확인 버튼). 안내만 있으면 보인 것이 아니다 */
+    fun addSuggestions(items: List<AssistantSuggestion>) = addPart("suggestions", SuggestionsPart(items))
+
+    /** 사용자에게 무언가 보였다 (글·위젯·확인 버튼). 안내와 이어서 물을 말만 있으면 보인 것이 아니다 */
     fun hasVisibleOutput(): Boolean = lock.withLock {
         slots.any { slot ->
             when (slot) {
                 is Slot.Text -> slot.builder.isNotBlank()
-                is Slot.Fixed -> slot.part !is NoticePart
+                is Slot.Fixed -> slot.part !is NoticePart && slot.part !is SuggestionsPart
             }
         }
     }

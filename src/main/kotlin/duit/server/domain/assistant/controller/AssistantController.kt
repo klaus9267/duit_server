@@ -8,6 +8,7 @@ import duit.server.application.security.SecurityUtil
 import duit.server.domain.assistant.config.AssistantProperties
 import duit.server.domain.assistant.dto.AssistantActionResponse
 import duit.server.domain.assistant.dto.AssistantCancelResponse
+import duit.server.domain.assistant.dto.AssistantDutyAccessRequest
 import duit.server.domain.assistant.dto.AssistantFeedbackRequest
 import duit.server.domain.assistant.dto.AssistantHistoryResponse
 import duit.server.domain.assistant.dto.AssistantMemoriesResponse
@@ -26,6 +27,7 @@ import duit.server.domain.assistant.runtime.AssistantRunner
 import duit.server.domain.assistant.runtime.TurnChannel
 import duit.server.domain.assistant.service.AssistantActionService
 import duit.server.domain.assistant.service.AssistantClock
+import duit.server.domain.assistant.service.AssistantDutyAccess
 import duit.server.domain.assistant.service.AssistantException
 import duit.server.domain.assistant.service.AssistantMemoryService
 import duit.server.domain.assistant.service.AssistantThreadService
@@ -66,6 +68,7 @@ class AssistantController(
     private val threadService: AssistantThreadService,
     private val actionService: AssistantActionService,
     private val widgetInputService: AssistantWidgetInputService,
+    private val dutyAccess: AssistantDutyAccess,
     private val liveHub: AssistantLiveHub,
     private val securityUtil: SecurityUtil,
     private val objectMapper: ObjectMapper,
@@ -77,9 +80,10 @@ class AssistantController(
     @PostMapping("messages")
     @Operation(
         summary = "질문 보내기 (SSE)",
-        description = """답을 text/event-stream 으로 흘린다. 이벤트: snapshot(지금까지의 조각) → status / text_delta / text_replace / widget / confirm / notice … → done.
+        description = """답을 text/event-stream 으로 흘린다. 이벤트: snapshot(지금까지의 조각) → status / text_delta / text_replace / widget / confirm / notice / suggestions … → done.
 시작하지 못하면(한도·점검·바쁨·형식 오류) error 이벤트 {code, message, retryAfterSeconds} 하나를 보내고 닫는다.
-같은 clientMessageId 로 다시 보내면 새로 묻지 않고 그 차례에 다시 붙는다. 연결이 끊겨도 답은 서버에서 끝까지 만들어 저장된다."""
+같은 clientMessageId 로 다시 보내면 새로 묻지 않고 그 차례에 다시 붙는다. 연결이 끊겨도 답은 서버에서 끝까지 만들어 저장된다.
+근무표를 읽어도 되는지 묻고 멈춘 차례는, 읽어도 된다고 한 뒤 같은 clientMessageId 로 다시 보내면 그 자리에서 답이 이어진다."""
     )
     @RequireAuth
     fun sendMessage(@RequestBody request: AssistantMessageRequest, response: HttpServletResponse): SseEmitter {
@@ -128,6 +132,7 @@ class AssistantController(
         summary = "실시간 알림 (SSE)",
         description = """대화 화면을 연 동안 붙어 있는다. 먼저 hello{latestTurnId, runningTurnId, heartbeatSeconds} 를 받고,
 이 사용자가 어느 기기에서든 질문하면 turn{turnId, clientMessageId, userText, screen, ref, status, createdAt}, 위젯에 값을 넣으면 widget_inputs{turnId, widgetId, inputs, revision, updatedAt, deviceId} 를 받는다.
+이미 아는 차례의 turn 이 다시 오면 멈춰 둔 답이 이어지는 것이니 그 차례에 다시 붙는다. history_changed{} 를 받으면 지난 대화를 지웠거나 고친 것이니 기록을 처음부터 다시 읽는다.
 heartbeatSeconds 마다 ping 주석이 온다. 연결은 30분 뒤 닫히니 다시 붙고, 다시 붙으면 기록 API 로 놓친 것을 따라잡는다."""
     )
     @RequireAuth
@@ -173,6 +178,19 @@ heartbeatSeconds 마다 ping 주석이 온다. 연결은 30분 뒤 닫히니 다
         @Parameter(description = "이 차례보다 앞선 기록") @RequestParam(required = false) before: Long?,
         @Parameter(description = "개수 (1~50)") @RequestParam(defaultValue = "20") size: Int,
     ): AssistantHistoryResponse = turnService.history(securityUtil.getCurrentUserId(), before, size)
+
+    @PutMapping("duty-access")
+    @Operation(
+        summary = "근무표 읽기 켜기·끄기",
+        description = "켜면 비서가 내 근무 종류와 시각을 읽고 답한다. 끄면 바로 읽지 못하고, 근무표를 보고 한 지난 답도 다시 보지 못한다. 지금 값은 GET /status 의 dutyAccess",
+    )
+    @RequireAuth
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun changeDutyAccess(@Valid @RequestBody request: AssistantDutyAccessRequest) {
+        val userId = securityUtil.getCurrentUserId()
+        threadService.ensure(userId)
+        dutyAccess.change(userId, request.allowed!!)
+    }
 
     @GetMapping("memories")
     @Operation(summary = "기억 목록", description = "비서가 이 사용자에 대해 기억하는 것")
@@ -232,14 +250,14 @@ heartbeatSeconds 마다 ping 주석이 온다. 연결은 30분 뒤 닫히니 다
     @PostMapping("actions/{actionId}")
     @Operation(
         summary = "위젯·확인 버튼 실행",
-        description = "답에 있던 서버 버튼(북마크·알림 구독·해제)을 실행한다. 내 버튼만 실행된다 (남의 버튼은 404). 이미 누른 버튼은 alreadyHandled=true"
+        description = "답에 있던 서버 버튼(북마크·알림 구독·해제·근무표 읽기)을 실행한다. 내 버튼만 실행된다 (남의 버튼은 404). 이미 누른 버튼은 alreadyHandled=true. " +
+            "resendQuestion=true 면 버튼이 있던 차례의 질문을 같은 clientMessageId 로 다시 보내 답을 잇는다"
     )
     @RequireAuth
     @ResponseStatus(HttpStatus.OK)
     fun runAction(@PathVariable actionId: String): AssistantActionResponse {
         require(ACTION_ID.matches(actionId)) { "버튼 ID 형식이 올바르지 않습니다" }
-        val result = actionService.execute(securityUtil.getCurrentUserId(), actionId, clock.now())
-        return AssistantActionResponse(result.actionId, result.status.name, result.message, result.alreadyHandled)
+        return AssistantActionResponse.from(actionService.execute(securityUtil.getCurrentUserId(), actionId, clock.now()))
     }
 
     private fun stream(response: HttpServletResponse, open: () -> TurnChannel): SseEmitter {

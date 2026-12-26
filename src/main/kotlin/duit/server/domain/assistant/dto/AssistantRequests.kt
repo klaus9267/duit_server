@@ -77,6 +77,13 @@ data class AssistantMemorySettingsRequest(
     val enabled: Boolean?,
 )
 
+@Schema(description = "근무표 읽기 켜기·끄기")
+data class AssistantDutyAccessRequest(
+    @field:NotNull(message = "allowed 는 필수입니다")
+    @field:Schema(description = "끄면 비서가 근무표를 바로 읽지 못하고, 근무표를 보고 한 지난 답도 다시 보지 못한다", example = "true")
+    val allowed: Boolean?,
+)
+
 @Schema(description = "AI 비서 운영 스위치 (관리자)")
 data class AssistantControlRequest(
     @field:NotNull(message = "paused 는 필수입니다")
