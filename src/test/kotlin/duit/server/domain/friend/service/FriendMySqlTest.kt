@@ -205,15 +205,21 @@ class FriendMySqlTest : MySqlIntegrationTestSupport() {
     }
 
     @Test
-    fun `근무 링크를 한꺼번에 열어도 주소는 하나다`() {
-        repeat(3) {
-            val me = createUser()
+    fun `근무 링크나 캘린더 구독 주소를 한꺼번에 열어도 주소는 하나다`() {
+        val options = mapOf(
+            "duty-link" to mapOf("hidesPast" to true, "showsSleep" to false),
+            "calendar-feed" to mapOf("content" to "DUTY", "nameStyle" to "NAME", "includesDaysOff" to true, "timed" to false),
+        )
+        options.forEach { (path, body) ->
+            repeat(3) {
+                val me = createUser()
 
-            val urls = concurrently(5) {
-                call(PUT, "/api/v1/duty-link", me, mapOf("hidesPast" to true, "showsSleep" to false)).andExpect(status().isOk).json()["url"].textValue()
-            }.map { it.getOrThrow() }
+                val urls = concurrently(5) {
+                    call(PUT, "/api/v1/$path", me, body).andExpect(status().isOk).json()["url"].textValue()
+                }.map { it.getOrThrow() }
 
-            assertThat(urls.toSet()).hasSize(1)
+                assertThat(urls.toSet()).describedAs(path).hasSize(1)
+            }
         }
     }
 
@@ -263,7 +269,7 @@ class FriendMySqlTest : MySqlIntegrationTestSupport() {
     fun `주소나 번호에 한글을 넣어도 없는 것으로 답한다`() {
         val me = createUser()
 
-        listOf("friend-links/open/없는링크", "friend-rooms/open/없는링크", "duty-link/open/없는링크")
+        listOf("friend-links/open/없는링크", "friend-rooms/open/없는링크", "duty-link/open/없는링크", "calendar-feed/없는주소/duit.ics")
             .forEach { assertThat(statusOf(GET, "/api/v1/$it", me)).isEqualTo(404) }
         assertThat(statusOf(POST, "/api/v1/friend-links/open/없는링크/days-off", null, mapOf("viewer" to "browser-number-0001"))).isEqualTo(404)
         assertThat(statusOf(POST, "/api/v1/nearby/번호/press", me)).isIn(400, 404)

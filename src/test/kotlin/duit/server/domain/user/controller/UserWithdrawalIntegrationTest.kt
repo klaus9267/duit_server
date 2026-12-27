@@ -5,6 +5,9 @@ import com.google.api.core.ApiFutures
 import com.google.firebase.auth.FirebaseAuth
 import com.zaxxer.hikari.HikariDataSource
 import duit.server.domain.assistant.entity.AssistantThread
+import duit.server.domain.calendarfeed.entity.CalendarFeed
+import duit.server.domain.calendarfeed.entity.CalendarFeedContent
+import duit.server.domain.calendarfeed.entity.DutyNameStyle
 import duit.server.domain.deadline.entity.DeadlineAlarmSettings
 import duit.server.domain.device.entity.DevicePlatform
 import duit.server.domain.device.entity.LoginDevice
@@ -167,6 +170,10 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
                 *meetups.toTypedArray(),
                 *friendships.zip(meetups) { friendship, meetup -> MeetupGuest(meetup = meetup, friendship = friendship) }.toTypedArray(),
                 DutyLink(user = member, token = "withdraw-duty-link", hidesPast = true, showsSleep = true),
+                CalendarFeed(
+                    user = member, token = "withdraw-feed", content = CalendarFeedContent.DUTY,
+                    nameStyle = DutyNameStyle.NAME, includesDaysOff = true, timed = false,
+                ),
                 FriendGroup(user = member, name = "동기"),
                 FriendLink(user = member, token = "withdraw-link", kind = FriendLinkKind.ONE, createdAt = now),
                 FriendRequest(requester = other, receiver = member, requestedAt = now),
@@ -314,7 +321,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
             "Admin", "Bookmark", "Alarm", "UserDeviceToken", "JobBookmark", "CompanyBookmark", "Subscription", "AssistantThread",
             "LoginDevice", "DeadlineAlarmSettings", "SyncState", "SyncDocument", "DutyType", "DutyDay", "JobApplication", "PrivateImage",
             "PublicProfile", "Friendship", "FriendGroup", "FriendLink", "UserBlock", "NearbyPerson", "NearbyPress",
-            "Meetup", "DutyLink", "WardMember", "WardJoinRequest", "WardRosterFill", "DiaryVault", "DiaryEntry", "DiaryPhoto",
+            "Meetup", "DutyLink", "CalendarFeed", "WardMember", "WardJoinRequest", "WardRosterFill", "DiaryVault", "DiaryEntry", "DiaryPhoto",
             "PlusSubscription", "WakePhone", "WakeHelper",
         )
     }
