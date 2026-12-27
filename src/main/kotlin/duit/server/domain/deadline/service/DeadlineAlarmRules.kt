@@ -93,8 +93,12 @@ object DeadlineAlarmRules {
     fun plan(applied: Collection<AppliedPosting>): List<SelectionAlarm> =
         applied.flatMap { posting -> SelectionStep.entries.mapNotNull { selectionAlarm(posting, it) } }
 
-    /** 출처마다 마감이 며칠 다를 수 있어 날짜로 묶지 않는다. 날짜로 묶으면 같은 공고의 "3일 전" 이 두 번 간다 */
-    private fun onePerPosting(bookmarks: Collection<BookmarkedDeadline>): List<BookmarkedDeadline> =
+    /**
+     * 같은 공고를 여러 출처에서 북마크했으면 우선 출처의 것만 남긴다.
+     *
+     * 출처마다 마감이 며칠 다를 수 있어 날짜로 묶지 않는다. 날짜로 묶으면 같은 공고의 "3일 전" 이 두 번 간다
+     */
+    fun onePerPosting(bookmarks: Collection<BookmarkedDeadline>): List<BookmarkedDeadline> =
         bookmarks.groupBy { it.userId to it.original }.values
             .map { copies -> copies.minWith(compareBy({ it.priority }, { it.target.id })) }
 

@@ -107,6 +107,14 @@ class DeadlineAlarmQueryRepository(
             jobPostings(user.id.eq(userId), jobPostingNotClosed(today)) +
             volunteerPrograms(user.id.eq(userId), program.recruitEndDate.goe(today), program.recruitEndDate.ne(VolunteerProgram.NO_DEADLINE))
 
+    /** [findClosingOf] 와 같지만 알림을 꺼 두었어도 준다. 캘린더에 넣을 것을 찾을 때 쓴다 */
+    fun findBookmarkedClosingOf(userId: Long, today: LocalDate): List<BookmarkedDeadline> =
+        events(today, user.id.eq(userId), eventNotClosed(today), wanted = null) +
+            jobPostings(user.id.eq(userId), jobPostingNotClosed(today), wanted = null) +
+            volunteerPrograms(
+                user.id.eq(userId), program.recruitEndDate.goe(today), program.recruitEndDate.ne(VolunteerProgram.NO_DEADLINE), wanted = null,
+            )
+
     /** [userId] 의 북마크 중 오늘이나 그 뒤에 접수를 시작하는 것 */
     fun findOpeningOf(userId: Long, today: LocalDate): List<BookmarkedDeadline> =
         events(today, user.id.eq(userId), eventNotOpened(today)) +
@@ -189,13 +197,18 @@ class DeadlineAlarmQueryRepository(
         return eventCopies + jobPostingCopies
     }
 
-    private fun events(today: LocalDate, vararg conditions: BooleanExpression): List<BookmarkedDeadline> = queryFactory
+    /** [wanted] 는 알림을 받는 사람인지다. null 이면 가리지 않는다 */
+    private fun events(
+        today: LocalDate,
+        vararg conditions: BooleanExpression,
+        wanted: BooleanExpression? = wantsEventAlarms,
+    ): List<BookmarkedDeadline> = queryFactory
         .select(user.id, event.id, event.recruitmentEndAt, event.recruitmentStartAt, eventBookmark.createdAt, settings)
         .from(eventBookmark)
         .join(eventBookmark.event(), event)
         .join(eventBookmark.user(), user)
         .leftJoin(settings).on(settings.userId.eq(user.id))
-        .where(event.status.ne(EventStatus.PENDING), notFinished(today), wantsEventAlarms, *conditions)
+        .where(event.status.ne(EventStatus.PENDING), notFinished(today), wanted, *conditions)
         .fetch()
         .map { row ->
             val target = DeadlineTarget(AlarmTargetType.EVENT, row.get(event.id)!!)
@@ -222,7 +235,10 @@ class DeadlineAlarmQueryRepository(
                 .and(event.recruitmentEndAt.eq(today.atStartOfDay()))
         )
 
-    private fun jobPostings(vararg conditions: BooleanExpression): List<BookmarkedDeadline> = queryFactory
+    private fun jobPostings(
+        vararg conditions: BooleanExpression,
+        wanted: BooleanExpression? = wantsBookmarkAlarms,
+    ): List<BookmarkedDeadline> = queryFactory
         .select(
             user.id, jobPosting.id, jobPosting.duplicateOfId, jobPosting.sourceType,
             jobPosting.expiresAt, jobPosting.applicationStartOn, jobBookmark.createdAt, settings,
@@ -231,7 +247,7 @@ class DeadlineAlarmQueryRepository(
         .join(jobBookmark.jobPosting(), jobPosting)
         .join(jobBookmark.user(), user)
         .leftJoin(settings).on(settings.userId.eq(user.id))
-        .where(isOpenNursePosting, wantsBookmarkAlarms, *conditions)
+        .where(isOpenNursePosting, wanted, *conditions)
         .fetch()
         .map { row ->
             val id = row.get(jobPosting.id)!!
@@ -248,7 +264,10 @@ class DeadlineAlarmQueryRepository(
             )
         }
 
-    private fun volunteerPrograms(vararg conditions: BooleanExpression): List<BookmarkedDeadline> = queryFactory
+    private fun volunteerPrograms(
+        vararg conditions: BooleanExpression,
+        wanted: BooleanExpression? = wantsBookmarkAlarms,
+    ): List<BookmarkedDeadline> = queryFactory
         .select(
             user.id, program.id, program.eventId, program.recruitEndDate, program.recruitStartDate,
             programEvent.recruitmentEndAt, programEvent.recruitmentStartAt, programBookmark.createdAt, settings,
@@ -258,7 +277,7 @@ class DeadlineAlarmQueryRepository(
         .join(programBookmark.user(), user)
         .leftJoin(program.event(), programEvent)
         .leftJoin(settings).on(settings.userId.eq(user.id))
-        .where(program.listed.isTrue, wantsBookmarkAlarms, *conditions)
+        .where(program.listed.isTrue, wanted, *conditions)
         .fetch()
         .map { row ->
             val target = DeadlineTarget(AlarmTargetType.VOLUNTEER_PROGRAM, row.get(program.id)!!)

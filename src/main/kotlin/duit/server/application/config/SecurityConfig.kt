@@ -66,6 +66,8 @@ class SecurityConfig(
                         "/api/v1/events/migrate-status",
                         "/api/v1/scheduler/**",
                         "/api/v1/views/**",
+                        // 캘린더 앱에 따라 받아 가기 전에 HEAD 로 먼저 확인한다
+                        "/api/v1/calendar-feed/{token}/duit.ics",
                         "/uploads/**",
                     ).permitAll()
                     .requestMatchers(

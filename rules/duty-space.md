@@ -1,4 +1,4 @@
-# 근무 공간 (domain.sync, domain.duty, domain.decor, domain.jobapplication, domain.image, domain.diary, domain.holiday)
+# 근무 공간 (domain.sync, domain.duty, domain.decor, domain.jobapplication, domain.image, domain.diary, domain.holiday, domain.calendarfeed)
 
 > 간호사의 근무표와, 그것을 둘러싼 기능의 서버 규칙과 앱과의 약속.
 > 앱은 이 문서대로 만든다. 값의 정확한 타입은 Swagger 와 각 `*Detail` 클래스에 있다. 친구에게 보여 주는 것과 링크는 `friends.md`, 병동 근무표는 `ward.md`, 알람은 `wake.md`, 듀잇 플러스는 `plus.md`.
@@ -337,3 +337,29 @@
 
 - 서버가 아는 공휴일을 날짜순으로 모두 준다. 대체공휴일·선거일·임시공휴일도 날짜마다 한 행이다. 앱은 하루에 한 번쯤 받아 폰에 둔다
 - 다음 해 것은 정부가 월력요항을 발표하면(해마다 6월쯤) 관리자 API `PUT /api/v1/admin/holidays/{date}` 로 더한다. 새로 정해진 임시공휴일도 같다
+
+## 다른 캘린더 앱에서 보기 (`/api/v1/calendar-feed`)
+
+폰 캘린더에는 앱이 바로 넣는다. 서버는 거치지 않는다. 구독 주소는 폰 캘린더를 보지 않는 앱, 컴퓨터, 가족의 폰에서 볼 때만 쓰는 느린 길이다. 캘린더 앱이 하루에 한두 번만 받아 가기도 하므로 화면에 하루쯤 늦을 수 있다고 적는다.
+
+- ‘구독 주소 복사’는 `PUT /calendar-feed {content, nameStyle, includesDaysOff, timed}` 를 불러 받은 `url` 을 복사한다. 이미 있으면 주소는 그대로다
+- `content` 는 주소에 들어가는 것이다. 간호사와 역할을 고르지 않은 사람은 `DUTY`, 학생과 입사를 기다리는 사람은 `DEADLINE` 을 보낸다
+  - `DUTY`: 지난달 1일부터 1년 뒤까지의 근무. 남에게 보여 줄 때와 같은 것만 넣는다. 어떤 휴가인지, 연장근무, 메모는 없다. `LETTER` 면 오프는 O, 휴가는 V 로 적는다
+  - `DEADLINE`: 북마크한 행사·채용공고·봉사의 남은 마감. 알림을 꺼 두었어도 넣고, 여러 출처에서 북마크한 같은 공고는 한 번만 넣는다. 지원 일정은 넣지 않는다
+- **주소 하나에는 한 가지만 들어간다.** 역할을 바꿔도 앞의 주소에는 그대로 근무가 나온다. 가족이나 동료에게 준 주소에서 북마크한 공고가 보이면 안 되기 때문이다. `content` 를 바꿔 `PUT` 하면 새 주소가 되고 앞의 주소는 닫힌다
+- ‘이름’, ‘쉬는 날도 넣기’, ‘시간에 맞춰 넣기’는 폰 캘린더와 같은 값을 쓴다. 바꿨을 때 `GET` 의 `content` 가 지금 화면의 것과 같으면 다시 `PUT` 한다. 다르면 아직 주소가 없는 것으로 본다
+- 새 주소로 바꾸려면 닫고(`DELETE`) 다시 만든다. 앞의 주소는 바로 닫힌다. 주소를 아는 사람은 누구나 볼 수 있으므로, 잘못 보냈을 때 쓰는 길이다
+- 거꾸로 다른 캘린더의 주소를 붙여 넣어 내 일정을 가져오는 것은 폰이 그 주소에서 바로 받는다. 주소도 일정도 서버에 보내지 않는다
+- 서버에서 고칠 때: 주소의 난수는 `duit.ics` 앞의 한 칸을 통째로 쓴다. 그래야 `GlobalExceptionHandler` 가 로그에서 가린다
+
+## 서버가 멈췄을 때
+
+상태 파일은 듀잇 서버와 다른 곳에 있다: `https://status.dutyit.net/index.json`. 로그인이 필요 없고, 다른 곳으로 한 번 넘겨 주므로 따라가야 한다. `Content-Type` 은 `text/html` 이지만 내용은 JSON 이다.
+
+- 서버가 멈춘 것으로 보는 때는 셋이다. 연결하지 못했을 때, `code` 가 없는 5xx 를 받았을 때(서버 앞단이 대신 답한 것이다), `sync` 가 5xx 를 받았을 때. 그때만 이 파일을 받아 본다. 열리면 ‘듀잇 서버를 고치고 있어요’, 이것도 열리지 않으면 ‘인터넷이 끊겼어요’다. 어느 쪽이든 달력은 그대로 쓴다
+- 다른 요청이 `code` 가 있는 503 을 받았으면(`FEATURE_NOT_READY`, `PLUS_STORE_UNAVAILABLE`, `ASSISTANT_PAUSED` 등) 서버는 켜져 있고 그 기능만 쉬는 것이다. 그 화면에서만 알린다
+- 안내할 글은 `data.attributes.announcement` 와, `included` 가운데 `type` 이 `status_report` 인 것이다. `title`, `starts_at`, `ends_at`, `aggregate_state` 가 있고, 이어진 `status_update` 의 `message` 에 자세한 글이 있다. `aggregate_state` 가 `resolved` 면 끝난 것이고, 점검은 `starts_at` 과 `ends_at` 사이에만 보여 준다. 직접 적은 글에는 `ends_at` 이 없다. 보여 줄 글이 없으면 정해 둔 문구만 보여 준다
+- `data.attributes.aggregate_state` 는 `operational`, `degraded`, `downtime`, `maintenance` 가운데 하나다. 장애를 늦게 알아챌 수 있으므로, 폰이 연결하지 못했는데 `operational` 이어도 서버를 고치는 중으로 보여 준다
+- 다시 연결하는 간격은 30초부터 두 배씩 늘리고, 폰마다 조금씩 어긋나게 한다. 서버가 켜지는 순간 모든 폰이 한꺼번에 몰리지 않게 한다. 어긋나게 한 것까지 합쳐 4분을 넘기지 않는다. 서버는 켜진 뒤 5분 동안만 쌓여 있던 ‘일어났어요’를 기다린다 (`wake.md`). 앱을 열거나 인터넷이 돌아오면 바로 한 번 한다
+- 로그인은 서버가 401 로 답했을 때만 끝낸다. 연결하지 못했거나 5xx 면 그대로 둔다
+- 운영: 서버를 멈출 일이 있으면 그 전에 상태 페이지에 점검(Maintenance)을 올린다. 갑자기 멈췄으면 공지(Announcement)를 적는다. 앱을 고치지 않아도 글이 바뀐다

@@ -77,7 +77,8 @@ object DeadlineAlarmTexts {
         return "${dateText(day.on)}~${if (until.month == day.on.month) "${until.dayOfMonth}일" else dateText(until)}"
     }
 
-    private fun closingText(closesAt: LocalDateTime): String {
+    /** "1월 14일까지", 시각을 알면 "1월 14일 18시까지" */
+    fun closingText(closesAt: LocalDateTime): String {
         val date = dateText(closesAt.toLocalDate())
         return if (closesAt.isDateOnly()) "${date}까지" else "$date ${clockText(closesAt)}까지"
     }
