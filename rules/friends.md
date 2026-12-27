@@ -1,7 +1,7 @@
 # 친구 (domain.profile, domain.friend, domain.meetup, domain.report, domain.duty.DutyLink)
 
 > 친구끼리 근무를 보여 주는 기능의 서버 규칙과 앱·웹과의 약속. 요청과 응답의 정확한 모양은 Swagger 에 있다.
-> 근무표를 기기끼리 맞추는 것은 `duty-space.md`.
+> 근무표를 기기끼리 맞추는 것은 `duty-space.md`, 친구에게 깨워 달라고 부탁하는 것은 `wake.md`.
 
 ## 원칙
 

@@ -1,5 +1,6 @@
 package duit.server.domain.wake
 
+import duit.server.domain.duty.entity.DutyKind
 import duit.server.domain.sync.entity.SyncValue
 import duit.server.domain.sync.entity.requireAppName
 import duit.server.domain.sync.service.SyncDocumentType
@@ -15,10 +16,11 @@ class WakeAlarmDocuments {
     fun wakeAlarmSettings() = SyncDocumentType(SETTINGS, WakeAlarmSettings::class.java, SyncKeys::isOnly)
 
     @Bean
-    fun wakeAlarmDays() = SyncDocumentType("wakeAlarmDays", WakeAlarmDay::class.java, SyncKeys::isDate)
+    fun wakeAlarmDays() = SyncDocumentType(DAYS, WakeAlarmDay::class.java, SyncKeys::isDate)
 
     companion object {
         const val SETTINGS = "wakeAlarmSettings"
+        const val DAYS = "wakeAlarmDays"
     }
 }
 
@@ -92,6 +94,15 @@ data class WakeAlarmSettings(
         requireAppName("missionDays", missionDays)
         requireAppName("mission", mission)
         requireAppName("missionItem", missionItem)
+    }
+
+    /** 이 근무에 맞춘 알람을 켜 두었는지 */
+    fun ringsFor(duty: DutyKind): Boolean = when (duty) {
+        DutyKind.DAY -> dayOn
+        DutyKind.EVENING -> eveningOn
+        DutyKind.NIGHT -> nightOn
+        DutyKind.EDUCATION -> educationOn
+        DutyKind.OFF, DutyKind.LEAVE, DutyKind.CALL, DutyKind.UNKNOWN -> false
     }
 
     private fun requireMinutes(field: String, minutes: Int, range: IntRange) =

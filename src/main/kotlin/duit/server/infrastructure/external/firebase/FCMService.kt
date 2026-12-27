@@ -11,6 +11,8 @@ import com.google.firebase.messaging.Notification
 import duit.server.domain.user.service.UserDeviceTokenService
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import java.time.Duration
+import java.time.Instant
 
 @Service
 class FCMService(
@@ -19,15 +21,17 @@ class FCMService(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
+    /** @param timeSensitiveFor 이 시간 안에 알아야 뜻이 있는 알림이다. 방해 금지 중에도 띄우고, 그동안 닿지 못했으면 버린다 */
     fun sendAlarms(
         deviceTokens: List<String>,
         title: String,
         body: String,
-        data: Map<String, String> = emptyMap()
-    ) = send(deviceTokens, type = data["type"].orEmpty()) { token -> buildMessage(token, title, body, data) }
+        data: Map<String, String> = emptyMap(),
+        timeSensitiveFor: Duration? = null,
+    ) = send(deviceTokens, type = data["type"].orEmpty()) { token -> buildMessage(token, title, body, data, timeSensitiveFor) }
 
     /**
-     * 서버에 없는 값(수험번호)을 폰이 글에 더해서 띄우는 알림.
+     * 서버에 없는 값(수험번호, 전화할 번호)을 폰이 더해서 띄우는 알림.
      * iOS 는 알림 확장이 글을 고친다. 고치지 못해도 보낸 글이 뜬다. 안드로이드는 data 의 title·body 로 앱이 직접 띄우므로
      * 기기별로 로그인하는 앱에만 보낸다
      */
@@ -36,7 +40,8 @@ class FCMService(
         title: String,
         body: String,
         data: Map<String, String> = emptyMap(),
-    ) = send(deviceTokens, type = data["type"].orEmpty()) { token -> buildMessageToComplete(token, title, body, data) }
+        timeSensitiveFor: Duration? = null,
+    ) = send(deviceTokens, type = data["type"].orEmpty()) { token -> buildMessageToComplete(token, title, body, data, timeSensitiveFor) }
 
     /** 화면에 띄우지 않고 앱만 깨운다. 꺼져 있던 폰에는 종류마다 마지막 하나만 간다 */
     fun sendSilently(deviceTokens: List<String>, type: SilentPushType) =
@@ -88,35 +93,46 @@ class FCMService(
         }
     }
 
-    private fun buildMessage(token: String, title: String, body: String, data: Map<String, String>): Message =
+    private fun buildMessage(token: String, title: String, body: String, data: Map<String, String>, timeSensitiveFor: Duration?): Message =
         Message.builder()
             .setToken(token)
             .setNotification(Notification.builder().setTitle(title).setBody(body).build())
             .putAllData(data)
-            .setApnsConfig(APNS_CONFIG)
-            .setAndroidConfig(ANDROID_CONFIG)
+            .setApnsConfig(alertApnsConfig(timeSensitiveFor))
+            .setAndroidConfig(alertAndroidConfig(timeSensitiveFor))
             .build()
 
     /** 바깥에 notification 을 두면 안드로이드가 앱을 거치지 않고 띄운다. 띄울 글을 iOS 에는 apns 안에, 안드로이드에는 data 에 싣는다 */
-    private fun buildMessageToComplete(token: String, title: String, body: String, data: Map<String, String>): Message =
+    private fun buildMessageToComplete(token: String, title: String, body: String, data: Map<String, String>, timeSensitiveFor: Duration?): Message =
         Message.builder()
             .setToken(token)
             .putAllData(data + mapOf("title" to title, "body" to body))
             .setApnsConfig(
-                ApnsConfig.builder()
-                    .putHeader("apns-push-type", "alert")
-                    .putHeader("apns-priority", "10")
-                    .setAps(
-                        Aps.builder()
-                            .setAlert(ApsAlert.builder().setTitle(title).setBody(body).build())
-                            .setMutableContent(true)
-                            .setContentAvailable(true)
-                            .setSound("default")
-                            .build()
-                    )
-                    .build()
+                alertApnsConfig(timeSensitiveFor) {
+                    setAlert(ApsAlert.builder().setTitle(title).setBody(body).build())
+                    setMutableContent(true)
+                }
             )
-            .setAndroidConfig(ANDROID_CONFIG)
+            .setAndroidConfig(alertAndroidConfig(timeSensitiveFor))
+            .build()
+
+    /** iOS 는 앱에 '시간에 민감한 알림' 권한이 있어야 방해 금지 중에도 띄운다. 없으면 보통 알림으로 뜬다 */
+    private fun alertApnsConfig(timeSensitiveFor: Duration?, content: Aps.Builder.() -> Unit = {}): ApnsConfig {
+        val aps = Aps.builder().setContentAvailable(true).setSound("default").apply(content)
+        val config = ApnsConfig.builder()
+            .putHeader("apns-push-type", "alert")
+            .putHeader("apns-priority", "10")
+        if (timeSensitiveFor != null) {
+            aps.putCustomData("interruption-level", "time-sensitive")
+            config.putHeader("apns-expiration", (Instant.now() + timeSensitiveFor).epochSecond.toString())
+        }
+        return config.setAps(aps.build()).build()
+    }
+
+    private fun alertAndroidConfig(timeSensitiveFor: Duration?): AndroidConfig =
+        AndroidConfig.builder()
+            .setPriority(AndroidConfig.Priority.HIGH)
+            .apply { timeSensitiveFor?.let { setTtl(it.toMillis()) } }
             .build()
 
     private fun buildSilentMessage(token: String, type: SilentPushType): Message =
@@ -145,20 +161,5 @@ class FCMService(
 
         // 앱 삭제 등으로 다시 쓸 수 없는 토큰. 일시 오류(UNAVAILABLE, INTERNAL 등)는 지우지 않는다
         private val INVALID_TOKEN_ERRORS = setOf(MessagingErrorCode.UNREGISTERED, MessagingErrorCode.SENDER_ID_MISMATCH)
-
-        private val APNS_CONFIG = ApnsConfig.builder()
-            .putHeader("apns-push-type", "alert")
-            .putHeader("apns-priority", "10")
-            .setAps(
-                Aps.builder()
-                    .setContentAvailable(true)
-                    .setSound("default")
-                    .build()
-            )
-            .build()
-
-        private val ANDROID_CONFIG = AndroidConfig.builder()
-            .setPriority(AndroidConfig.Priority.HIGH)
-            .build()
     }
 }

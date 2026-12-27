@@ -54,6 +54,9 @@ class SyncLedger(
         return respond(state, state.seenBy(cursor), state.revision)
     }
 
+    /** 기기가 [cursor] 까지 받았다고 할 때 그 번호. 지금의 번호들로 셀 수 없는 cursor 면 null */
+    fun revisionOf(userId: Long, cursor: SyncCursor?): Long? = syncStateRepository.findByIdOrNull(userId)?.seenBy(cursor)
+
     /** 보낸 변경을 적고 다른 기기에서 바뀐 것을 가져간다 */
     @Transactional
     fun exchange(userId: Long, deviceId: Long, request: SyncRequest, now: Long = System.currentTimeMillis()): SyncResponse {

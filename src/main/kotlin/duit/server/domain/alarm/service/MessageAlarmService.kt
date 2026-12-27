@@ -10,6 +10,7 @@ import duit.server.domain.user.repository.UserRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+import java.time.Duration
 
 /** 행사·공고·봉사를 가리키지 않고 글로만 알리는 알람 한 건 */
 data class AlarmMessage(
@@ -21,6 +22,9 @@ data class AlarmMessage(
     val link: String,
     /** 푸시에만 더 싣는 값. 알림함에는 남지 않고 아침으로 미룬 푸시에도 없으므로, 화면을 여는 데 꼭 필요한 값은 [link] 에 담는다 */
     val data: Map<String, String> = emptyMap(),
+    /** 바로 보낼 때 푸시에 거는 것 ([SubscriptionPush.completedByApp], [SubscriptionPush.timeSensitiveFor]) */
+    val completedByApp: Boolean = false,
+    val timeSensitiveFor: Duration? = null,
 )
 
 /**
@@ -69,7 +73,13 @@ class MessageAlarmService(
 
     /** 받은 값이 type·link·alarmId 를 덮지 못하게 뒤에 붙인다 */
     private fun pushOf(alarm: Alarm, message: AlarmMessage): SubscriptionPush =
-        SubscriptionPushComposer.single(alarm).let { it.copy(data = message.data + it.data) }
+        SubscriptionPushComposer.single(alarm).let {
+            it.copy(
+                data = message.data + it.data,
+                completedByApp = message.completedByApp,
+                timeSensitiveFor = message.timeSensitiveFor,
+            )
+        }
 
     companion object {
         private const val IN_CLAUSE_CHUNK_SIZE = 1_000

@@ -196,5 +196,6 @@ The test `application.yml` shadows the main `application.yml` on the classpath, 
 | `rules/duty-space.md` | 근무 공간: 기기끼리 맞추는 규칙, 근무표·공휴일·잠근 일지, 앱과의 약속, 서버가 받지 않는 값 | 근무 공간(`domain.sync`, `domain.duty`, `domain.diary`) 작업 시 |
 | `rules/friends.md` | 친구: 보여 주는 것, 친구가 되는 길, 앱 없이 보는 링크, 약속, 신고, 기본 근무 종류 | 친구(`domain.friend`, `domain.meetup`, `domain.profile`) 작업 시 |
 | `rules/plus.md` | 듀잇 플러스: 플랜 숫자, 구독 등록과 복원, 스토어에 묻는 규칙, 스토어마다 켜는 순서 | 듀잇 플러스(`domain.plus`)나 플랜에 따라 달라지는 기능 작업 시 |
+| `rules/wake.md` | 알람: 폰이 알람을 맡기는 때, 일어났다고 답하기, 깨워 줄 사람, 같이 일어나기, 새벽에 보내는 알림 | 알람(`domain.wake`) 작업 시 |
 | `rules/ward.md` | 병동: 초대와 들어가기, 근무표 올리기, 사람들의 달력 채우기, 이름을 다루는 법, 이름 열쇠 | 병동(`domain.ward`) 작업 시 |
 | `rules/work-log.md` | 작업 일지, 기술적 결정 기록 | 작업 시작/완료 시 기록 |

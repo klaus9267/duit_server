@@ -5,6 +5,7 @@ import duit.server.domain.alarm.entity.Alarm
 import duit.server.domain.alarm.entity.AlarmType
 import duit.server.domain.alarm.entity.CHANGE_ALARM_TYPES
 import duit.server.domain.alarm.entity.SUBSCRIPTION_ALARM_TYPES
+import java.time.Duration
 
 /** 사용자 한 명에게 보낼 알람 푸시 */
 data class SubscriptionPush(
@@ -12,8 +13,10 @@ data class SubscriptionPush(
     val title: String,
     val body: String,
     val data: Map<String, String>,
-    /** 서버에 없는 값(수험번호)을 폰이 글에 더해서 띄운다. 이것을 모르는 배포된 앱에는 그냥 보낸다 */
+    /** 서버에 없는 값(수험번호, 전화할 번호)을 폰이 더해서 띄운다. 이것을 모르는 배포된 앱에는 그냥 보낸다 */
     val completedByApp: Boolean = false,
+    /** 이 시간 안에 알아야 뜻이 있다. 방해 금지 중에도 띄우고, 그동안 폰에 닿지 못했으면 버린다 */
+    val timeSensitiveFor: Duration? = null,
 )
 
 /**

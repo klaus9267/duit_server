@@ -16,6 +16,9 @@ enum class SilentPushType(val value: String) {
 
     /** 다른 기기에서 이 기기의 일지를 잠갔다 */
     DIARY_LOCKED("diary_locked"),
+
+    /** 다른 기기에서 일어났다고 답했다. 울리는 알람과 남은 예비 알람을 끈다. 어느 알람인지는 `GET /api/v1/wake/alarms` 로 본다 */
+    AWAKE("awake"),
 }
 
 /**
