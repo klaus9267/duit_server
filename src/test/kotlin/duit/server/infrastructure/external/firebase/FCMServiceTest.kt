@@ -15,10 +15,13 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
+import java.time.Duration
+import java.time.Instant
 
 @DisplayName("FCMService 단위 테스트")
 class FCMServiceTest {
@@ -115,6 +118,33 @@ class FCMServiceTest {
         assertEquals("1월 14일", aps["alert"]["body"].asText())
         assertEquals(1, aps["mutable-content"].asInt())
         assertEquals("default", aps["sound"].asText())
+    }
+
+    @Test
+    @DisplayName("그 시간 안에 알아야 하는 알림은 방해 금지 중에도 띄우게 하고, 그동안 닿지 못하면 버린다")
+    fun sendsTimeSensitiveAlarms() {
+        val expiresAt = Instant.now().plusSeconds(3_600).epochSecond
+        val messages = listOf(
+            sentMessage { fcmService.sendAlarms(listOf("a"), "제목", "본문", timeSensitiveFor = Duration.ofHours(1)) },
+            sentMessage { fcmService.sendAlarmsToComplete(listOf("a"), "제목", "본문", timeSensitiveFor = Duration.ofHours(1)) },
+        )
+
+        messages.forEach { message ->
+            assertEquals("time-sensitive", message["apns"]["payload"]["aps"]["interruption-level"].asText())
+            assertTrue(message["apns"]["headers"]["apns-expiration"].asLong() in expiresAt..expiresAt + 5)
+            assertEquals("3600s", message["android"]["ttl"].asText())
+        }
+    }
+
+    @Test
+    @DisplayName("보통 알림에는 시간을 정하지 않는다")
+    fun sendsAlarmsWithoutTimeLimit() {
+        val message = sentMessage { fcmService.sendAlarms(listOf("a"), "제목", "본문") }
+
+        assertEquals(false, message["apns"]["payload"]["aps"].has("interruption-level"))
+        assertEquals(false, message["apns"]["headers"].has("apns-expiration"))
+        assertEquals(false, message["android"].has("ttl"))
+        assertEquals("high", message["android"]["priority"].asText())
     }
 
     @Test

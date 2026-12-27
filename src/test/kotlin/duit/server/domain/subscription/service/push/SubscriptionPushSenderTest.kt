@@ -10,6 +10,7 @@ import io.mockk.verify
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import java.time.Duration
 
 @DisplayName("SubscriptionPushSender - 기기마다 보내는 방법")
 class SubscriptionPushSenderTest {
@@ -38,6 +39,16 @@ class SubscriptionPushSenderTest {
 
         verify(exactly = 1) { fcmService.sendAlarmsToComplete(listOf("new-1"), "내일 면접", "1월 14일", data) }
         verify(exactly = 1) { fcmService.sendAlarms(listOf("old-1"), "내일 면접", "1월 14일", data) }
+        confirmVerified(fcmService)
+    }
+
+    @Test
+    fun `알아야 할 시간이 정해진 알림은 어느 앱에든 그 시간을 함께 보낸다`() {
+        val hour = Duration.ofHours(1)
+        sender.sendAfterCommit(listOf(push(1, completedByApp = true).copy(timeSensitiveFor = hour)))
+
+        verify(exactly = 1) { fcmService.sendAlarmsToComplete(listOf("new-1"), "내일 면접", "1월 14일", data, hour) }
+        verify(exactly = 1) { fcmService.sendAlarms(listOf("old-1"), "내일 면접", "1월 14일", data, hour) }
         confirmVerified(fcmService)
     }
 

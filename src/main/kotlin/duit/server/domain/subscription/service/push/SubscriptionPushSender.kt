@@ -47,7 +47,9 @@ class SubscriptionPushSender(
         val (completing, others) = tokens.partition { push.completedByApp && it.loginDeviceId != null }
         return listOf(completing to fcmService::sendAlarmsToComplete, others to fcmService::sendAlarms)
             .filter { (rows, _) -> rows.isNotEmpty() }
-            .map { (rows, send) -> Runnable { send(rows.map(UserTokenRow::token), push.title, push.body, push.data) } }
+            .map { (rows, send) ->
+                Runnable { send(rows.map(UserTokenRow::token), push.title, push.body, push.data, push.timeSensitiveFor) }
+            }
     }
 
     companion object {
