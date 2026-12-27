@@ -1,5 +1,6 @@
 package duit.server.domain.user.repository
 
+import duit.server.domain.device.entity.DevicePlatform
 import duit.server.domain.user.entity.UserDeviceToken
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
@@ -14,6 +15,17 @@ interface UserDeviceTokenRepository : JpaRepository<UserDeviceToken, Long> {
 
     @Query("SELECT t.token FROM UserDeviceToken t WHERE t.loginDevice.id = :loginDeviceId")
     fun findTokensByLoginDeviceId(@Param("loginDeviceId") loginDeviceId: Long): List<String>
+
+    /** 한 사람이 그 종류의 기기에서 쓰는 앱의 토큰. [exceptDeviceId] 기기의 것은 뺀다 */
+    @Query(
+        "SELECT t.token FROM UserDeviceToken t JOIN t.loginDevice d " +
+            "WHERE t.user.id = :userId AND d.platform IN :platforms AND (:exceptDeviceId IS NULL OR d.id <> :exceptDeviceId)"
+    )
+    fun findTokensByPlatforms(
+        @Param("userId") userId: Long,
+        @Param("platforms") platforms: Collection<DevicePlatform>,
+        @Param("exceptDeviceId") exceptDeviceId: Long?,
+    ): List<String>
 
     /** 여러 사용자의 토큰을 한 번에 (구독 푸시 발송용) */
     @Query(

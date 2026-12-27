@@ -24,12 +24,13 @@ interface WardMemberRepository : JpaRepository<WardMember, Long> {
     )
     fun findColleagueId(@Param("userId") userId: Long, @Param("memberId") memberId: Long): Long?
 
-    /** [others] 가운데 [userId] 와 같은 병동에 있는 사람과 그 병동의 이름 */
+    /** [others] 가운데 [userId] 와 같은 병동에 있는 사람 */
     @Query(
-        "SELECT new duit.server.domain.ward.repository.ColleagueRow(m.user.id, m.ward.name) FROM WardMember m " +
+        "SELECT new duit.server.domain.ward.repository.ColleagueRow(m.user.id, m.id, m.name, m.ward.name) FROM WardMember m " +
             "WHERE m.user.id IN :others AND m.ward.id = (SELECT mine.ward.id FROM WardMember mine WHERE mine.user.id = :userId)"
     )
     fun findColleagues(@Param("userId") userId: Long, @Param("others") others: Collection<Long>): List<ColleagueRow>
 }
 
-data class ColleagueRow(val userId: Long, val wardName: String)
+/** [name] 은 병동에서 보이는 이름 */
+data class ColleagueRow(val userId: Long, val memberId: Long, val name: String, val wardName: String)

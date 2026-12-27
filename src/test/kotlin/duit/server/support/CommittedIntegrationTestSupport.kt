@@ -13,6 +13,10 @@ import duit.server.domain.user.entity.User
 import duit.server.support.fixture.TestFixtures
 import org.junit.jupiter.api.AfterEach
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpMethod
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
@@ -45,11 +49,16 @@ abstract class CommittedIntegrationTestSupport : IntegrationTestSupport() {
     }
 
     /** [userId] 가 로그인한 기기. [authHeader] 에 넘기면 그 기기의 토큰이 된다 */
-    protected fun createDevice(userId: Long, name: String = "iPhone", pushToken: String? = null): DeviceSession =
+    protected fun createDevice(
+        userId: Long,
+        name: String = "iPhone",
+        pushToken: String? = null,
+        platform: DevicePlatform = DevicePlatform.IPHONE,
+    ): DeviceSession =
         transactionTemplate.execute {
             val user = entityManager.find(User::class.java, userId)
             val device = LoginDevice(
-                user = user, deviceKey = UUID.randomUUID().toString(), name = name, platform = DevicePlatform.IPHONE,
+                user = user, deviceKey = UUID.randomUUID().toString(), name = name, platform = platform,
                 authTime = 0, openedAt = LocalDateTime.now().minusDays(1),
             ).also(entityManager::persist)
             pushToken?.let { user.registerDeviceToken(it, device) }
@@ -58,6 +67,14 @@ abstract class CommittedIntegrationTestSupport : IntegrationTestSupport() {
 
     protected fun authHeader(userId: Long, device: DeviceSession): String =
         "Bearer ${jwtTokenProvider.createAccessToken(userId, device)}"
+
+    /** [userId] 가 [device] 에서 보내는 요청 */
+    protected fun callFrom(device: DeviceSession, method: HttpMethod, path: String, userId: Long, body: Any? = null): ResultActions =
+        mockMvc.perform(
+            request(method, path).header("Authorization", authHeader(userId, device)).apply {
+                body?.let { contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(it)) }
+            }
+        )
 
     /** 두 사람은 이미 친구다. @return [userId] 와 [otherId] 의 친구 목록에서 상대를 가리키는 번호 */
     protected fun createFriendship(userId: Long, otherId: Long, createdAt: LocalDateTime = LocalDateTime.now()): Pair<Long, Long> =

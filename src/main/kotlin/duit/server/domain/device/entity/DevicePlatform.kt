@@ -6,5 +6,8 @@ enum class DevicePlatform {
     IPAD,
     ANDROID_PHONE,
     ANDROID_TABLET,
-    WEB,
+    WEB;
+
+    val isPhone: Boolean get() = this == IPHONE || this == ANDROID_PHONE
+    val isTablet: Boolean get() = this == IPAD || this == ANDROID_TABLET
 }

@@ -50,6 +50,10 @@ import duit.server.domain.sync.entity.SyncDocumentId
 import duit.server.domain.sync.entity.SyncState
 import duit.server.domain.user.entity.User
 import duit.server.domain.user.repository.UserRepository
+import duit.server.domain.wake.entity.WakeAlarm
+import duit.server.domain.wake.entity.WakeAlarmKind
+import duit.server.domain.wake.entity.WakeHelper
+import duit.server.domain.wake.entity.WakePhone
 import duit.server.domain.ward.entity.Ward
 import duit.server.domain.ward.entity.WardInvite
 import duit.server.domain.ward.entity.WardJoinRequest
@@ -125,6 +129,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
                 user = member, deviceKey = "withdraw-device-key", name = "iPhone", platform = DevicePlatform.IPHONE,
                 authTime = 0, openedAt = now,
             )
+            val wakePhone = WakePhone(user = member, loginDevice = loginDevice, confirmedAt = now)
             val friendships = listOf(member to other, other to member).map { (user, friend) -> Friendship(user = user, friend = friend, createdAt = now) }
             ward = Ward(null, "탈퇴병원", "72병동", WardRules(approvalRequired = false, openUpload = true), WardInvite("WTHDRW", "withdraw-ward", now), now)
                 .also(entityManager::persist)
@@ -179,6 +184,10 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
                 DiaryEntry(DiaryEntryId(member.id!!, "a".repeat(22)), member, DiaryContent(null, null), revision = 1, now),
                 DiaryPhoto(DiaryPhotoId(member.id!!, "a".repeat(64)), member, ByteArray(1), now),
                 PlusSubscription(user = member, store = PlusStore.APPLE, purchaseKey = "withdraw-purchase", createdAt = now),
+                wakePhone,
+                WakeAlarm(phone = wakePhone, dutyDate = now.toLocalDate(), kind = WakeAlarmKind.WAKE, ringsAt = now),
+                WakeHelper(user = member, helper = other, requestedAt = now),
+                WakeHelper(user = other, helper = member, requestedAt = now),
             ).forEach(entityManager::persist)
             member.deviceTokens.single().loginDevice = loginDevice
         }
@@ -306,7 +315,7 @@ class UserWithdrawalIntegrationTest : IntegrationTestSupport() {
             "LoginDevice", "DeadlineAlarmSettings", "SyncState", "SyncDocument", "DutyType", "DutyDay", "JobApplication", "PrivateImage",
             "PublicProfile", "Friendship", "FriendGroup", "FriendLink", "UserBlock", "NearbyPerson", "NearbyPress",
             "Meetup", "DutyLink", "WardMember", "WardJoinRequest", "WardRosterFill", "DiaryVault", "DiaryEntry", "DiaryPhoto",
-            "PlusSubscription",
+            "PlusSubscription", "WakePhone", "WakeHelper",
         )
     }
 }

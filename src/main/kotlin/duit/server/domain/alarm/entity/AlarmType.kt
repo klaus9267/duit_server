@@ -48,6 +48,14 @@ enum class AlarmType {
     WARD_JOINED,                    // 확인을 기다리던 병동에 들어감
     WARD_ROSTER,                    // 근무표가 올라오거나 내 근무가 바뀜
     WARD_OWNER,                     // 병동을 맡게 됨
+
+    // 근무에 맞춘 알람 (글 알람)
+    WAKE_HELP_REQUEST,              // 알람에 답이 없으면 깨워 달라는 부탁을 받음
+    WAKE_HELP_ACCEPTED,             // 부탁한 사람이 깨워 주기로 함
+    WAKE_HELP_ENDED,                // 깨워 주기로 한 사람이 그만둠
+    WAKE_NO_ANSWER,                 // 깨워 주기로 한 사람이 알람에 답이 없음
+    WAKE_ANSWERED,                  // 답이 없던 사람이 일어남
+    WAKE_ALARM_UNCONFIRMED,         // 바뀐 근무를 폰이 몰라 내일 알람이 틀릴 수 있음
 }
 
 /** 구독이 만든 알람 (북마크 알람 제외) */
