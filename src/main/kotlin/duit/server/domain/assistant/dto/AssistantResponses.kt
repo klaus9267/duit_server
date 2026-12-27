@@ -8,6 +8,7 @@ import duit.server.domain.assistant.entity.AssistantMemory
 import duit.server.domain.assistant.entity.AssistantMemoryCategory
 import duit.server.domain.assistant.entity.AssistantMemorySource
 import duit.server.domain.assistant.entity.AssistantTurnStatus
+import duit.server.domain.assistant.service.AssistantActionResult
 import io.swagger.v3.oas.annotations.media.Schema
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -31,6 +32,8 @@ data class AssistantStatusResponse(
     val maxInputChars: Int,
     @field:Schema(description = "기억 기능을 켰는지")
     val memoryEnabled: Boolean,
+    @field:Schema(description = "내 근무표를 읽어도 되는지. 처음에는 꺼져 있고, 근무를 처음 물을 때 비서가 묻는다")
+    val dutyAccess: Boolean,
     @field:Schema(description = "아직 답하는 중인 차례 (있으면 GET /turns/{turnId}/stream 으로 다시 붙는다)")
     val runningTurnId: Long? = null,
     @field:Schema(description = "입력창 위 추천 질문 (보던 화면에 맞춘다)")
@@ -65,7 +68,7 @@ data class AssistantTurnResponse(
     val ref: String? = null,
     @field:Schema(description = "RUNNING / COMPLETED / FAILED / INTERRUPTED / CANCELLED")
     val status: AssistantTurnStatus,
-    @field:Schema(description = "답 조각 목록 (text, widget, confirm, notice). 형식은 rules/assistant.md")
+    @field:Schema(description = "답 조각 목록 (text, widget, confirm, notice, suggestions). 형식은 rules/assistant.md")
     val parts: JsonNode,
     val feedback: AssistantFeedback? = null,
     val createdAt: LocalDateTime?,
@@ -146,7 +149,19 @@ data class AssistantActionResponse(
     val message: String,
     @field:Schema(description = "이미 처리한 버튼을 다시 눌렀다")
     val alreadyHandled: Boolean,
-)
+    @field:Schema(description = "true 면 버튼이 있던 차례의 질문을 같은 clientMessageId 로 다시 보낸다. 멈춰 둔 답이 그 자리에서 이어진다")
+    val resendQuestion: Boolean = false,
+) {
+    companion object {
+        fun from(result: AssistantActionResult) = AssistantActionResponse(
+            actionId = result.actionId,
+            status = result.status.name,
+            message = result.message,
+            alreadyHandled = result.alreadyHandled,
+            resendQuestion = result.resendQuestion,
+        )
+    }
+}
 
 @Schema(description = "AI 비서 운영 현황 (관리자)")
 data class AssistantAdminUsageResponse(

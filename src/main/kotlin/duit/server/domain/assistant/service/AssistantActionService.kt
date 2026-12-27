@@ -34,6 +34,7 @@ class AssistantActionService(
     private val userRepository: UserRepository,
     private val bookmarks: AssistantBookmarks,
     private val subscriptionService: SubscriptionService,
+    private val dutyAccess: AssistantDutyAccess,
     private val objectMapper: ObjectMapper,
     private val transactionTemplate: TransactionTemplate,
 ) {
@@ -68,9 +69,7 @@ class AssistantActionService(
     fun execute(userId: Long, actionId: String, now: LocalDateTime = LocalDateTime.now()): AssistantActionResult {
         val action = transactionTemplate.execute { actionRepository.findOwned(userId, actionId) }
             ?: throw EntityNotFoundException("버튼을 찾을 수 없습니다")
-        if (action.status != AssistantActionStatus.PENDING) {
-            return AssistantActionResult(actionId, action.status, action.resultMessage ?: "이미 처리했어요", alreadyHandled = true)
-        }
+        if (action.status != AssistantActionStatus.PENDING) return alreadyHandled(userId, action)
         if (action.isExpired(now)) {
             return AssistantActionResult(actionId, AssistantActionStatus.FAILED, "오래된 버튼이라 실행하지 않았어요. 비서에게 다시 요청해 주세요")
         }
@@ -80,11 +79,20 @@ class AssistantActionService(
             perform(AssistantUserScope.ofVerifiedOwner(userId), action)
             true
         } ?: false
-        if (!handled) {
-            val latest = transactionTemplate.execute { actionRepository.findOwned(userId, actionId) }
-            return AssistantActionResult(actionId, latest?.status ?: AssistantActionStatus.DONE, latest?.resultMessage ?: "이미 처리했어요", alreadyHandled = true)
-        }
-        return AssistantActionResult(actionId, AssistantActionStatus.DONE, message)
+        if (!handled) return alreadyHandled(userId, transactionTemplate.execute { actionRepository.findOwned(userId, actionId) } ?: action)
+        return AssistantActionResult(actionId, AssistantActionStatus.DONE, message, resendQuestion = action.type.resendsQuestion)
+    }
+
+    private fun alreadyHandled(userId: Long, action: AssistantAction): AssistantActionResult {
+        // 읽어도 된다고 한 뒤 설정에서 껐으면, 아직 멈춰 있는 카드를 다시 눌러 켤 수 있어야 한다
+        if (action.type == ServerActionType.DUTY_ACCESS_ALLOW) dutyAccess.allowAgain(userId, action.turnId)
+        return AssistantActionResult(
+            actionId = action.id,
+            status = action.status,
+            message = action.resultMessage ?: "이미 처리했어요",
+            alreadyHandled = true,
+            resendQuestion = action.type.resendsQuestion,
+        )
     }
 
     /** 만료된 버튼을 지운다 (만료 뒤 하루는 "오래된 버튼" 안내를 위해 남긴다) */
@@ -99,6 +107,8 @@ class AssistantActionService(
             }
             ServerActionType.SUBSCRIBE -> scope.run { subscriptionService.createSubscription(subscriptionRequest(params)) }
             ServerActionType.UNSUBSCRIBE -> subscriptionIds(params).forEach { id -> scope.run { subscriptionService.deleteSubscription(id) } }
+            ServerActionType.DUTY_ACCESS_ALLOW -> dutyAccess.change(scope.userId, allowed = true)
+            ServerActionType.DUTY_ACCESS_DECLINE -> dutyAccess.decline(scope.userId, action.turnId)
         }
     }
 
@@ -107,6 +117,8 @@ class AssistantActionService(
         ServerActionType.BOOKMARK_REMOVE -> "북마크를 해제했어요"
         ServerActionType.SUBSCRIBE -> "알림을 받기 시작했어요"
         ServerActionType.UNSUBSCRIBE -> "알림 구독을 해지했어요"
+        ServerActionType.DUTY_ACCESS_ALLOW -> AssistantDutyAccess.ALLOWED
+        ServerActionType.DUTY_ACCESS_DECLINE -> AssistantDutyAccess.DECLINED
     }
 
     private fun validate(spec: ServerActionSpec) {
@@ -115,6 +127,7 @@ class AssistantActionService(
                 require(spec.target != null || (spec.params["refs"] as? Collection<*>)?.isNotEmpty() == true) { "북마크할 항목이 없습니다" }
             ServerActionType.SUBSCRIBE -> subscriptionRequest(spec.params)
             ServerActionType.UNSUBSCRIBE -> require(subscriptionIds(spec.params).isNotEmpty()) { "해지할 구독이 없습니다" }
+            ServerActionType.DUTY_ACCESS_ALLOW, ServerActionType.DUTY_ACCESS_DECLINE -> Unit
         }
     }
 
@@ -160,4 +173,6 @@ data class AssistantActionResult(
     val status: AssistantActionStatus,
     val message: String,
     val alreadyHandled: Boolean = false,
+    /** 멈춰 둔 질문을 같은 메시지 ID 로 다시 보내면 이어서 답한다 */
+    val resendQuestion: Boolean = false,
 )

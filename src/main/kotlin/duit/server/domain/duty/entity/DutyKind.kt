@@ -17,5 +17,11 @@ enum class DutyKind {
     CALL,
 
     /** 옮겨 온 달력에서 뜻을 모르는 글자 */
-    UNKNOWN,
+    UNKNOWN;
+
+    /** 쉬는 날. 반차처럼 하루의 일부만 쉬는 휴가도 들어간다 */
+    val isOff: Boolean get() = this == OFF || this == LEAVE
+
+    /** 병동에 나가서 하는 근무 */
+    val isShift: Boolean get() = this == DAY || this == EVENING || this == NIGHT || this == EDUCATION
 }

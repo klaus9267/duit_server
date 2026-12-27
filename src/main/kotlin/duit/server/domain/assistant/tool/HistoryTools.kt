@@ -15,7 +15,8 @@ class SearchConversationTool(
     private val objectMapper: ObjectMapper,
 ) : AssistantTool {
     override val name = "search_conversation"
-    override val description = "이 사용자와 나눈 예전 대화에서 말을 찾는다. 요약에 없는 세부 내용(예전에 추천한 병원 이름 등)이 필요할 때"
+    override val description = "이 사용자와 나눈 예전 대화에서 말을 찾는다. 요약에 없는 세부 내용(예전에 추천한 병원 이름 등)이 필요할 때. " +
+        "근무표를 보고 한 답은 나오지 않는다"
     override val readOnly = true
     override val parameters: ObjectNode = JsonSchema.obj(
         "query" to JsonSchema.string("찾을 말 (2자 이상)", 50),

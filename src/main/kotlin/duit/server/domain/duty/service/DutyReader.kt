@@ -15,6 +15,9 @@ class DutyReader(
     private val dutyTypeRepository: DutyTypeRepository,
 ) {
 
+    /** 근무를 하루라도 넣었는지 */
+    fun hasDuties(userId: Long): Boolean = dutyDayRepository.countDutyDays(userId) > 0
+
     /** @return 회원마다 날짜별 근무. 근무가 하나도 없는 회원은 빠진다 */
     fun read(userIds: Collection<Long>, from: LocalDate, to: LocalDate): Map<Long, Map<LocalDate, DutyTypeDetail>> {
         if (userIds.isEmpty()) return emptyMap()

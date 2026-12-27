@@ -17,6 +17,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Collections
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * 모델이 짠 JavaScript 를 샌드박스에서 돌린다. 스크립트는 `duit.<camelCase>(인자)` 로 읽기 도구만 부를 수 있고,
@@ -31,7 +32,7 @@ class RunScriptTool(
     private val objectMapper: ObjectMapper,
     private val properties: AssistantProperties,
 ) : AssistantTool {
-    override val name = "run_script"
+    override val name = NAME
     override val description =
         "JavaScript 함수 본문을 실행해 여러 번의 조회를 모으고 세고 정렬·비교한다. duit.searchJobs({...}) 처럼 읽기 도구를 부를 수 있다. " +
             "return 한 값이 결과로 돌아온다. 한 번의 도구 호출로 충분하면 쓰지 않는다."
@@ -53,6 +54,7 @@ class RunScriptTool(
         val registry = registryProvider.getObject()
         val functions = registry.readOnlyNames.associateBy(::camelCase)
         val refs: MutableSet<EntityRef> = Collections.synchronizedSet(LinkedHashSet())
+        val fromDuties = AtomicBoolean()
         val scriptContext = ToolContext(context.scope, context.turnId, context.now, ToolTurnOutput.NONE, viaScript = true)
 
         // 스크립트 스레드에서 불린다. registry.execute 가 그 스레드에서 사용자 범위를 다시 세운다
@@ -64,6 +66,7 @@ class RunScriptTool(
                 throw ScriptHostException(runCatching { objectMapper.readTree(execution.content).path("error").asText() }.getOrNull() ?: "실패했어요")
             }
             refs.addAll(execution.refs)
+            if (execution.fromDuties) fromDuties.set(true)
             execution.content
         }
         val limits = ScriptLimits(
@@ -87,7 +90,7 @@ class RunScriptTool(
         }
         if (outcome.logs.isNotEmpty()) data.put("logs", outcome.logs)
         data.put("toolCalls", outcome.hostCalls)
-        return ToolOutput(data, refs.toSet())
+        return ToolOutput(data, refs.toSet(), fromDuties.get())
     }
 
     private fun now(context: ToolContext): String = objectMapper.writeValueAsString(
@@ -99,6 +102,7 @@ class RunScriptTool(
     )
 
     companion object {
+        const val NAME = "run_script"
         private const val NOW = "now"
         private const val PURPOSE_MAX = 40
         private const val MAX_CODE = 12_000

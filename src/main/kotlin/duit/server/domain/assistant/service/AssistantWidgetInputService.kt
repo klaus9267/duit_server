@@ -122,6 +122,13 @@ class AssistantWidgetInputService(
         return WidgetNote(body.takeIf { it.isNotEmpty() }?.let { NOTE_HEADER + it }, reported)
     }
 
+    /** 한 답의 위젯들에 넣은 값을 글로 */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun noteOf(userId: Long, view: TurnPartsView): String? {
+        val rows = transactionTemplate.execute { repository.findRowsForTurns(userId, listOf(view.id)) }.orEmpty()
+        return rows.mapNotNull { describe(userId, view, it.widgetId, it.inputsJson, it.id) }.joinToString("\n").takeIf(String::isNotEmpty)
+    }
+
     private fun describe(userId: Long, view: TurnPartsView, widgetId: String, inputsJson: String, inputId: Long): String? {
         val widget = widgetsOf(userId, view)[widgetId] ?: return null
         return try {

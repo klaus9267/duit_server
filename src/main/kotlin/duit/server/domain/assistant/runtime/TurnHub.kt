@@ -41,13 +41,19 @@ class TurnHub(
 
     fun running(): Collection<TurnChannel> = channels.values.filterNot { it.isFinished }
 
+    /** 저장된 답을 고치거나 지웠다. 다시 붙는 앱이 고치기 전의 조각을 받지 않게 끝난 채널을 버린다 */
+    fun forget(userId: Long, turnId: Long? = null) {
+        channels.values.removeIf { it.userId == userId && it.isFinished && (turnId == null || it.turnId == turnId) }
+    }
+
     private fun tick() {
         val retentionNanos = properties.run.replayRetention.toNanos()
         val now = System.nanoTime()
         channels.values.forEach { channel ->
             try {
                 if (channel.isFinished) {
-                    if (now - channel.finishedAtNanos > retentionNanos) channels.remove(channel.turnId)
+                    // 멈춰 둔 질문에 이어서 답하면 같은 번호에 새 채널이 들어선다. 그것을 지우지 않게 이 채널일 때만 뺀다
+                    if (now - channel.finishedAtNanos > retentionNanos) channels.remove(channel.turnId, channel)
                     return@forEach
                 }
                 channel.heartbeat()

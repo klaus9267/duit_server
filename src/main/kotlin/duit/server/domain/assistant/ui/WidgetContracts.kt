@@ -66,6 +66,15 @@ enum class ServerActionType {
 
     /** 알림 구독 끊기 (params.subscriptionId) */
     UNSUBSCRIBE,
+
+    /** 비서가 근무표를 읽어도 된다. 모델은 만들 수 없고 get_my_duties 가 물을 때만 만든다 */
+    DUTY_ACCESS_ALLOW,
+
+    /** 읽지 말라고 했다 */
+    DUTY_ACCESS_DECLINE;
+
+    /** 누르면 멈춰 둔 질문에 이어서 답할 수 있다 */
+    val resendsQuestion: Boolean get() = this == DUTY_ACCESS_ALLOW
 }
 
 data class ServerActionSpec(

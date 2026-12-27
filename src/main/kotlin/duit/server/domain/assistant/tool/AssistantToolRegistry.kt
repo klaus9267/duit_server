@@ -57,7 +57,7 @@ class AssistantToolRegistry(
             val output = context.scope.run { tool.execute(args, context) }
             // 스크립트는 결과를 JSON 으로 읽어야 하니 자르지 않는다 (스크립트의 최종 결과가 다시 잘린다)
             val content = if (context.viaScript) objectMapper.writeValueAsString(output.data) else fit(output.data)
-            ToolExecution(name, content, isError = false, refs = output.refs, elapsedMillis = elapsed(started))
+            ToolExecution(name, content, isError = false, refs = output.refs, fromDuties = output.fromDuties, elapsedMillis = elapsed(started))
         } catch (e: ToolFailure) {
             failure(name, e.message ?: "실패", started)
         } catch (e: IllegalArgumentException) {
@@ -133,6 +133,7 @@ class AssistantToolRegistry(
             "search_events", "get_event", "list_event_types",
             "search_volunteers", "get_volunteer",
             "get_my_bookmarks", "update_bookmarks", "get_my_subscriptions", "subscribe", "unsubscribe", "get_my_calendar",
+            "get_my_duties",
             "remember", "forget", "search_conversation",
             "render_widget", "run_script",
             "decline_answer",
@@ -147,4 +148,6 @@ data class ToolExecution(
     val isError: Boolean,
     val refs: Set<EntityRef>,
     val elapsedMillis: Long,
+    /** [ToolOutput.fromDuties] */
+    val fromDuties: Boolean = false,
 )
