@@ -116,8 +116,9 @@ tasks.named('test') {
     systemProperty 'user.timezone', 'Asia/Seoul'
     // AssistantDeployConfigTest 가 운영 compose 파일을 읽는다. 입력으로 적어야 compose 만 바뀌어도 테스트가 다시 돈다
     inputs.file('docker/docker-compose.yml')
-    // 설정이 다른 스프링 컨텍스트(테스트 컨테이너 MySQL, AI 비서 등)가 캐시에 여럿 남는다. 기본 512MB 로는 큰 업로드 테스트에서 힙이 모자란다
-    maxHeapSize = '1g'
+    // 설정이 다른 스프링 컨텍스트(테스트 컨테이너 MySQL, AI 비서 등)가 JVM 마다 캐시에 여럿 남는다. 하나가 다 안으면 힙이 모자라 멈추므로 둘로 나눈다
+    maxParallelForks = 2
+    maxHeapSize = '2g'
     // 스크립트 엔진(QuickJS→WASM→JVM 바이트코드)은 거대한 생성 코드라 계측을 붙이면 수십 배 느려져 시간 제한 테스트가 깨진다
     jacoco {
         excludes = ['io.roastedroot.*', 'run.endive.*']
