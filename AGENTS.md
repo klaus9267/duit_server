@@ -193,7 +193,7 @@ The test `application.yml` shadows the main `application.yml` on the classpath, 
 | `rules/domain-glossary.md` | 도메인 용어, 상태 흐름, 비즈니스 규칙 | 비즈니스 로직 작업 시 |
 | `rules/anti-patterns.md` | 발견된 문제점, 기술 부채 목록, 개선 필요 사항 | 리팩토링/코드리뷰 시 |
 | `rules/assistant.md` | AI 비서 구조·격리·컨텍스트 창·비용 한도·클라이언트 계약(SSE·위젯) | AI 비서(`domain.assistant`) 작업 시 |
-| `rules/duty-space.md` | 근무 공간: 기기끼리 맞추는 규칙, 근무표·공휴일·잠근 일지, 앱과의 약속, 서버가 받지 않는 값 | 근무 공간(`domain.sync`, `domain.duty`, `domain.diary`) 작업 시 |
+| `rules/duty-space.md` | 근무 공간: 기기끼리 맞추는 규칙, 근무표·공휴일·잠근 일지·캘린더 구독 주소, 서버가 멈췄을 때, 앱과의 약속, 서버가 받지 않는 값 | 근무 공간(`domain.sync`, `domain.duty`, `domain.diary`, `domain.calendarfeed`) 작업 시 |
 | `rules/friends.md` | 친구: 보여 주는 것, 친구가 되는 길, 앱 없이 보는 링크, 약속, 신고, 기본 근무 종류 | 친구(`domain.friend`, `domain.meetup`, `domain.profile`) 작업 시 |
 | `rules/plus.md` | 듀잇 플러스: 플랜 숫자, 구독 등록과 복원, 스토어에 묻는 규칙, 스토어마다 켜는 순서 | 듀잇 플러스(`domain.plus`)나 플랜에 따라 달라지는 기능 작업 시 |
 | `rules/wake.md` | 알람: 폰이 알람을 맡기는 때, 일어났다고 답하기, 깨워 줄 사람, 같이 일어나기, 새벽에 보내는 알림 | 알람(`domain.wake`) 작업 시 |

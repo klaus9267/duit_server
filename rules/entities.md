@@ -143,6 +143,7 @@ class Event(...) {
 | JobApplication | job_applications | X (바꾼 시각은 `SyncStamp`) | isBehind(), follow() | `SyncedRow` 상속. PK(user_id, job_posting_id). 지원 일정 (V35). 내용은 `JobApplicationDetail`. 공고를 내려도 회원의 기록은 남아야 하므로 `job_posting_id` 에 외래키가 없다. `posting_*` = 공고에 적혀 있던 날짜, 서버만 쓴다. 규칙은 `duty-space.md` "지원 일정" |
 | PrivateImage | private_images | X | 없음 | ManyToOne(User, `ON DELETE CASCADE`, PK 의 일부). PK(user_id, image_hash) = 내용의 SHA-256. webp 를 `MEDIUMBLOB` 으로 둔다 (V30). 저장은 `PrivateImageRepository.upsert` 만 쓴다. 어느 `sync_documents.image_hash` 도 가리키지 않으면 마지막으로 쓴 때(`last_used_at`)부터 7일 뒤에 지운다 |
 | DutyLink | duty_links | X | 없음 | OneToOne(User, `ON DELETE CASCADE`, PK 공유). 앱 없이 내 근무를 보는 링크 (V31). 한 사람에 하나이고, 닫으면 행을 지워 옛 주소가 다시 열리지 않는다 |
+| CalendarFeed | calendar_feeds | X | changeContent() | OneToOne(User, `ON DELETE CASCADE`, PK 공유). 캘린더 앱에 넣어 두는 구독 주소와 넣을 것 (V40). 한 사람에 하나이고, 닫으면 행을 지운다. 넣을 것(`content`)이 달라지면 주소도 바뀐다 |
 | PublicProfile | public_profiles | X | 없음 | OneToOne(User, `ON DELETE CASCADE`, PK 공유). 친구와 병동 사람에게 보이는 이름 (V31). null 이면 닉네임. 사람과 사람 사이를 바꾸는 요청을 한 줄로 세우는 잠금이기도 하다 (`PeopleTransaction`) |
 | Friendship | friendships | X (`created_at` 직접 지정) | 없음 | ManyToOne(User `user`, User `friend`, 둘 다 `ON DELETE CASCADE`). 친구 한 쌍이 두 행이다 (V31). `shares`(`DutySharing`) = `user` 가 `friend` 에게 보여 주는 것. 앱은 이 행의 id 로 친구를 가리킨다 |
 | FriendGroup, FriendGroupMember | friend_groups, friend_group_members | X | 없음 | 친구 그룹과 거기 넣은 친구. 구성원은 `friendships` 를 가리키므로 친구를 끊으면 함께 지워진다. `gathering_id` 가 같으면 방에서 함께 친구가 된 모임이다 (외래키 없음, 처음 만난 방의 id) |
@@ -319,6 +320,8 @@ class Event(...) {
 |------|---|-------|
 | DevicePlatform | IPHONE, IPAD, ANDROID_PHONE, ANDROID_TABLET, WEB | LoginDevice.platform |
 | DutyKind | DAY, EVENING, NIGHT, EDUCATION, OFF, LEAVE, CALL, UNKNOWN | DutyType.kind |
+| CalendarFeedContent | DUTY, DEADLINE | CalendarFeed.content |
+| DutyNameStyle | NAME, LETTER, HOURS | CalendarFeed.nameStyle. 캘린더에 나이트, N, 23–07 가운데 어느 것으로 적는지 |
 | FriendLinkKind | QR, ONE, MANY, DAYS_OFF_ONE, DAYS_OFF_MANY | FriendLink.kind. 바로 친구가 되는 시간과 열려 있는 시간을 함께 갖는다 |
 | FriendRoomStatus | OPEN, COMPLETED, CLOSED | 저장하지 않고 FriendRoom.status() 로 계산 |
 | MeetupAnswer | YES, NO | MeetupGuest.answer (아직 답하지 않았으면 null) |

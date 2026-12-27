@@ -45,6 +45,7 @@ api/v{version}/{resource}
 | UserBlockController | `api/v1/user-blocks` | v1 | 3 | 전부 |
 | MeetupController | `api/v1/meetups` | v1 | 4 | 전부 |
 | DutyLinkController | `api/v1/duty-link` | v1 | 4 | `open` 만 공개 |
+| CalendarFeedController | `api/v1/calendar-feed` | v1 | 4 | `{token}/duit.ics` 만 공개 |
 | UserReportController | `api/v1/user-reports` | v1 | 1 | 전부 |
 | AdminUserReportController | `api/v1/admin/user-reports` | v1 | 2 | 관리자 전용 |
 | WardController | `api/v1/wards` | v1 | 7 | 전부 (`find` 와 `open` 의 보기만 공개) |
@@ -191,6 +192,9 @@ fun publicEndpoint() = ...
 ### 알람 (`/api/v1/wake`, 2026-12-27~)
 - 폰이 앞으로 울릴 알람을 맡기고, 답이 없으면 서버가 태블릿을 울리거나 깨워 주기로 한 사람에게 알린다. 알람을 맡기는 것은 폰의 기기별 로그인 토큰만 된다 (아니면 409, 폰이 아니면 400)
 - 거절과 차단은 부탁한 사람에게 드러나지 않는다. 맡기는 때, 깨워 줄 사람, 같이 일어나기, 새벽에 보내는 푸시의 약속은 `rules/wake.md`
+
+### 캘린더 구독 주소 (`/api/v1/calendar-feed`, 2026-12-27~)
+- `GET /calendar-feed/{token}/duit.ics` 는 앱이 아니라 캘린더 앱이 부른다. 로그인 없이 iCalendar 글(`text/calendar`)을 준다. 닫은 주소는 404 다. 들어가는 것과 앱이 부르는 때는 `rules/duty-space.md`
 
 ### 화면에 뜨지 않는 푸시 (`SilentPushSender`, 2026-12-26~)
 - data 의 `type` 만 보낸다 (`SilentPushType`: `device_signed_out` 로그아웃됨, `sync` 다른 기기에서 바뀐 것이 있음, `diary_locked` 일지가 잠김, `awake` 다른 기기에서 일어났다고 답함). 폰이 절전 중이거나 앱을 강제로 껐으면 늦게 오거나 오지 않으므로, 앱이 켜질 때 스스로 확인하는 것을 앞당기는 데에만 쓴다. 꺼져 있던 폰에는 종류마다 마지막 하나만 간다
