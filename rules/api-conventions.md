@@ -68,6 +68,9 @@ api/v{version}/{resource}
 | PlusController | `api/v1/plus` | v1 | 3 | `plans` 만 공개 |
 | StoreNotificationController | `api/v1/webhooks/app-store`, `/google-play` | v1 | 2 | 없음 (공개, 앱은 부르지 않는다) |
 | AdminPlusController | `api/v1/admin/plus` | v1 | 3 | 관리자 전용 |
+| WakeAlarmController | `api/v1/wake/alarms`, `/awake` | v1 | 3 | 전부 |
+| WakeHelperController | `api/v1/wake/helper`, `/requests` | v1 | 6 | 전부 |
+| WakeMateController | `api/v1/wake/mates` | v1 | 2 | 전부 |
 
 ---
 
@@ -185,8 +188,12 @@ fun publicEndpoint() = ...
 - 플랜 숫자, 산 구독 등록, 복원, 스토어마다 켜는 법은 `rules/plus.md`
 - 스토어의 알림(`/api/v1/webhooks/app-store`, `/google-play`)은 서명을 따지지 않고 언제나 204 로 답한다. 알림에서는 어느 구독인지만 읽고 스토어에 다시 묻기 때문이다. 본문은 64KB 까지
 
+### 알람 (`/api/v1/wake`, 2026-12-27~)
+- 폰이 앞으로 울릴 알람을 맡기고, 답이 없으면 서버가 태블릿을 울리거나 깨워 주기로 한 사람에게 알린다. 알람을 맡기는 것은 폰의 기기별 로그인 토큰만 된다 (아니면 409, 폰이 아니면 400)
+- 거절과 차단은 부탁한 사람에게 드러나지 않는다. 맡기는 때, 깨워 줄 사람, 같이 일어나기, 새벽에 보내는 푸시의 약속은 `rules/wake.md`
+
 ### 화면에 뜨지 않는 푸시 (`SilentPushSender`, 2026-12-26~)
-- data 의 `type` 만 보낸다 (`SilentPushType`: `device_signed_out` 로그아웃됨, `sync` 다른 기기에서 바뀐 것이 있음, `diary_locked` 일지가 잠김). 폰이 절전 중이거나 앱을 강제로 껐으면 늦게 오거나 오지 않으므로, 앱이 켜질 때 스스로 확인하는 것을 앞당기는 데에만 쓴다. 꺼져 있던 폰에는 종류마다 마지막 하나만 간다
+- data 의 `type` 만 보낸다 (`SilentPushType`: `device_signed_out` 로그아웃됨, `sync` 다른 기기에서 바뀐 것이 있음, `diary_locked` 일지가 잠김, `awake` 다른 기기에서 일어났다고 답함). 폰이 절전 중이거나 앱을 강제로 껐으면 늦게 오거나 오지 않으므로, 앱이 켜질 때 스스로 확인하는 것을 앞당기는 데에만 쓴다. 꺼져 있던 폰에는 종류마다 마지막 하나만 간다
 - 기기별로 로그인하는 앱의 토큰(`user_device_tokens.login_device_id`)에만 보낸다. 배포된 앱은 이 종류를 모른다
 
 ### 관리자 로그인 (2단계 인증)
@@ -607,8 +614,10 @@ fun createEvent(
 - 지원한 곳의 푸시는 묶지 않고 곳마다 한 건이다. `link` 는 `/job-applications/{공고 ID}`. 수험번호는 폰에만 있으므로 **폰이 글 뒤에 `· 수험번호 …` 를 붙여 띄운다** (`SubscriptionPush.completedByApp`, `FCMService.sendAlarmsToComplete`)
   - iOS: `mutable-content` 가 켜진 알림이다. 알림 확장이 글을 고치고, 고치지 못하면 보낸 글이 그대로 뜬다
   - 안드로이드: `notification` 없이 `data` 만 간다. 앱이 `data.title`·`data.body` 로 **직접 띄우지 않으면 아무것도 보이지 않는다**. 그래서 기기별 로그인(`POST /api/v2/auth/social`)을 한 기기에만 이렇게 보내고, 배포된 앱에는 보통 알림으로 보낸다. 기기별로 로그인하는 앱은 이 처리를 함께 넣어야 한다
+  - 새벽에 답이 없다고 알리는 푸시, 태블릿을 울리는 푸시, 같이 일어나는 사람이 깨우는 푸시도 이렇게 간다 (`wake.md` "알림")
+- 시간에 민감한 푸시(`SubscriptionPush.timeSensitiveFor`): 정한 시간 안에 닿지 못하면 버린다. iOS 는 `interruption-level: time-sensitive` 라 방해 금지 중에도 뜬다 (앱에 그 권한이 있어야 한다). 새벽에 바로 알아야 하는 알람에만 쓴다
 - 글 알람: 행사·공고·봉사를 가리키지 않는 알림은 `MessageAlarmService.send(messages, urgent)` 로 보낸다. 부르는 쪽 트랜잭션과 함께 커밋되고 푸시는 커밋 뒤에 나간다. 푸시를 끈 사용자는 알림함에만 남고, 조용한 시간이면 아침으로 미룬다 (`urgent` 는 바로 보낸다). 푸시 데이터는 `type`·`link`·`alarmId` + 받은 `data` 인데, 아침으로 미룬 푸시에는 `data` 가 없으므로 화면을 여는 데 필요한 값은 `link` 에 담는다
-- 이전 이미지(V26 전)로 되돌릴 때: 이전 서버는 새 종류의 알람을 읽지 못해 그런 알람을 받은 사용자의 알림함이 열리지 않는다. 전환하기 전에 한 번, 전환 직후에 한 번 더 지운다: `DELETE FROM alarms WHERE type IN ('JOB_RECRUITMENT_END', 'JOB_RECRUITMENT_START', 'JOB_CHANGED', 'EVENT_CHANGED', 'FRIEND_REQUEST', 'FRIEND_ADDED', 'MEETUP_INVITED', 'MEETUP_SETTLED', 'MEETUP_CANCELLED', 'MEETUP_ANSWERED', 'USER_REPORT_RESULT', 'WARD_JOIN_REQUEST', 'WARD_JOINED', 'WARD_ROSTER', 'WARD_OWNER', 'JOB_DOCUMENT_RESULT', 'JOB_INTERVIEW', 'JOB_FINAL_RESULT', 'JOB_APPLICATION_CHANGED')`. 새 종류를 더하면 여기에도 더한다
+- 이전 이미지(V26 전)로 되돌릴 때: 이전 서버는 새 종류의 알람을 읽지 못해 그런 알람을 받은 사용자의 알림함이 열리지 않는다. 전환하기 전에 한 번, 전환 직후에 한 번 더 지운다: `DELETE FROM alarms WHERE type IN ('JOB_RECRUITMENT_END', 'JOB_RECRUITMENT_START', 'JOB_CHANGED', 'EVENT_CHANGED', 'FRIEND_REQUEST', 'FRIEND_ADDED', 'MEETUP_INVITED', 'MEETUP_SETTLED', 'MEETUP_CANCELLED', 'MEETUP_ANSWERED', 'USER_REPORT_RESULT', 'WARD_JOIN_REQUEST', 'WARD_JOINED', 'WARD_ROSTER', 'WARD_OWNER', 'JOB_DOCUMENT_RESULT', 'JOB_INTERVIEW', 'JOB_FINAL_RESULT', 'JOB_APPLICATION_CHANGED', 'WAKE_HELP_REQUEST', 'WAKE_HELP_ACCEPTED', 'WAKE_HELP_ENDED', 'WAKE_NO_ANSWER', 'WAKE_ANSWERED', 'WAKE_ALARM_UNCONFIRMED')`. 새 종류를 더하면 여기에도 더한다
 
 ### 채용공고 목록 위치 조건
 - `GET /api/v1/job-postings` 의 선택 파라미터: `latitude`·`longitude`(기준 위치, 함께 보냄), `radiusKm`(0.1~100, 기준 위치 필요), `field=DISTANCE`(가까운 순, 기준 위치 필요). 위경도는 한국 범위(위도 32.0~39.5, 경도 123.5~132.5) 밖이면 400. 개수 API 도 같은 위치 조건을 받고, 로그인한 사용자면 목록과 같은 목적(`JOB_POSTING_SEARCH`)으로 이용사실을 남긴다
