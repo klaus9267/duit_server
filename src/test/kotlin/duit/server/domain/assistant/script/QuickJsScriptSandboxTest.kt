@@ -194,7 +194,8 @@ class QuickJsScriptSandboxTest {
 
         @Test
         fun `로그가 상한을 넘으면 자르고 표시를 붙인다`() {
-            val limits = ScriptLimits(maxLogChars = 200)
+            // 줄 10만 개를 찍는다. 느린 CI 기계에서 기본 3초를 넘기도 해서 넉넉히 준다
+            val limits = ScriptLimits(timeout = Duration.ofSeconds(10), maxLogChars = 200)
 
             val many = run(
                 "for (let i = 0; i < 100000; i++) console.log('line ' + i + ' ' + 'x'.repeat(50)); return 'ok';",

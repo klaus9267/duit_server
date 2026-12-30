@@ -1,6 +1,5 @@
 package duit.server.domain.friend.dto
 
-import duit.server.domain.duty.dto.SharedDutyResponse
 import duit.server.domain.friend.entity.FriendLinkKind
 import io.swagger.v3.oas.annotations.media.Schema
 
@@ -16,7 +15,4 @@ data class FriendLinkPreviewResponse(
 
     @field:Schema(description = "로그인한 사람이 만든 링크인지")
     val mine: Boolean,
-
-    @field:Schema(description = "오늘부터 7일의 근무와 쉬는 날. QR 과 쉬는 날 링크면 비어 있다")
-    val duties: List<SharedDutyResponse>,
 )

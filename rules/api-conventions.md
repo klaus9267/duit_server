@@ -248,7 +248,7 @@ fun publicEndpoint() = ...
 - 로그아웃 시 현재 기기 토큰 제거는 `DELETE /api/v1/users/device/{token}`로 처리한다
 - 삭제 엔드포인트는 토큰이 이미 없어도 `204 NO_CONTENT`로 idempotent 하게 처리한다
 - 디바이스 토큰은 path variable로 전달되므로, 서버/프록시 접근 로그 노출 여부를 운영에서 점검해야 한다
-  - cloudflared 가 syslog 에 남기는 요청 줄(`dest=…/users/device/{token}`)은 promtail 이 Loki 에 넣기 전에 `***` 로 바꾼다 (`docker/monitoring/promtail.yml`). 서버 로그에는 토큰을 쓰지 않는다 (FCM 실패 로그는 순번만)
+  - cloudflared 가 syslog 에 남기는 요청 줄(`dest=…/users/device/{token}`)은 promtail 이 Loki 에 넣기 전에 `***` 로 바꾼다 (`docker/monitoring/promtail.yml`). 받은 링크(`…/open/{token}`)와 캘린더 구독 주소의 token 도 같다. 서버 로그에는 토큰을 쓰지 않는다 (FCM 실패 로그는 순번만)
 
 ### 회원 탈퇴 (`DELETE /api/v1/users`, 2026-12-25~)
 - 회원이 가진 행을 모두 지운다. 구독·채용공고 북마크·회사 북마크는 `UserService.withdraw`, 행사 북마크·알림·기기 토큰·관리자 행은 `User` cascade, 나머지는 외래키 `ON DELETE CASCADE` 가 맡는다
