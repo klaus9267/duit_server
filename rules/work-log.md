@@ -35,6 +35,7 @@
 ### 검증
 - 친구 기능(`duit.server.domain.friend.*`, MySQL 포함)과 `DutyLinkIntegrationTest`: 93개 통과, 실패 0. 전체 테스트는 돌리지 않았다
 - promtail 3.6.8 에 cloudflared 모양의 줄을 넣어 봤다: token 이 있는 일곱 주소는 `***` 로 바뀌고 `/events/811`, `/friend-links/12` 는 그대로다. `-check-syntax` 통과
+- 릴리스 PR 의 CI 에서 `QuickJsScriptSandboxTest` 의 "로그가 상한을 넘으면…" 이 스크립트 제한 3초를 넘겨 실패했다. 그 전에는 0.9~1.5초였고, 이번 CI 는 전체가 10분에서 14분으로 느렸다. CPU 를 붐비게 해 재현했다. 로그 자르기를 보는 시험이라 제한을 다른 시험처럼 10초로 늘렸다. 운영의 3초 제한은 그대로다
 
 ### 남은 일
 - `docker/monitoring/*` 은 CD 가 보내지 않는다. 서버의 `monitoring/promtail.yml` 을 맞추고 promtail 만 다시 시작한다
