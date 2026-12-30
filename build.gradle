@@ -92,6 +92,8 @@ kotlin {
     compilerOptions {
         freeCompilerArgs.addAll '-Xjsr305=strict'
     }
+    // 정하지 않으면 Gradle 의 기본 힙(512MB)을 따라가는데, 전체를 새로 컴파일하기에는 모자라다. CI 와 배포 이미지 빌드가 늘 새로 컴파일한다
+    kotlinDaemonJvmArgs = ['-Xmx2g']
 }
 
 allOpen {
