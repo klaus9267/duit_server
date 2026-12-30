@@ -108,8 +108,7 @@ class FriendLinkIntegrationTest : CommittedIntegrationTestSupport() {
     }
 
     @Test
-    fun `로그인하지 않아도 누가 보냈는지와 앞으로 7일의 근무가 보인다`() {
-        createDuties(me, today.minusDays(1) to "E", today to "D", today.plusDays(6) to "sk", today.plusDays(7) to "D")
+    fun `로그인하지 않아도 누가 보냈는지 보인다`() {
         val token = createLink("ONE").token()
 
         val preview = open(token, null).andExpect(status().isOk).json()
@@ -117,17 +116,19 @@ class FriendLinkIntegrationTest : CommittedIntegrationTestSupport() {
         assertThat(preview["ownerName"].textValue()).isEqualTo("강채린")
         assertThat(preview["instant"].booleanValue()).isTrue()
         assertThat(preview["mine"].booleanValue()).isFalse()
-        assertThat(preview["duties"].map { it["kind"].textValue() to it["dates"].map(JsonNode::textValue) })
-            .containsExactly("DAY" to listOf("$today"), "LEAVE" to listOf("${today.plusDays(6)}"))
-        assertThat(preview["duties"].last()["name"].isNull).isTrue()
         assertThat(open(token, me).json()["mine"].booleanValue()).isTrue()
     }
 
-    @Test
-    fun `QR 에는 근무가 딸려 나가지 않는다`() {
-        createDuties(me, today to "D")
+    @ParameterizedTest
+    @EnumSource(FriendLinkKind::class)
+    fun `링크를 열어 보는 것만으로는 근무가 나가지 않는다`(kind: FriendLinkKind) {
+        createDuties(me, today to "D", today.plusDays(1) to "O")
+        val token = createLink(kind.name).token()
 
-        assertThat(open(createLink("QR").token(), sua).json()["duties"]).isEmpty()
+        listOf(null, sua).forEach { viewer ->
+            assertThat(open(token, viewer).andExpect(status().isOk).json().fieldNames().asSequence().toList())
+                .containsExactlyInAnyOrder("ownerName", "kind", "instant", "mine")
+        }
     }
 
     @Test
@@ -193,7 +194,7 @@ class FriendLinkIntegrationTest : CommittedIntegrationTestSupport() {
     fun `한 사람에게 보낸 쉬는 날은 처음 연 브라우저에서만 다시 열린다`() {
         val token = createLink("DAYS_OFF_ONE").token()
         // 메신저가 링크를 미리 읽어도 닫히지 않는다
-        assertThat(open(token, null).andExpect(status().isOk).json()["duties"]).isEmpty()
+        open(token, null).andExpect(status().isOk)
 
         repeat(2) { openDaysOff(token, "first-browser-0001").andExpect(status().isOk) }
         openDaysOff(token, "second-browser-001").andExpect(status().isNotFound)

@@ -3,7 +3,6 @@ package duit.server.domain.friend.service
 import duit.server.application.security.SecurityUtil
 import duit.server.domain.common.link.RandomTokens
 import duit.server.domain.common.link.WebLinks
-import duit.server.domain.duty.dto.SharedDutyResponse
 import duit.server.domain.duty.entity.DutySharing
 import duit.server.domain.duty.service.DutyAccess
 import duit.server.domain.duty.service.SharedDuties
@@ -76,7 +75,7 @@ class FriendLinkService(
         peopleTransaction.run(listOf(userId)) { friendLinkRepository.findByOwner(userId, linkId)?.close(now) ?: Unit }
     }
 
-    /** 링크를 열어 본다. 로그인하지 않아도 된다 */
+    /** 링크를 열어 본다. 로그인하지 않아도 되고 주소는 남에게 전해질 수 있어, 근무는 주지 않는다 */
     fun preview(token: String, now: LocalDateTime = LocalDateTime.now()): FriendLinkPreviewResponse {
         val link = friendLinkRepository.findByToken(token)?.takeIf { it.isOpen(now) } ?: throw closedLink()
         val ownerId = link.user.id!!
@@ -88,10 +87,6 @@ class FriendLinkService(
             kind = link.kind,
             instant = link.isInstant(now),
             mine = viewerId == ownerId,
-            duties = when (link.kind) {
-                FriendLinkKind.ONE, FriendLinkKind.MANY -> comingDuties(ownerId, now.toLocalDate())
-                else -> emptyList()
-            },
         )
     }
 
@@ -136,10 +131,6 @@ class FriendLinkService(
         }
     }
 
-    /** 보내기 전에 주인이 본 그대로: 오늘부터 7일의 근무와 쉬는 날 */
-    private fun comingDuties(ownerId: Long, today: LocalDate): List<SharedDutyResponse> =
-        SharedDutyResponse.listOf(read(ownerId, DutySharing(), today, today.plusDays(PREVIEW_DAYS - 1)))
-
     private fun read(ownerId: Long, shares: DutySharing, from: LocalDate, to: LocalDate): SharedDuties =
         sharedDutyReader.read(listOf(DutyAccess(ownerId, shares)), from, to).getValue(ownerId)
 
@@ -167,7 +158,6 @@ class FriendLinkService(
 
     companion object {
         const val MAX_OPEN_LINKS = 50
-        const val PREVIEW_DAYS = 7L
         const val DAYS_OFF_DAYS = 14L
 
         /** 남에게 보내는 링크. QR 은 화면에만 뜨므로 목록에 넣지 않는다 */
