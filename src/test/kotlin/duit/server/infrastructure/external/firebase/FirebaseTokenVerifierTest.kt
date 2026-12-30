@@ -55,7 +55,6 @@ class FirebaseTokenVerifierTest {
             val result = firebaseTokenVerifier.verifyIdToken(token)
 
             assertEquals("user-uid-123", result.uid)
-            assertEquals("test@example.com", result.email)
             assertEquals("Test User", result.name)
             assertTrue(result.claims.containsKey("firebase"))
         }
@@ -104,9 +103,9 @@ class FirebaseTokenVerifierTest {
         }
 
         @Test
-        @DisplayName("email, name claim 없는 토큰 → null 반환으로 NPE 없음")
+        @DisplayName("name claim 없는 토큰 → null 반환으로 NPE 없음")
         fun missingOptionalClaimsReturnsNull() {
-            val token = "no-email-name-token"
+            val token = "no-name-token"
             val now = Instant.now()
             val mockJwt = Jwt.withTokenValue(token)
                 .header("alg", "RS256")
@@ -119,7 +118,6 @@ class FirebaseTokenVerifierTest {
             val result = firebaseTokenVerifier.verifyIdToken(token)
 
             assertEquals("user-uid-456", result.uid)
-            assertNull(result.email)
             assertNull(result.name)
         }
     }

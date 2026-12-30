@@ -59,7 +59,7 @@ src/main/kotlin/duit/server/
 │   ├── scheduler/              # Cron jobs (EventStatus, EventAlarm)
 │   └── common/                 # ErrorCode enum, RequireAuth annotation
 ├── infrastructure/             # External integrations
-│   └── external/               # Discord webhooks, Firebase, file storage
+│   └── external/               # Discord webhooks, Firebase, app stores, file storage
 └── ServerApplication.kt
 ```
 
@@ -153,6 +153,8 @@ The test `application.yml` shadows the main `application.yml` on the classpath, 
 - **Per-request connection behavior** (connection acquisition, commits, pool exhaustion) is invisible inside the test transaction: use `@Transactional(propagation = NOT_SUPPORTED)`, commit fixtures with `TransactionTemplate`, delete them in `@AfterEach`, and count driver calls with `JdbcCallCounterConfig` (see `ConnectionHandlingIntegrationTest`).
 - **Real MySQL tests** (Flyway migrations, `src/test/kotlin/duit/server/migration`): Testcontainers with `@RequiresDocker` + `@Testcontainers`, not `@Testcontainers(disabledWithoutDocker = true)`. Without Docker they are skipped locally but fail in CI (`CI=true`), so they cannot silently stop running there. Migration tests that baseline at an old version should pin `target(...)` so later migrations do not need tables the test never created.
 - **Unit tests**: `@SpringBootTest` + `@ActiveProfiles("test")` with MockK for dependencies.
+- **Two JVMs**: `./gradlew test` splits the test classes over two JVMs (`maxParallelForks` in `build.gradle`), so do not use a fixed port, or a fixed file name outside a temp directory made by the test.
+- **Spring contexts**: every new combination of `@MockkBean`, `@Import`, `@TestPropertySource` or `@DynamicPropertySource` starts another context that stays in memory until the JVM ends. Reuse an existing combination when it fits. Each context has its own H2 database, so closing one does not touch the others. If the full run stops with `OutOfMemoryError`, count the contexts first (`HikariPool-N - Start completed` in the test output) and lower `spring.test.context.cache.maxSize`.
 - **Test naming**: Backtick method names preferred: `` fun `행사 목록 조회 성공`() ``. camelCase also used.
 - **Organization**: `@Nested` inner classes with `@DisplayName` for grouping.
 - **Setup**: `@BeforeEach` with `EntityManager.persist()` + `flush()` + `clear()`.
@@ -193,4 +195,9 @@ The test `application.yml` shadows the main `application.yml` on the classpath, 
 | `rules/domain-glossary.md` | 도메인 용어, 상태 흐름, 비즈니스 규칙 | 비즈니스 로직 작업 시 |
 | `rules/anti-patterns.md` | 발견된 문제점, 기술 부채 목록, 개선 필요 사항 | 리팩토링/코드리뷰 시 |
 | `rules/assistant.md` | AI 비서 구조·격리·컨텍스트 창·비용 한도·클라이언트 계약(SSE·위젯) | AI 비서(`domain.assistant`) 작업 시 |
+| `rules/duty-space.md` | 근무 공간: 기기끼리 맞추는 규칙, 근무표·공휴일·잠근 일지·캘린더 구독 주소, 서버가 멈췄을 때, 앱과의 약속, 서버가 받지 않는 값 | 근무 공간(`domain.sync`, `domain.duty`, `domain.diary`, `domain.calendarfeed`) 작업 시 |
+| `rules/friends.md` | 친구: 보여 주는 것, 친구가 되는 길, 앱 없이 보는 링크, 약속, 신고, 기본 근무 종류 | 친구(`domain.friend`, `domain.meetup`, `domain.profile`) 작업 시 |
+| `rules/plus.md` | 듀잇 플러스: 플랜 숫자, 구독 등록과 복원, 스토어에 묻는 규칙, 스토어마다 켜는 순서 | 듀잇 플러스(`domain.plus`)나 플랜에 따라 달라지는 기능 작업 시 |
+| `rules/wake.md` | 알람: 폰이 알람을 맡기는 때, 일어났다고 답하기, 깨워 줄 사람, 같이 일어나기, 새벽에 보내는 알림 | 알람(`domain.wake`) 작업 시 |
+| `rules/ward.md` | 병동: 초대와 들어가기, 근무표 올리기, 사람들의 달력 채우기, 이름을 다루는 법, 이름 열쇠 | 병동(`domain.ward`) 작업 시 |
 | `rules/work-log.md` | 작업 일지, 기술적 결정 기록 | 작업 시작/완료 시 기록 |

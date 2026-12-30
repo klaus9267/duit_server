@@ -121,7 +121,6 @@ class VolunteerFeedMigrationTest : IntegrationTestSupport() {
         val result = notifications.notifyOpenedPrograms(now)
         assertThat(result.alerted).isEqualTo(1)
         assertThat(result.waiting).isEqualTo(2)
-        assertThat(notifications.remindClosingBookmarks(TODAY, now)).isZero()
         assertThat(writer.refreshStatuses(now.plusDays(4))).isEqualTo(1)
         // 방문 간호(2)는 위에서 마감했다. 남은 모집 중 1·3 중 3 이 목록에서 빠졌다
         assertThat(writer.closeMissing(VolunteerSource.V1365, setOf("1"), now).closed).isEqualTo(1)

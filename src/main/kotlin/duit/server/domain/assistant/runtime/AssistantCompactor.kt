@@ -43,6 +43,7 @@ import java.util.concurrent.ConcurrentHashMap
  * - 압축 요청 하나는 [AssistantProperties.Context.compactionChunkTokens] 이하로 나눠 보낸다. 요청 자체가 창을 넘을 일이 없다.
  * - 요약 모델이 실패하면(공급자 장애·예산) 기록에서 뽑은 짧은 요약으로 접는다. 압축은 실패하지 않는다.
  * - 요약과 함께 오래 쓸 사용자 사실을 기억으로 남긴다 (기억이 켜져 있을 때).
+ * - 근무표를 보고 한 답은 요약에도 기억에도 남기지 않는다. 사용자가 읽기를 끄면 남은 것이 없어야 한다.
  * - 접기는 낙관적 갱신이라 서버 두 대가 같이 접어도 한쪽만 반영된다. 한 서버 안에서는 사용자별로 한 번에 하나만 돈다.
  */
 @Component
@@ -194,6 +195,10 @@ class AssistantCompactor(
         if (turn.status != AssistantTurnStatus.COMPLETED) append(", ").append(turn.status.name)
         appendLine(")")
         appendLine("사용자: " + turn.userText.take(USER_TEXT_MAX))
+        if (turn.readsDuties) {
+            append("비서: (근무표를 보고 답했다. 답은 남기지 않는다)")
+            return@buildString
+        }
         toolLines(turn).forEach(::appendLine)
         val answer = TurnParts.plainText(turn.partsJson, objectMapper)
         append("비서: ").append(if (answer.isBlank()) "(답 없음)" else cut(answer, ANSWER_MAX))
@@ -214,7 +219,7 @@ class AssistantCompactor(
         knownMemories: List<AssistantMemory>,
         memoryEnabled: Boolean,
     ): Outcome {
-        if (usageService.availability() !is AssistantUsageService.Availability.Open) {
+        if (usageService.availability(userId) !is AssistantUsageService.Availability.Open) {
             return Outcome(fallbackSummary(previous, transcript), emptyList(), TurnUsage.ZERO, usedModel = false)
         }
         val payload = buildString {

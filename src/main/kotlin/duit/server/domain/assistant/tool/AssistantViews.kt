@@ -54,6 +54,7 @@ object AssistantViews {
             put("company", company.corpNm)
             put("companyRef", EntityRef(EntityKind.COMPANY, company.id).key)
         }
+        job.facilityType?.let { put("facility", it.displayName) }
         job.workRegion?.let { put("region", it.take(80)) }
         job.empTpNm?.let { put("employment", it) }
         salary(job.salTpNm, job.salaryMin)?.let { put("salary", it) }
@@ -67,6 +68,7 @@ object AssistantViews {
 
     fun jobDetail(job: JobPostingResponse, today: LocalDate): ObjectNode = job(job, today).apply {
         put("postedAt", job.postedAt.format(DATE))
+        if (job.postedAtEstimated) put("postedAtEstimated", true)
         text("duties", job.jobCont, LONG_TEXT)
         text("relatedJobs", job.relJobsNm, MEDIUM_TEXT)
         text("education", job.eduNm, MEDIUM_TEXT)

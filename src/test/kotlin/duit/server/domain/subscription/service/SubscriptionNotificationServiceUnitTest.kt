@@ -310,7 +310,9 @@ class SubscriptionNotificationServiceUnitTest {
             val alarm = savedAlarms.single()
             assertThat(alarm.type).isEqualTo(AlarmType.JOB_SUBSCRIPTION_COMPANY)
             assertThat(alarm.subscriptionLabel).isEqualTo("한빛대학교병원")
-            assertThat(sentPushes.single().body).isEqualTo("한빛대학교병원에서 새 채용공고를 올렸어요: 병동 간호사 채용")
+            val push = sentPushes.single()
+            assertThat(push.title).isEqualTo("구독한 곳의 새 채용공고 🔔")
+            assertThat(push.body).isEqualTo("한빛대학교병원에서 새 채용공고를 올렸어요: 병동 간호사 채용")
         }
 
         @Test

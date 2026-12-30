@@ -1,5 +1,6 @@
 package duit.server.domain.subscription.service
 
+import duit.server.domain.alarm.entity.Alarm
 import duit.server.domain.alarm.repository.AlarmRepository
 import duit.server.domain.subscription.service.push.SubscriptionPush
 import duit.server.domain.subscription.service.push.SubscriptionPushComposer
@@ -13,7 +14,8 @@ import java.time.Duration
 import java.time.LocalDateTime
 
 /**
- * 조용한 시간에 미뤄 둔 구독 푸시([duit.server.domain.alarm.entity.Alarm.pushPending])를 아침에 사용자당 한 건으로 보낸다.
+ * 조용한 시간에 미뤄 둔 푸시([duit.server.domain.alarm.entity.Alarm.pushPending])를 아침에 사용자당 한 건으로 보낸다.
+ * 구독 알람뿐 아니라 바뀐 공고 알람과 글 알람도 여기로 모인다.
  *
  * - 보낸 알람은 표시를 지운다. 같은 트랜잭션에서 잠그고 지우므로, 서버 두 대가 함께 돌아도 한쪽만 보낸다.
  * - 그 사이 앱에서 읽은 알람, 푸시를 끈 사용자, 너무 오래된 알람([PENDING_PUSH_LIFETIME])은 보내지 않고 표시만 지운다.
@@ -38,17 +40,15 @@ class SubscriptionDigestService(
 
         val alarms = ids.chunked(IN_CLAUSE_CHUNK_SIZE)
             .flatMap(alarmRepository::findAllWithPushTargetByIdIn)
-            .sortedByDescending { it.id }
+            // 다시 올린 알람은 ID 가 예전 것이라 올린 때로 견준다
+            .sortedWith(compareByDescending(Alarm::createdAt).thenByDescending { it.id })
         ids.chunked(IN_CLAUSE_CHUNK_SIZE).forEach(alarmRepository::clearPushPending)
 
         val freshSince = now.minus(PENDING_PUSH_LIFETIME)
         val pushes = alarms
             .filter { !it.isRead && it.createdAt >= freshSince && it.user.allowsPush() }
             .groupBy { it.user.id!! }
-            .map { (userId, userAlarms) ->
-                if (userAlarms.size == 1) SubscriptionPushComposer.single(userAlarms.single())
-                else SubscriptionPushComposer.digest(userId, userAlarms, overnight = true)
-            }
+            .map { (userId, userAlarms) -> SubscriptionPushComposer.forUser(userId, userAlarms, overnight = true) }
         pushSender.sendAfterCommit(pushes)
         return pushes
     }

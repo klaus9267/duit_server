@@ -9,10 +9,8 @@ import duit.server.domain.assistant.dto.AssistantFeedbackRequest
 import duit.server.domain.assistant.dto.AssistantHistoryResponse
 import duit.server.domain.assistant.dto.AssistantMessageRequest
 import duit.server.domain.assistant.dto.AssistantQuotaResponse
-import duit.server.domain.assistant.dto.AssistantScreen
 import duit.server.domain.assistant.dto.AssistantScreenContext
 import duit.server.domain.assistant.dto.AssistantStatusResponse
-import duit.server.domain.assistant.dto.AssistantSuggestion
 import duit.server.domain.assistant.dto.AssistantTurnResponse
 import duit.server.domain.assistant.dto.AssistantWidgetInputsState
 import duit.server.domain.assistant.entity.AssistantTurn
@@ -26,11 +24,12 @@ import duit.server.domain.assistant.runtime.AssistantRunner
 import duit.server.domain.assistant.runtime.TurnChannel
 import duit.server.domain.assistant.runtime.TurnHub
 import duit.server.domain.assistant.runtime.TurnJob
-import duit.server.domain.assistant.ui.EntityKind
+import duit.server.domain.duty.service.DutySpaceRoleReader
 import duit.server.domain.user.repository.UserRepository
 import jakarta.persistence.EntityNotFoundException
 import org.slf4j.LoggerFactory
 import org.springframework.core.task.TaskRejectedException
+import org.springframework.data.domain.Limit
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
@@ -43,6 +42,7 @@ import java.time.LocalDate
  *
  * 질문을 받는 순서: 형식 확인 → 같은 메시지 ID 면 그 차례에 다시 붙기 → 서비스가 열려 있는지 → 차례 잠금(한 사용자 한 차례)
  * → 하루 한도 예약 → 차례 저장 → 실행 풀에 넣기. 중간에 실패하면 앞 단계를 되돌린다 (잠금 풀기, 한도 돌려주기).
+ * 근무표를 읽어도 되는지 묻고 멈춘 차례는, 읽어도 된다고 한 뒤 같은 메시지 ID 로 다시 보내면 같은 자리에서 처음부터 답한다.
  */
 @Service
 class AssistantTurnService(
@@ -55,6 +55,8 @@ class AssistantTurnService(
     private val hub: TurnHub,
     private val liveHub: AssistantLiveHub,
     private val widgetInputService: AssistantWidgetInputService,
+    private val dutyAccess: AssistantDutyAccess,
+    private val dutySpaceRoleReader: DutySpaceRoleReader,
     private val objectMapper: ObjectMapper,
     private val transactionTemplate: TransactionTemplate,
     private val properties: AssistantProperties,
@@ -73,10 +75,11 @@ class AssistantTurnService(
         require(text.length <= properties.limits.maxInputChars) { "메시지는 ${properties.limits.maxInputChars}자까지 보낼 수 있어요" }
         val screen = AssistantScreenContext.of(request.screen, request.ref)
 
-        // 같은 질문을 다시 보냈다 (연결이 끊겨 다시 보냄): 새로 묻지 않고 그 차례에 붙는다
-        transactionTemplate.execute { turnRepository.findByClientMessageId(userId, clientMessageId) }?.let { return attachTo(userId, it) }
+        // 같은 질문을 다시 보냈다 (연결이 끊겨 다시 보냄): 새로 묻지 않고 그 차례에 붙는다. 멈춰 둔 질문만 이어서 답한다
+        val asked = transactionTemplate.execute { turnRepository.findByClientMessageId(userId, clientMessageId) }
+        if (asked != null && !(asked.isWaiting && dutyAccess.isAllowed(userId))) return attachTo(userId, asked)
 
-        (usageService.availability() as? AssistantUsageService.Availability.Closed)?.let { throw it.toException() }
+        (usageService.availability(userId) as? AssistantUsageService.Availability.Closed)?.let { throw it.toException() }
         threadService.ensure(userId)
         val token = threadService.acquire(userId) ?: throw AssistantException(ErrorCode.ASSISTANT_BUSY)
 
@@ -86,54 +89,71 @@ class AssistantTurnService(
         var submitted = false
         try {
             reservedDate = usageService.reserve(userId)
-            // 지난 답의 위젯에 넣은 값 중 비서가 아직 모르는 것 (만들지 못해도 질문은 받는다)
-            val note = try {
-                widgetInputService.pendingNote(userId)
-            } catch (e: Exception) {
-                log.warn("AI 비서 위젯 입력을 붙이지 못했습니다: user={}", userId, e)
-                WidgetNote.NONE
-            }
+            val note = pendingNote(userId)
             val now = clock.now()
             turn = transactionTemplate.execute {
                 // 서버가 죽어 RUNNING 으로 남은 차례를 정리한다 (잠금을 잡았으니 지금 도는 차례는 없다)
                 turnRepository.interruptRunning(userId, now)
-                turnRepository.save(
-                    AssistantTurn(
-                        user = userRepository.getReferenceById(userId),
-                        clientMessageId = clientMessageId,
-                        userText = text,
-                        contextJson = screen?.toJson(objectMapper),
-                        widgetNote = note.text,
+                if (asked == null) {
+                    turnRepository.save(
+                        AssistantTurn(
+                            user = userRepository.getReferenceById(userId),
+                            clientMessageId = clientMessageId,
+                            userText = text,
+                            contextJson = screen?.toJson(objectMapper),
+                            widgetNote = note.text,
+                        )
                     )
-                )
-            }!!
+                } else {
+                    turnRepository.findOwned(userId, asked.id!!)?.takeIf { it.isWaiting }?.apply { reopen(note.text) }
+                }
+            } ?: return attach(userId, asked!!.id!!) // 멈춰 둔 질문에 다른 기기가 먼저 대답했다
+
             val turnId = turn.id!!
-            val sentAt = turn.createdAt ?: now
-            channel = TurnChannel(turnId, userId, clientMessageId, sentAt, token, objectMapper)
+            val createdAt = turn.createdAt ?: now
+            val seen = AssistantScreenContext.fromJson(turn.contextJson, objectMapper)
+            channel = TurnChannel(turnId, userId, clientMessageId, createdAt, token, objectMapper)
             hub.register(channel)
+            // 어제 물은 것에 오늘 이어서 답할 수 있다. '내일' 은 답하는 때를 기준으로 안다
+            val sentAt = if (asked == null) createdAt else now
             try {
-                runner.submit(TurnJob(scope, turnId, text, screen, sentAt, reservedDate, channel, note.text, note.reported))
+                runner.submit(TurnJob(scope, turnId, turn.userText, seen, sentAt, reservedDate, channel, note.text, note.reported))
             } catch (e: TaskRejectedException) {
                 throw AssistantException(ErrorCode.ASSISTANT_OVERLOADED)
             }
             submitted = true
             // 대화 화면을 연 다른 기기도 이 질문과 답을 바로 따라간다
-            liveHub.publish(userId, "turn", turnEvent(turn, screen))
+            liveHub.publish(userId, "turn", turnEvent(turn, seen))
             return channel
         } finally {
             if (!submitted) {
-                turn?.id?.let { turnId ->
-                    transactionTemplate.executeWithoutResult {
-                        turnRepository.findOwned(userId, turnId)?.finish(
-                            AssistantTurnStatus.FAILED, null, "[]", 0, TurnUsage.ZERO, "OVERLOADED", clock.now(),
-                        )
-                    }
-                }
+                turn?.id?.let { abandon(userId, it, asked) }
                 channel?.finish(AssistantTurnStatus.FAILED, "error", errorJson(ErrorCode.ASSISTANT_OVERLOADED.name, ErrorCode.ASSISTANT_OVERLOADED.message))
+                if (asked != null) hub.forget(userId, asked.id)
                 reservedDate?.let { usageService.refund(userId, it) }
                 threadService.release(userId, token)
             }
         }
+    }
+
+    /** 돌리지 못한 차례를 끝낸다. 멈춰 둔 질문이었으면 멈춰 둔 채로 되돌려 다시 대답할 수 있게 한다 */
+    private fun abandon(userId: Long, turnId: Long, asked: AssistantTurn?) = transactionTemplate.executeWithoutResult {
+        val turn = turnRepository.findOwned(userId, turnId) ?: return@executeWithoutResult
+        if (asked == null) {
+            turn.finish(AssistantTurnStatus.FAILED, null, "[]", 0, TurnUsage.ZERO, "OVERLOADED", clock.now())
+        } else {
+            turn.finish(
+                asked.status, asked.messagesJson, asked.partsJson ?: "[]", asked.tokenEstimate, TurnUsage.ZERO, asked.errorCode, asked.completedAt ?: clock.now(),
+            )
+        }
+    }
+
+    /** 지난 답의 위젯에 넣은 값 중 비서가 아직 모르는 것 (만들지 못해도 질문은 받는다) */
+    private fun pendingNote(userId: Long): WidgetNote = try {
+        widgetInputService.pendingNote(userId)
+    } catch (e: Exception) {
+        log.warn("AI 비서 위젯 입력을 붙이지 못했습니다: user={}", userId, e)
+        WidgetNote.NONE
     }
 
     /** 차례에 다시 붙는다 (연결이 끊긴 뒤, 앱을 다시 열었을 때) */
@@ -171,8 +191,8 @@ class AssistantTurnService(
     fun liveHello(userId: Long): ObjectNode {
         val latest = transactionTemplate.execute { turnRepository.findLatestSizes(userId, PageRequest.of(0, 1)).firstOrNull() }
         return objectMapper.createObjectNode().apply {
-            latest?.let { put("latestTurnId", it.id) } ?: putNull("latestTurnId")
-            latest?.takeIf { it.status == AssistantTurnStatus.RUNNING }?.let { put("runningTurnId", it.id) } ?: putNull("runningTurnId")
+            put("latestTurnId", latest?.id)
+            put("runningTurnId", runningTurnId(userId))
             put("heartbeatSeconds", properties.run.heartbeatInterval.seconds)
         }
     }
@@ -188,10 +208,9 @@ class AssistantTurnService(
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     fun status(userId: Long, screen: AssistantScreenContext?): AssistantStatusResponse {
-        val availability = usageService.availability()
+        val availability = usageService.availability(userId)
         val quota = usageService.quota(userId)
         val thread = threadService.find(userId)
-        val latest = transactionTemplate.execute { turnRepository.findHistory(userId, null, PageRequest.of(0, 1)).firstOrNull() }
         val hasMemories = thread?.memoryEnabled != false && (transactionTemplate.execute { memoryRepository.countOwned(userId) } ?: 0) > 0
         val closed = availability as? AssistantUsageService.Availability.Closed
         return AssistantStatusResponse(
@@ -203,10 +222,13 @@ class AssistantTurnService(
             quota = AssistantQuotaResponse(quota.limit, quota.used, quota.remaining, quota.resetsAt),
             maxInputChars = properties.limits.maxInputChars,
             memoryEnabled = thread?.memoryEnabled ?: true,
-            runningTurnId = latest?.takeIf { it.status == AssistantTurnStatus.RUNNING }?.id,
-            suggestions = suggestions(screen, hasMemories),
+            dutyAccess = thread?.dutyAccess ?: false,
+            runningTurnId = runningTurnId(userId),
+            suggestions = AssistantSuggestions.of(screen, hasMemories, dutySpaceRoleReader.read(listOf(userId))[userId]),
         )
     }
+
+    private fun runningTurnId(userId: Long): Long? = transactionTemplate.execute { turnRepository.findRunningIds(userId, Limit.of(1)).firstOrNull() }
 
     /** 이 서버의 채널이 있으면 그 채널에, 없으면 저장된 차례로 만든 채널에 붙는다 */
     private fun attachTo(userId: Long, turn: AssistantTurn): TurnChannel {
@@ -259,49 +281,10 @@ class AssistantTurnService(
         put("createdAt", (turn.createdAt ?: clock.now()).toString())
     }
 
-    private fun suggestions(screen: AssistantScreenContext?, hasMemories: Boolean): List<AssistantSuggestion> {
-        val ref = screen?.ref
-        val contextual = when {
-            ref?.kind == EntityKind.JOB -> listOf(
-                AssistantSuggestion("핵심만 정리", "이 공고 핵심 조건만 정리해줘"),
-                AssistantSuggestion("비슷한 공고", "이 공고랑 비슷한 조건의 다른 공고도 찾아줘"),
-                AssistantSuggestion("병원 정보", "이 병원 정보랑 지금 모집 중인 공고 보여줘"),
-                AssistantSuggestion("지원 준비", "이 공고 지원할 때 자기소개서랑 면접 준비 도와줘"),
-            )
-            ref?.kind == EntityKind.EVENT -> listOf(
-                AssistantSuggestion("행사 요약", "이 행사 핵심만 정리해줘"),
-                AssistantSuggestion("비슷한 행사", "이 행사랑 비슷한 다른 행사도 찾아줘"),
-                AssistantSuggestion("북마크", "이 행사 북마크해줘"),
-            )
-            ref?.kind == EntityKind.COMPANY -> listOf(
-                AssistantSuggestion("병원 한눈에", "이 병원 정보 한눈에 보여줘"),
-                AssistantSuggestion("새 공고 알림", "이 병원 새 채용 공고 올라오면 알려줘"),
-            )
-            ref?.kind == EntityKind.VOLUNTEER -> listOf(
-                AssistantSuggestion("신청 방법", "이 봉사 신청 방법이랑 자격 알려줘"),
-                AssistantSuggestion("비슷한 봉사", "이 봉사랑 비슷한 다른 봉사도 찾아줘"),
-            )
-            screen?.screen == AssistantScreen.BOOKMARKS || screen?.screen == AssistantScreen.CALENDAR -> listOf(
-                AssistantSuggestion("마감 임박 정리", "북마크한 공고랑 행사 마감 임박한 순으로 정리해줘"),
-                AssistantSuggestion("지난 항목 정리", "북마크 중에 이미 끝난 행사 정리해줘"),
-            )
-            else -> emptyList()
-        }
-        val personal = if (hasMemories) listOf(AssistantSuggestion("내 조건 공고", "내 조건에 맞는 새 공고 있는지 찾아줘")) else emptyList()
-        val general = listOf(
-            AssistantSuggestion("신규 간호사 공고", "서울 신규 간호사 채용 공고 마감 순으로 보여줘"),
-            AssistantSuggestion("이번 달 행사", "이번 달 간호 학술대회랑 세미나 알려줘"),
-            AssistantSuggestion("수액 계산기", "수액 주입 속도 계산기 만들어줘"),
-            AssistantSuggestion("국시 퀴즈", "간호 국가고시 대비 O/X 퀴즈 10문제 내줘"),
-        )
-        return (contextual + personal + general).distinctBy { it.text }.take(MAX_SUGGESTIONS)
-    }
-
     private fun errorJson(code: String, message: String) = objectMapper.createObjectNode().put("code", code).put("message", message)
 
     companion object {
         private val CLIENT_MESSAGE_ID = Regex("^[A-Za-z0-9_:.\\-]{1,64}$")
         private const val MAX_HISTORY_PAGE = 50
-        private const val MAX_SUGGESTIONS = 6
     }
 }

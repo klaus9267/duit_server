@@ -2,6 +2,7 @@ package duit.server.domain.subscription.service.push
 
 import duit.server.application.config.PushExecutorConfig
 import duit.server.domain.user.repository.UserDeviceTokenRepository
+import duit.server.domain.user.repository.UserTokenRow
 import duit.server.infrastructure.external.firebase.FCMService
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Component
@@ -28,12 +29,9 @@ class SubscriptionPushSender(
         val tokensByUser = pushes.map(SubscriptionPush::userId).distinct()
             .chunked(IN_CLAUSE_CHUNK_SIZE)
             .flatMap(userDeviceTokenRepository::findAllByUserIdIn)
-            .groupBy({ it.userId }, { it.token })
+            .groupBy(UserTokenRow::userId)
 
-        val sends = pushes.mapNotNull { push ->
-            val tokens = tokensByUser[push.userId] ?: return@mapNotNull null
-            Runnable { fcmService.sendAlarms(deviceTokens = tokens, title = push.title, body = push.body, data = push.data) }
-        }
+        val sends = pushes.flatMap { push -> sendsOf(push, tokensByUser[push.userId].orEmpty()) }
         if (sends.isEmpty()) return
 
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -43,6 +41,15 @@ class SubscriptionPushSender(
         TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
             override fun afterCommit() = sends.forEach(pushExecutor::execute)
         })
+    }
+
+    private fun sendsOf(push: SubscriptionPush, tokens: List<UserTokenRow>): List<Runnable> {
+        val (completing, others) = tokens.partition { push.completedByApp && it.loginDeviceId != null }
+        return listOf(completing to fcmService::sendAlarmsToComplete, others to fcmService::sendAlarms)
+            .filter { (rows, _) -> rows.isNotEmpty() }
+            .map { (rows, send) ->
+                Runnable { send(rows.map(UserTokenRow::token), push.title, push.body, push.data, push.timeSensitiveFor) }
+            }
     }
 
     companion object {

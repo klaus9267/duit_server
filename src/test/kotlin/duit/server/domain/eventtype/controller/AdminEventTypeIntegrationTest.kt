@@ -75,9 +75,9 @@ class AdminEventTypeIntegrationTest : IntegrationTestSupport() {
     @BeforeEach
     fun setUpCommittedFixtures() {
         transactionTemplate.executeWithoutResult {
-            adminUser = userRepository.save(TestFixtures.user(nickname = "유형관리자", providerId = "event-type-admin", email = null))
+            adminUser = userRepository.save(TestFixtures.user(nickname = "유형관리자", providerId = "event-type-admin"))
             adminRepository.save(TestFixtures.admin(user = adminUser, adminId = "event-type-admin"))
-            member = userRepository.save(TestFixtures.user(nickname = "유형구독자", providerId = "event-type-member", email = null))
+            member = userRepository.save(TestFixtures.user(nickname = "유형구독자", providerId = "event-type-member"))
             host = hostRepository.save(TestFixtures.host(name = "유형테스트 주최"))
         }
     }

@@ -31,6 +31,10 @@ interface AssistantActionRepository : JpaRepository<AssistantAction, String> {
     ): Int
 
     @Modifying(clearAutomatically = true)
+    @Query("DELETE FROM AssistantAction a WHERE a.user.id = :userId")
+    fun deleteOwned(@Param("userId") userId: Long): Int
+
+    @Modifying(clearAutomatically = true)
     @Query("DELETE FROM AssistantAction a WHERE a.expiresAt < :before")
     fun deleteExpiredBefore(@Param("before") before: LocalDateTime): Int
 }

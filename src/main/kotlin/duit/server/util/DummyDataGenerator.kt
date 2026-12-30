@@ -87,7 +87,6 @@ class DummyDataGenerator(
 
         for (i in 1..userCount) {
             val user = User(
-                email = "user${i}@duit.com",
                 nickname = "유저${i}",
                 providerType = ProviderType.values().random(),
                 providerId = "user_${i}_${System.currentTimeMillis()}",
@@ -110,7 +109,6 @@ class DummyDataGenerator(
 
         // User 생성
         val user = User(
-            email = "admin@duit.com",
             nickname = "관리자",
             providerType = ProviderType.GOOGLE,
             providerId = "admin_google_id_123",
@@ -119,7 +117,7 @@ class DummyDataGenerator(
         user.registerDeviceToken(generateRandomDeviceToken())
 
         val savedUser = userRepository.save(user)
-        logger.info("✅ User 생성 완료: ${savedUser.email}")
+        logger.info("✅ User 생성 완료: ${savedUser.nickname}")
 
         // Admin 생성
         val admin = Admin(

@@ -17,6 +17,9 @@ import duit.server.domain.job.dto.JobPostingSortField
 import duit.server.domain.job.entity.CloseType
 import duit.server.domain.job.entity.EducationLevel
 import duit.server.domain.job.entity.EmploymentType
+import duit.server.domain.job.entity.FacilityType
+import duit.server.domain.job.entity.JobCareer
+import duit.server.domain.job.entity.JobShiftTime
 import duit.server.domain.job.entity.SalaryType
 import duit.server.domain.job.entity.WorkRegion
 import duit.server.domain.job.service.CompanyService
@@ -148,6 +151,21 @@ class SearchJobsTool(private val jobPostingService: JobPostingService) : Assista
         "regions" to JsonSchema.enumArray(JsonSchema.enumNames<WorkRegion>(), "근무 지역 (시·도)", 17),
         "employmentTypes" to JsonSchema.enumArray(JsonSchema.enumNames<EmploymentType>(), "고용 형태", 6),
         "closeTypes" to JsonSchema.enumArray(JsonSchema.enumNames<CloseType>(), "마감 방식 (FIXED 마감일, ON_HIRE 채용시, ONGOING 상시)", 3),
+        "facilityTypes" to JsonSchema.enumArray(
+            JsonSchema.enumNames<FacilityType>(),
+            "기관 종류 (${FacilityType.entries.joinToString { "${it.name} ${it.displayName}" }})",
+            4,
+        ),
+        "careers" to JsonSchema.enumArray(
+            JsonSchema.enumNames<JobCareer>(),
+            "지원할 수 있는 사람. 하나라도 맞으면 나온다 (${JobCareer.entries.joinToString { "${it.name} ${it.displayName}" }})",
+            6,
+        ),
+        "shifts" to JsonSchema.enumArray(
+            JsonSchema.enumNames<JobShiftTime>(),
+            "이 근무만 하는 자리가 있는 공고. 나이트 없는 공고는 DAY 와 EVENING, 상근·데이만은 DAY, 나이트 전담은 NIGHT. 근무를 적지 않은 공고는 빠진다",
+            3,
+        ),
         "education" to JsonSchema.string("학력 조건", enum = JsonSchema.enumNames<EducationLevel>()),
         "salaryType" to JsonSchema.string("급여 형태", enum = JsonSchema.enumNames<SalaryType>()),
         "sort" to JsonSchema.string("정렬 (기본 latest)", enum = listOf("latest", "deadline", "salary")),
@@ -174,6 +192,9 @@ class SearchJobsTool(private val jobPostingService: JobPostingService) : Assista
             educationLevel = args.enum<EducationLevel>("education"),
             salaryType = args.enum<SalaryType>("salaryType"),
             closeTypes = args.enums<CloseType>("closeTypes").takeIf { it.isNotEmpty() },
+            facilityTypes = args.enums<FacilityType>("facilityTypes").takeIf { it.isNotEmpty() },
+            careers = args.enums<JobCareer>("careers").takeIf { it.isNotEmpty() },
+            shifts = args.enums<JobShiftTime>("shifts").takeIf { it.isNotEmpty() },
             searchKeyword = args.string("keyword", KEYWORD_MAX),
             companyId = args.long("companyId"),
             bookmarked = args.bool("bookmarkedOnly") ?: false,

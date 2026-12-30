@@ -8,8 +8,10 @@ import duit.server.domain.job.dto.JobPostingCalendarRequest
 import duit.server.domain.job.dto.JobPostingCalendarResponse
 import duit.server.domain.job.dto.JobPostingCursor
 import duit.server.domain.job.dto.JobPostingCursorPaginationParam
+import duit.server.domain.job.dto.JobPostingFilterParam
 import duit.server.domain.job.dto.JobPostingResponse
 import duit.server.domain.job.dto.LocationPrecision
+import duit.server.domain.job.dto.SelectionScheduleResponse
 import duit.server.domain.job.dto.encode
 import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.job.repository.CompanyBookmarkRepository
@@ -68,6 +70,9 @@ class JobPostingService(
         )
     }
 
+    fun countJobPostings(filter: JobPostingFilterParam): Long =
+        jobPostingRepository.countJobPostings(filter, securityUtil.getCurrentUserIdOrNull())
+
     /**
      * 트랜잭션을 열지 않는다(SUPPORTS): DB 조회는 JobPostingQueryService 의 짧은 트랜잭션에서 끝내고 캐시(Redis)는 그 밖에서 본다
      * (performance D-027). 전체 달력은 캐시한 그 달 공고에 사용자의 북마크 ID 를 덧입힌다 — 공고 ID 수백 개를 IN 으로 넘기지 않고
@@ -109,8 +114,9 @@ class JobPostingService(
     }
 
     fun getJobPostingDetail(jobPostingId: Long): JobPostingResponse {
-        val jobPosting = jobPostingRepository.findWithCompanyAndAttachListById(jobPostingId)
+        val detail = jobPostingRepository.findDetailById(jobPostingId).firstOrNull()
             ?: throw EntityNotFoundException("JobPosting을(를) 찾을 수 없습니다: $jobPostingId")
+        val jobPosting = detail.jobPosting
         val currentUserId = securityUtil.getCurrentUserIdOrNull()
 
         val isBookmarked = currentUserId?.let {
@@ -120,6 +126,13 @@ class JobPostingService(
         val isCompanyBookmarked = currentUserId != null && jobPosting.company?.id
             ?.let { companyBookmarkRepository.existsByCompanyIdAndUserId(it, currentUserId) } == true
 
-        return JobPostingResponse.from(jobPosting, isBookmarked, isCompanyBookmarked)
+        return JobPostingResponse.from(
+            jobPosting,
+            isBookmarked,
+            isCompanyBookmarked,
+            // 내려간 공고는 더 확인하지 않으므로 출처를 읽은 때가 그 공고를 확인한 때가 아니다
+            checkedAt = detail.sourceCheckedAt.takeIf { jobPosting.isActive },
+            selectionSchedule = SelectionScheduleResponse.of(jobPosting),
+        )
     }
 }

@@ -46,7 +46,7 @@ class AdminRevokeConcurrencyTest {
 
     private fun createAdmin(suffix: String): Admin {
         val user = userRepository.save(
-            TestFixtures.user(nickname = "동시성-$suffix", providerId = "concurrency-$suffix", email = null)
+            TestFixtures.user(nickname = "동시성-$suffix", providerId = "concurrency-$suffix")
         ).also { createdUserIds.add(it.id!!) }
         return adminRepository.save(TestFixtures.admin(user = user, adminId = "concurrency-$suffix"))
     }

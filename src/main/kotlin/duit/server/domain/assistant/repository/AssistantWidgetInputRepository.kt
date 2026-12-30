@@ -31,10 +31,11 @@ interface AssistantWidgetInputRepository : JpaRepository<AssistantWidgetInput, L
     )
     fun findRowsForTurns(@Param("userId") userId: Long, @Param("turnIds") turnIds: Collection<Long>): List<WidgetInputRow>
 
-    /** 비서에게 아직 알리지 않은 값 (최근에 고친 것부터) */
+    /** 비서에게 아직 알리지 않은 값 (최근에 고친 것부터). 근무표를 보고 만든 위젯의 값은 다음 질문에 붙이지 않는다 */
     @Query(
         "SELECT new duit.server.domain.assistant.repository.WidgetInputRow(w.id, w.turn.id, w.widgetId, w.inputsJson, w.revision, w.reportedRevision, w.updatedAt) " +
-            "FROM AssistantWidgetInput w WHERE w.user.id = :userId AND w.revision > w.reportedRevision ORDER BY w.updatedAt DESC, w.id DESC"
+            "FROM AssistantWidgetInput w WHERE w.user.id = :userId AND w.revision > w.reportedRevision AND w.turn.readsDuties = false " +
+            "ORDER BY w.updatedAt DESC, w.id DESC"
     )
     fun findUnreported(@Param("userId") userId: Long, pageable: Pageable): List<WidgetInputRow>
 

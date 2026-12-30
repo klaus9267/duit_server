@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.dao.DataIntegrityViolationException
-import org.springframework.data.domain.PageImpl
 import java.time.LocalDateTime
 import java.util.Optional
 
@@ -101,20 +100,14 @@ class AlarmServiceUnitTest {
     inner class MarkAllAsReadTests {
 
         @Test
-        @DisplayName("모든 알람을 isRead=true로 설정한다")
+        @DisplayName("현재 사용자의 알람을 읽어 들이지 않고 한 문장으로 읽음 처리한다")
         fun marksAllAsRead() {
-            val alarm1 = Alarm(id = 1L, user = user, event = event, type = AlarmType.EVENT_START, isRead = false)
-            val alarm2 = Alarm(id = 2L, user = user, event = event, type = AlarmType.RECRUITMENT_END, isRead = false)
-            val page = PageImpl(listOf(alarm1, alarm2))
-
             every { securityUtil.getCurrentUserId() } returns 1L
-            every { alarmRepository.findByUserId(1L, any()) } returns page
-            every { alarmRepository.saveAll(any<List<Alarm>>()) } answers { firstArg() }
+            every { alarmRepository.markAllAsRead(1L) } returns 2
 
             alarmService.markAllAsRead()
 
-            assertTrue(alarm1.isRead)
-            assertTrue(alarm2.isRead)
+            verify(exactly = 1) { alarmRepository.markAllAsRead(1L) }
         }
     }
 
@@ -325,38 +318,14 @@ class AlarmServiceUnitTest {
         }
 
         @Test
-        @DisplayName("RECRUITMENT_START: 제목에 '모집' 포함, 본문에 행사명과 모집 시작 시각 포함")
-        fun `RECRUITMENT_START FCM 내용 검증`() {
-            alarmService.createAlarms(AlarmType.RECRUITMENT_START, 10L)
+        @DisplayName("모집 시작·마감은 마감 알림이 만들므로 받지 않는다")
+        fun `행사 시작 외 종류는 거절한다`() {
+            listOf(AlarmType.RECRUITMENT_START, AlarmType.RECRUITMENT_END).forEach { type ->
+                assertThrows<IllegalArgumentException> { alarmService.createAlarms(type, 10L) }
+            }
 
-            val titleSlot = slot<String>()
-            val bodySlot = slot<String>()
-            val dataSlot = slot<Map<String, String>>()
-            verify { fcmService.sendAlarms(any(), capture(titleSlot), capture(bodySlot), capture(dataSlot)) }
-
-            assertTrue(titleSlot.captured.contains("모집"))
-            assertTrue(titleSlot.captured.contains("시작"))
-            assertTrue(bodySlot.captured.contains(event.title))
-            assertTrue(bodySlot.captured.contains("${event.recruitmentStartAt!!.hour}시"))
-            assertEquals("recruitment_start", dataSlot.captured["type"])
-            assertEquals(event.id.toString(), dataSlot.captured["eventId"])
-        }
-
-        @Test
-        @DisplayName("RECRUITMENT_END: 제목에 '마감' 포함, 본문에 행사명과 모집 마감 시각 포함")
-        fun `RECRUITMENT_END FCM 내용 검증`() {
-            alarmService.createAlarms(AlarmType.RECRUITMENT_END, 10L)
-
-            val titleSlot = slot<String>()
-            val bodySlot = slot<String>()
-            val dataSlot = slot<Map<String, String>>()
-            verify { fcmService.sendAlarms(any(), capture(titleSlot), capture(bodySlot), capture(dataSlot)) }
-
-            assertTrue(titleSlot.captured.contains("마감"))
-            assertTrue(bodySlot.captured.contains(event.title))
-            assertTrue(bodySlot.captured.contains("${event.recruitmentEndAt!!.hour}시"))
-            assertEquals("recruitment_end", dataSlot.captured["type"])
-            assertEquals(event.id.toString(), dataSlot.captured["eventId"])
+            verify(exactly = 0) { alarmRepository.save(any<Alarm>()) }
+            verify(exactly = 0) { fcmService.sendAlarms(any(), any(), any(), any()) }
         }
     }
 }

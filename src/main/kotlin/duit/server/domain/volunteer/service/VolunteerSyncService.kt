@@ -58,14 +58,6 @@ class VolunteerSyncService(
     fun runNow(task: VolunteerSyncTask): Boolean =
         leaseService.runExclusively(LEASE_NAME, LEASE_DURATION) { run(task) }
 
-    /** 내일 마감하는 북마크 카드를 알린다 (매일 아침). 수집과 따로 임대를 잡아 긴 수집에 밀리지 않는다 */
-    fun remindBookmarks(now: LocalDateTime = LocalDateTime.now()): Boolean =
-        leaseService.runExclusively(REMINDER_LEASE_NAME, REMINDER_LEASE_DURATION) {
-            runCatching { notifications.remindClosingBookmarks(now.toLocalDate(), now) }
-                .onSuccess { log.info("봉사 북마크 마감 알림 {}건", it) }
-                .onFailure { report("VOLUNTEER_REMINDER_ERROR", "VolunteerSync/bookmark-reminder", it) }
-        }
-
     private fun run(task: VolunteerSyncTask) {
         if (!configured(task) || !prerequisitesMet(task)) return
         val failingBefore = states.all()[task]?.lastRunFailed == true
@@ -229,8 +221,6 @@ class VolunteerSyncService(
 
     companion object {
         private const val LEASE_NAME = "volunteer-sync"
-        private const val REMINDER_LEASE_NAME = "volunteer-reminder"
-        private val REMINDER_LEASE_DURATION: Duration = Duration.ofMinutes(10)
         private const val MAX_CAUSE_DEPTH = 10
         /** 본문이 바뀐 공고의 옛 요약은 한 달 두고 지운다 (본문이 되돌아오면 다시 쓴다) */
         private val ORPHAN_SUMMARY_RETENTION: Duration = Duration.ofDays(30)

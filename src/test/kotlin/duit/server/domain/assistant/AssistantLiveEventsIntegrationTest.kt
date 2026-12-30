@@ -162,7 +162,7 @@ class AssistantLiveEventsIntegrationTest : IntegrationTestSupport() {
     }
 
     private fun newUser(name: String): Long = transactionTemplate.execute {
-        TestFixtures.user(email = "$name@live-events.test", nickname = name, providerId = "live-events-$name-${System.nanoTime()}")
+        TestFixtures.user(nickname = name, providerId = "live-events-$name-${System.nanoTime()}")
             .also(entityManager::persist).id!!
     }!!.also(userIds::add)
 
@@ -188,6 +188,7 @@ class AssistantLiveEventsIntegrationTest : IntegrationTestSupport() {
     }
 
     private class RecordingLive : LiveConnection {
+        override val device = null
         val events = CopyOnWriteArrayList<Pair<String, JsonNode>>()
 
         @Volatile

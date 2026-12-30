@@ -36,6 +36,14 @@ interface AssistantDailyUsageRepository : JpaRepository<AssistantDailyUsage, Lon
     )
     fun refundMessage(@Param("userId") userId: Long, @Param("date") date: LocalDate): Int
 
+    /** 답을 주지 못한 질문을 뺀다. 하루 [max] 번까지만 뺀다. @return 뺐으면 1 */
+    @Modifying(clearAutomatically = true)
+    @Query(
+        "UPDATE AssistantDailyUsage u SET u.messageCount = u.messageCount - 1, u.uncountedCount = u.uncountedCount + 1 " +
+            "WHERE u.user.id = :userId AND u.usageDate = :date AND u.messageCount > 0 AND u.uncountedCount < :max"
+    )
+    fun leaveUncounted(@Param("userId") userId: Long, @Param("date") date: LocalDate, @Param("max") max: Int): Int
+
     @Modifying(clearAutomatically = true)
     @Query(
         "UPDATE AssistantDailyUsage u SET u.costMicros = u.costMicros + :costMicros, " +

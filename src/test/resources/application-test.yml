@@ -4,7 +4,8 @@ spring:
     allow-bean-definition-overriding: true
   datasource:
     driver-class-name: org.h2.Driver
-    url: jdbc:h2:mem:test;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=MySQL
+    # 스프링 컨텍스트마다 따로 쓴다. 함께 쓰면 컨텍스트 하나를 닫을 때 create-drop 이 다른 컨텍스트가 쓰는 테이블까지 지운다
+    url: jdbc:h2:mem:${random.uuid};DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=MySQL
     username: sa
     password: ""
     # 운영(main application.yml)과 같은 풀 설정. 테스트의 application.yml 이 main 의 application.yml 을
@@ -103,6 +104,11 @@ firebase:
 api:
   work24:
     auth-key: test-key
+
+# 병동 근무표의 이름을 알아보는 값 (테스트용)
+ward:
+  name-key: test-ward-name-key
+
 # AI 비서: 테스트는 공급자를 부르지 않는다 (가짜 LlmClient 로 바꾸는 테스트만 켠다)
 assistant:
   enabled: false

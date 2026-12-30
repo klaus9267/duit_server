@@ -40,7 +40,6 @@ object TestFixtures {
     )
 
     fun user(
-        email: String? = "test@example.com",
         nickname: String = "테스트유저",
         providerType: ProviderType? = ProviderType.GOOGLE,
         providerId: String? = "test-provider-id",
@@ -49,7 +48,6 @@ object TestFixtures {
         deviceTokens: List<String> = emptyList(),
     ): User {
         val user = User(
-            email = email,
             nickname = nickname,
             providerType = providerType,
             providerId = providerId,
@@ -166,6 +164,7 @@ object TestFixtures {
         closeType: CloseType = CloseType.FIXED,
         isActive: Boolean = true,
         workHoursPerWeek: Int? = 40,
+        etcHopeCont: String? = null,
     ): JobPosting = JobPosting(
         wantedAuthNo = wantedAuthNo,
         isActive = isActive,
@@ -198,6 +197,7 @@ object TestFixtures {
                 empTpCd = employmentType?.name,
                 salTpCd = salaryType?.name,
                 workdayWorkhrCont = workHoursPerWeek?.let { "주 ${it}시간" },
+                etcHopeCont = etcHopeCont,
             ),
             company = Company(corpNm = companyName)
         )

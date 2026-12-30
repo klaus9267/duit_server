@@ -26,7 +26,7 @@ class JobCompanySubscriptionFactory(
             ?: throw IllegalArgumentException("JOB_COMPANY 구독에는 companyId 가 필요합니다")
         val company = jobCompanyRepository.findByIdOrThrow(companyId)
         require(!subscriptionRepository.existsByUserIdAndTypeAndCompanyId(user.id!!, type, companyId)) {
-            "이미 해당 회사를 구독 중입니다"
+            "이미 구독 중인 곳입니다"
         }
         return Subscription(user = user, type = type, company = company)
     }

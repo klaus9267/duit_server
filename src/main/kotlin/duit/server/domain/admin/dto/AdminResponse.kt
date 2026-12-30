@@ -16,9 +16,6 @@ data class AdminResponse(
     @field:Schema(description = "사용자 닉네임", example = "듀잇")
     val nickname: String,
 
-    @field:Schema(description = "사용자 이메일", example = "admin@dutyit.net", nullable = true)
-    val email: String?,
-
     @field:Schema(description = "관리자 등록 일시")
     val createdAt: LocalDateTime
 )

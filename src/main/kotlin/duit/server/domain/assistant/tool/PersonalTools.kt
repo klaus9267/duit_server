@@ -263,7 +263,7 @@ class RememberTool(private val memoryService: AssistantMemoryService) : Assistan
     override val name = "remember"
     override val description = "사용자에 대해 오래 기억할 사실을 저장하거나(replaceId 로) 고친다. 다음 대화부터 기억 목록에 보인다. " +
         "사용자가 기억해 달라고 했거나, 추천에 계속 쓸 사실(신분·경력, 선호 지역·분야, 목표, 진행 중인 지원)일 때만. " +
-        "건강·종교·정치 같은 민감한 정보, 연락처·주민번호·계좌 같은 식별 정보, 한 번 쓰고 말 정보는 저장하지 않는다"
+        "건강·종교·정치 같은 민감한 정보, 연락처·주민번호·계좌 같은 식별 정보, 근무표에서 읽은 것, 한 번 쓰고 말 정보는 저장하지 않는다"
     override val readOnly = false
     override val parameters: ObjectNode = JsonSchema.obj(
         "category" to JsonSchema.string("분류", enum = JsonSchema.enumNames<AssistantMemoryCategory>()),
@@ -276,6 +276,7 @@ class RememberTool(private val memoryService: AssistantMemoryService) : Assistan
     override fun status(args: ToolArgs) = "기억해 두고 있어요"
 
     override fun execute(args: ToolArgs, context: ToolContext): ToolOutput {
+        if (context.afterDuties) throw ToolFailure("근무표를 본 답에서는 기억을 저장하지 않습니다. 근무는 물을 때마다 근무표에서 다시 읽습니다")
         val memory = memoryService.save(
             userId = context.scope.userId,
             category = args.enum<AssistantMemoryCategory>("category") ?: throw ToolFailure("category 가 필요합니다"),

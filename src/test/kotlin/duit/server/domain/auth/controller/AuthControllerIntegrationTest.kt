@@ -35,10 +35,9 @@ class AuthControllerIntegrationTest : IntegrationTestSupport() {
         clearMocks(firebaseTokenVerifier, answers = true, recordedCalls = true)
     }
 
-    private fun stubFirebaseToken(uid: String, provider: String, name: String? = null, email: String? = null) {
+    private fun stubFirebaseToken(uid: String, provider: String, name: String? = null) {
         val claims = FirebaseTokenClaims(
             uid = uid,
-            email = email,
             name = name,
             claims = mapOf("firebase" to mapOf("sign_in_provider" to provider))
         )
@@ -60,7 +59,6 @@ class AuthControllerIntegrationTest : IntegrationTestSupport() {
                     nickname = "기존유저",
                     providerType = ProviderType.GOOGLE,
                     providerId = "existing-uid",
-                    email = "existing@example.com",
                 )
                 entityManager.persist(user)
                 entityManager.flush()
@@ -90,7 +88,7 @@ class AuthControllerIntegrationTest : IntegrationTestSupport() {
             @Test
             @DisplayName("Google 신규 유저가 소셜 로그인하면 isNewUser=true와 JWT 토큰을 반환한다")
             fun newUserGoogleSignup() {
-                stubFirebaseToken(uid = "new-uid", provider = "google.com", name = "새유저", email = "new@example.com")
+                stubFirebaseToken(uid = "new-uid", provider = "google.com", name = "새유저")
 
                 mockMvc.perform(
                     post("/api/v1/auth/social")
@@ -102,13 +100,14 @@ class AuthControllerIntegrationTest : IntegrationTestSupport() {
                     .andExpect(jsonPath("$.accessToken").isString)
                     .andExpect(jsonPath("$.isNewUser").value(true))
                     .andExpect(jsonPath("$.user.nickname").value("새유저"))
+                    .andExpect(jsonPath("$.user.email").value(""))
                     .andExpect(jsonPath("$.user.providerId").value("new-uid"))
             }
 
             @Test
             @DisplayName("Apple 신규 유저도 정상적으로 회원가입된다")
             fun newUserAppleSignup() {
-                stubFirebaseToken(uid = "apple-uid", provider = "apple.com", name = "애플유저", email = "apple@example.com")
+                stubFirebaseToken(uid = "apple-uid", provider = "apple.com", name = "애플유저")
 
                 mockMvc.perform(
                     post("/api/v1/auth/social")
@@ -160,7 +159,7 @@ class AuthControllerIntegrationTest : IntegrationTestSupport() {
             @Test
             @DisplayName("카카오 로그인 토큰이면 가입시키지 않고 400을 반환한다")
             fun kakaoProviderIsRejected() {
-                stubFirebaseToken(uid = "kakao-uid", provider = "oidc.kakao", name = "카카오유저", email = "kakao@example.com")
+                stubFirebaseToken(uid = "kakao-uid", provider = "oidc.kakao", name = "카카오유저")
 
                 mockMvc.perform(
                     post("/api/v1/auth/social")

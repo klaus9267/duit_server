@@ -20,6 +20,14 @@ class JwtTokenProviderTest {
     }
 
     @Test
+    fun `기기에서 로그인한 토큰이면 어느 기기의 몇 번째 로그인인지 함께 준다`() {
+        val session = DeviceSession(deviceId = 5_000_000_000L, sessionNo = 3)
+
+        assertEquals(session, provider.getAuthenticationOrNull(provider.createAccessToken(42L, session))?.details)
+        assertNull(provider.getAuthenticationOrNull(provider.createAccessToken(42L))?.details)
+    }
+
+    @Test
     fun `관리자 토큰은 ROLE_ADMIN 을 함께 준다`() {
         val authentication = provider.getAuthenticationOrNull(provider.createAdminAccessToken(42L))
 

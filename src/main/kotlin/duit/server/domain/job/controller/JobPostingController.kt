@@ -4,6 +4,7 @@ import duit.server.domain.common.dto.pagination.CursorPageResponse
 import duit.server.domain.job.dto.JobPostingCalendarRequest
 import duit.server.domain.job.dto.JobPostingCalendarResponse
 import duit.server.domain.job.dto.JobPostingCursorPaginationParam
+import duit.server.domain.job.dto.JobPostingFilterParam
 import duit.server.domain.job.dto.JobPostingResponse
 import duit.server.domain.job.service.JobPostingService
 import duit.server.domain.location.entity.LocationUsagePurpose
@@ -48,9 +49,26 @@ class JobPostingController(
     )
     @ResponseStatus(HttpStatus.OK)
     fun getJobPostings(@Valid @ParameterObject param: JobPostingCursorPaginationParam): CursorPageResponse<JobPostingResponse> {
-        // 위치정보법 제16조 제2항: 개인위치정보를 쓰기 전에 이용사실을 남긴다. 검색 트랜잭션과 따로 남겨 커넥션을 하나만 잡는다
-        if (param.latitude != null) locationUsageService.recordCurrentUser(LocationUsagePurpose.JOB_POSTING_SEARCH)
+        recordLocationUsage(param)
         return jobPostingService.getJobPostings(param)
+    }
+
+    @GetMapping("count")
+    @Operation(
+        summary = "조건에 맞는 채용공고 개수 조회",
+        description = """
+            목록 조회와 같은 조건을 받아 맞는 공고가 몇 건인지 숫자 하나로 줍니다.
+
+            - 같은 조건으로 목록을 끝까지 넘겼을 때 나오는 공고 수와 같습니다
+            - 정렬과 페이지(field, size, cursor)는 개수에 영향이 없어 받지 않습니다
+            - bookmarked=true 를 로그인하지 않고 보내면 목록처럼 전체 공고에서 셉니다
+            - 위치 조건(latitude·longitude, radiusKm)을 쓰면 근무지 좌표를 찾은 공고만 셉니다. 로그인한 상태면 목록과 똑같이 위치정보 이용사실을 기록합니다
+        """
+    )
+    @ResponseStatus(HttpStatus.OK)
+    fun getJobPostingCount(@Valid @ParameterObject param: JobPostingFilterParam): Long {
+        recordLocationUsage(param)
+        return jobPostingService.countJobPostings(param)
     }
 
     @GetMapping("calendar")
@@ -76,4 +94,9 @@ class JobPostingController(
     @ResponseStatus(HttpStatus.OK)
     fun getJobPostingDetail(@PathVariable jobPostingId: Long) =
         jobPostingService.getJobPostingDetail(jobPostingId)
+
+    // 위치정보법 제16조 제2항: 개인위치정보를 쓰기 전에 이용사실을 남긴다. 검색 트랜잭션과 따로 남겨 커넥션을 하나만 잡는다
+    private fun recordLocationUsage(param: JobPostingFilterParam) {
+        if (param.latitude != null) locationUsageService.recordCurrentUser(LocationUsagePurpose.JOB_POSTING_SEARCH)
+    }
 }

@@ -127,6 +127,11 @@ api:
     search-key: ${JUSO_SEARCH_KEY:}
     coord-key: ${JUSO_COORD_KEY:}
 
+# 병동 근무표에 적힌 이름이 같은 사람인지 알아보는 비밀 값 (rules/ward.md). 비어 있으면 근무표를 올릴 수 없다.
+# 한 번 정하면 바꾸지 않는다. 바꾸면 이미 올린 근무표의 사람을 알아보지 못한다
+ward:
+  name-key: ${WARD_NAME_KEY:}
+
 # AI 비서 (rules/assistant.md). 키가 없거나 enabled=false 면 상태 API 가 "지금은 처리할 수 없어요" 로 답하고 질문을 받지 않는다
 assistant:
   enabled: ${ASSISTANT_ENABLED:false}
@@ -142,6 +147,18 @@ assistant:
   limits:
     daily-messages-per-user: ${ASSISTANT_DAILY_MESSAGES:30}
     new-user-daily-messages: ${ASSISTANT_NEW_USER_DAILY_MESSAGES:10}
+    plus-daily-messages: ${ASSISTANT_PLUS_DAILY_MESSAGES:60}
     daily-cost-per-user-usd: ${ASSISTANT_DAILY_COST_PER_USER_USD:0.05}
+    plus-daily-cost-usd: ${ASSISTANT_PLUS_DAILY_COST_USD:0.20}
     global-daily-cost-usd: ${ASSISTANT_GLOBAL_DAILY_COST_USD:0.60}
     global-monthly-cost-usd: ${ASSISTANT_GLOBAL_MONTHLY_COST_USD:10.00}
+
+# 듀잇 플러스 (rules/plus.md). 스토어 키가 비어 있으면 그 스토어에서 산 것을 받지 않고, 앱은 사는 버튼을 숨긴다
+plus:
+  product-id: ${PLUS_PRODUCT_ID:duit_plus_monthly}
+  apple:
+    key-id: ${APPLE_IAP_KEY_ID:}
+    issuer-id: ${APPLE_IAP_ISSUER_ID:}
+    private-key: ${APPLE_IAP_PRIVATE_KEY:}
+  google:
+    credentials-json: ${GOOGLE_PLAY_KEY_JSON:}

@@ -15,13 +15,15 @@ import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.context.SecurityContextHolder
 import java.security.MessageDigest
+import java.time.LocalDateTime
 
 @DisplayName("JwtAuthenticationFilter")
 class JwtAuthenticationFilterTest {
 
     private val jwtTokenProvider = mockk<JwtTokenProvider>()
     private val apiKeyAuthenticator = ApiKeyAuthenticator("surfer:${sha256Hex("service-key")}")
-    private val filter = JwtAuthenticationFilter(jwtTokenProvider, apiKeyAuthenticator)
+    private val signedOutDevices = SignedOutDevices()
+    private val filter = JwtAuthenticationFilter(jwtTokenProvider, apiKeyAuthenticator, signedOutDevices)
 
     @AfterEach
     fun clearContext() = SecurityContextHolder.clearContext()
@@ -71,6 +73,27 @@ class JwtAuthenticationFilterTest {
         filter.doFilter(requestWith("Bearer other-key"), MockHttpServletResponse(), MockFilterChain())
 
         assertNull(SecurityContextHolder.getContext().authentication)
+    }
+
+    @Test
+    fun `로그아웃한 기기의 토큰이면 인증하지 않고 로그아웃한 기기라고 표시한다`() {
+        stubDeviceToken("before", DeviceSession(deviceId = 3L, sessionNo = 1))
+        stubDeviceToken("after", DeviceSession(deviceId = 3L, sessionNo = 2))
+        signedOutDevices.add(deviceId = 3L, sessionNo = 2, signedOutAt = LocalDateTime.now())
+
+        val before = requestWith("Bearer before").also { filter.doFilter(it, MockHttpServletResponse(), MockFilterChain()) }
+        assertNull(SecurityContextHolder.getContext().authentication)
+        assertEquals(true, before.getAttribute(JwtAuthenticationFilter.DEVICE_SIGNED_OUT_ATTRIBUTE))
+
+        // 그 뒤 새로 로그인해 받은 토큰은 받는다
+        val after = requestWith("Bearer after").also { filter.doFilter(it, MockHttpServletResponse(), MockFilterChain()) }
+        assertEquals(7L, SecurityContextHolder.getContext().authentication?.principal)
+        assertNull(after.getAttribute(JwtAuthenticationFilter.DEVICE_SIGNED_OUT_ATTRIBUTE))
+    }
+
+    private fun stubDeviceToken(token: String, session: DeviceSession) {
+        every { jwtTokenProvider.getAuthenticationOrNull(token) } returns
+            UsernamePasswordAuthenticationToken(7L, null, emptyList()).apply { details = session }
     }
 
     private fun sha256Hex(value: String) =

@@ -18,6 +18,10 @@ interface SubscriptionRepository : JpaRepository<Subscription, Long> {
     // 본인 소유 구독인지 확인 (DELETE 권한 체크용)
     fun findByIdAndUserId(id: Long, userId: Long): Subscription?
 
+    @Modifying
+    @Query("DELETE FROM Subscription s WHERE s.user.id = :userId")
+    fun deleteAllByUserId(@Param("userId") userId: Long): Int
+
     // 회사 상세의 "새 공고 알림" 상태
     fun findFirstByUserIdAndTypeAndCompanyId(userId: Long, type: SubscriptionType, companyId: Long): Subscription?
 

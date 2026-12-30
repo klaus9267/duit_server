@@ -113,7 +113,7 @@ class AdminLegacySchemaTest {
     }
 
     private fun user(name: String): User =
-        userRepository.save(TestFixtures.user(nickname = name, providerId = "legacy-$name", email = "$name@example.com"))
+        userRepository.save(TestFixtures.user(nickname = name, providerId = "legacy-$name"))
 
     private fun admin(user: User, adminId: String, password: String = "pw"): Admin =
         adminRepository.save(TestFixtures.admin(user = user, adminId = adminId, password = password))

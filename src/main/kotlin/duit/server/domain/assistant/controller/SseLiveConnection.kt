@@ -2,6 +2,7 @@ package duit.server.domain.assistant.controller
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import duit.server.application.security.DeviceSession
 import duit.server.domain.assistant.runtime.LiveConnection
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import java.util.concurrent.locks.ReentrantLock
@@ -12,6 +13,7 @@ import kotlin.concurrent.withLock
  * 연결이 끊기면 조용히 닫고 false 를 돌려줘 허브가 떼게 한다.
  */
 class SseLiveConnection(
+    override val device: DeviceSession?,
     private val emitter: SseEmitter,
     private val objectMapper: ObjectMapper,
 ) : LiveConnection {

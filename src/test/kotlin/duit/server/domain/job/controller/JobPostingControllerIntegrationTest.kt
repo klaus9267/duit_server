@@ -3,13 +3,20 @@ package duit.server.domain.job.controller
 import duit.server.domain.job.entity.CloseType
 import duit.server.domain.job.entity.EducationLevel
 import duit.server.domain.job.entity.EmploymentType
+import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.job.entity.JobSyncState
 import duit.server.domain.job.entity.SalaryType
+import duit.server.domain.job.entity.SourceType
 import duit.server.domain.job.entity.WorkRegion
+import duit.server.domain.jobapplication.support.SelectionNotices
 import duit.server.domain.user.entity.User
 import duit.server.support.IntegrationTestSupport
 import duit.server.support.fixture.TestFixtures
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.contains
+import org.hamcrest.Matchers.everyItem
+import org.hamcrest.Matchers.hasItem
+import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
@@ -18,6 +25,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers.print
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.Base64
 
@@ -361,6 +369,49 @@ class JobPostingControllerIntegrationTest : IntegrationTestSupport() {
             }
 
             @Test
+            fun `지역 필터 - 전남광주통합특별시 코드는 옛 광주 자치구면 광주, 나머지는 전남으로 매칭`() {
+                val gwangjuCodes = listOf("29170", "12210", "12240", "12270", "12300", "12330")
+                val jeonnamCodes = listOf(
+                    "46110", "12110", "12130", "12150", "12170", "12190", "12710",
+                    "12740", "12760", "12790", "12800", "12810", "12840", "12999",
+                )
+                (gwangjuCodes + jeonnamCodes).forEach { code ->
+                    entityManager.persist(
+                        TestFixtures.jobPosting(
+                            title = "통합지역테스트 $code",
+                            location = "(61234)  전남광주통합특별시",
+                            workRegion = null,
+                        ).apply { regionCd = code }
+                    )
+                }
+                entityManager.persist(
+                    TestFixtures.jobPosting(
+                        title = "통합지역테스트 우편번호 12760",
+                        location = "(12760)  경기도 광주시 중앙로 1",
+                        workRegion = null,
+                    ).apply { regionCd = "41610" }
+                )
+                entityManager.flush()
+                entityManager.clear()
+
+                fun titlesIn(vararg regions: String): List<String> = responseTitles(
+                    mockMvc.perform(
+                        get("/api/v1/job-postings")
+                            .param("size", "50")
+                            .param("searchKeyword", "통합지역테스트")
+                            .param("workRegions", *regions)
+                    ).andExpect(status().isOk).andReturn().response.contentAsString
+                )
+
+                val gwangju = gwangjuCodes.map { "통합지역테스트 $it" }
+                val jeonnam = jeonnamCodes.map { "통합지역테스트 $it" }
+                assertThat(titlesIn("GWANGJU")).containsExactlyInAnyOrderElementsOf(gwangju)
+                assertThat(titlesIn("JEONNAM")).containsExactlyInAnyOrderElementsOf(jeonnam)
+                assertThat(titlesIn("GWANGJU", "JEONNAM")).containsExactlyInAnyOrderElementsOf(gwangju + jeonnam)
+                assertThat(titlesIn("GYEONGGI")).containsExactly("통합지역테스트 우편번호 12760")
+            }
+
+            @Test
             fun `고용형태 필터 - employmentTypes`() {
                 mockMvc.perform(
                     get("/api/v1/job-postings")
@@ -399,6 +450,44 @@ class JobPostingControllerIntegrationTest : IntegrationTestSupport() {
                     .get("content")
                     .map { it.get("wantedTitle").asText() }
                 assertThat(titles).contains("고용24 계약직 원문 공고")
+            }
+
+            @Test
+            fun `고용형태 필터 - 고용24 시간선택제는 파트타임이면서 정규직·계약직이다`() {
+                listOf(
+                    Triple("시간제코드 정규직", "10", "기간의 정함이 없는 근로계약"),
+                    Triple("시간제코드 시간선택제 정규직", "11", "기간의 정함이 없는 근로계약(시간(선택)제)"),
+                    Triple("시간제코드 계약직", "20", "기간의 정함이 있는 근로계약12 개월"),
+                    Triple("시간제코드 시간선택제 계약직", "21", "기간의 정함이 있는 근로계약(시간(선택)제)12 개월"),
+                ).forEach { (title, code, name) ->
+                    TestFixtures.jobPosting(title = title)
+                        .apply {
+                            empTpCd = code
+                            empTpNm = name
+                        }
+                        .also(entityManager::persist)
+                }
+                entityManager.flush()
+                entityManager.clear()
+
+                fun titlesOf(vararg types: String): List<String> = responseTitles(
+                    mockMvc.perform(
+                        get("/api/v1/job-postings")
+                            .param("searchKeyword", "시간제코드")
+                            .param("employmentTypes", *types)
+                    ).andExpect(status().isOk).andReturn().response.contentAsString
+                )
+
+                assertThat(titlesOf("PART_TIME"))
+                    .containsExactlyInAnyOrder("시간제코드 시간선택제 정규직", "시간제코드 시간선택제 계약직")
+                assertThat(titlesOf("FULL_TIME"))
+                    .containsExactlyInAnyOrder("시간제코드 정규직", "시간제코드 시간선택제 정규직")
+                assertThat(titlesOf("CONTRACT"))
+                    .containsExactlyInAnyOrder("시간제코드 계약직", "시간제코드 시간선택제 계약직")
+                // 두 유형을 함께 골라도 한 번만 나온다
+                assertThat(titlesOf("PART_TIME", "FULL_TIME")).containsExactlyInAnyOrder(
+                    "시간제코드 정규직", "시간제코드 시간선택제 정규직", "시간제코드 시간선택제 계약직",
+                )
             }
 
             @Test
@@ -919,6 +1008,7 @@ class JobPostingControllerIntegrationTest : IntegrationTestSupport() {
                 .andExpect(jsonPath("$.wantedAuthNo").value(posting.wantedAuthNo))
                 .andExpect(jsonPath("$.dtlRecrContUrl").value(posting.dtlRecrContUrl!!))
                 .andExpect(jsonPath("$.receiptCloseDt").value("채용시까지"))
+                .andExpect(jsonPath("$.postedAtEstimated").value(false))
         }
 
         @Test
@@ -1084,6 +1174,74 @@ class JobPostingControllerIntegrationTest : IntegrationTestSupport() {
                 .andExpect(jsonPath("$.wantedTitle").value("상세조회 테스트 공고"))
                 .andExpect(jsonPath("$.company.corpNm").value("상세조회병원"))
                 .andExpect(jsonPath("$.isBookmarked").value(false))
+        }
+
+        private fun save(posting: JobPosting): JobPosting = posting.also {
+            entityManager.persist(it)
+            entityManager.flush()
+            entityManager.clear()
+        }
+
+        @Test
+        fun `접수 시작일을 아는 공고는 그 날짜를, 모르는 공고는 null 을 준다`() {
+            val known = save(TestFixtures.hospitalJobPosting().apply { applicationStartOn = LocalDate.of(2026, 12, 28) })
+            val unknown = save(TestFixtures.jobPosting())
+
+            mockMvc.perform(get("/api/v1/job-postings/{id}", known.id!!))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.applicationStartOn").value("2026-12-28"))
+            mockMvc.perform(get("/api/v1/job-postings/{id}", unknown.id!!))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.applicationStartOn").value(null))
+        }
+
+        @Test
+        fun `진행 중인 공고는 그 출처를 마지막으로 빠짐없이 읽은 때를 확인한 시각으로 준다`() {
+            // 부분만 읽은 때(lastSyncedAt)는 모든 공고를 확인한 때가 아니다
+            entityManager.persist(
+                JobSyncState(
+                    SourceType.HOSPITAL,
+                    lastSyncedAt = LocalDateTime.of(2026, 12, 26, 14, 30),
+                    lastFullSyncAt = LocalDateTime.of(2026, 12, 26, 6, 30),
+                )
+            )
+            entityManager.persist(JobSyncState(SourceType.ALIO, lastSyncedAt = LocalDateTime.of(2026, 12, 26, 14, 30)))
+            val attachments = listOf("https://example.com/a.hwp", "https://example.com/b.pdf")
+            val hospital = save(TestFixtures.hospitalJobPosting().apply { corpAttachList += attachments })
+            val closed = save(TestFixtures.hospitalJobPosting(isActive = false))
+            val neverFullyRead = save(JobPosting(wantedAuthNo = "ALIO-900001", sourceType = SourceType.ALIO))
+            val neverRead = save(TestFixtures.jobPosting())
+
+            mockMvc.perform(get("/api/v1/job-postings/{id}", hospital.id!!))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.checkedAt").value("2026-12-26T06:30:00"))
+                .andExpect(jsonPath("$.corpAttachList", contains(*attachments.toTypedArray())))
+            for (posting in listOf(closed, neverFullyRead, neverRead)) {
+                mockMvc.perform(get("/api/v1/job-postings/{id}", posting.id!!))
+                    .andExpect(status().isOk)
+                    .andExpect(jsonPath("$.checkedAt").value(null))
+            }
+        }
+
+        @Test
+        fun `상세에서만 공고 글에서 읽은 전형 일정을 준다`() {
+            val closesOn = LocalDate.now().plusDays(7)
+            val notice = SelectionNotices.of(documentResultOn = closesOn.plusDays(3), finalResultOn = closesOn.plusDays(9))
+            val written = save(SelectionNotices.posting(notice, closesOn))
+            val unwritten = save(SelectionNotices.posting(closesOn = closesOn))
+
+            mockMvc.perform(get("/api/v1/job-postings/{id}", written.id!!))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.selectionSchedule.documentResultOn").value(closesOn.plusDays(3).toString()))
+                .andExpect(jsonPath("$.selectionSchedule.interviewOn").value(null))
+                .andExpect(jsonPath("$.selectionSchedule.finalResultOn").value(closesOn.plusDays(9).toString()))
+            mockMvc.perform(get("/api/v1/job-postings/{id}", unwritten.id!!))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.selectionSchedule").value(null))
+            mockMvc.perform(get("/api/v1/job-postings"))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.content[*].id", hasItem(written.id!!.toInt())))
+                .andExpect(jsonPath("$.content[*].selectionSchedule", everyItem(nullValue())))
         }
 
         @Test

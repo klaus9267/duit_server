@@ -1,8 +1,10 @@
 package duit.server.domain.job.dto
 
+import duit.server.domain.job.entity.FacilityType
 import duit.server.domain.job.entity.JobPosting
 import duit.server.domain.job.entity.SourceType
 import io.swagger.v3.oas.annotations.media.Schema
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 @Schema(description = "채용공고 응답")
@@ -175,11 +177,34 @@ data class JobPostingResponse(
     @Schema(description = "채용 문의 팩스번호")
     val chargerFaxNo: String?,
 
+    @Schema(
+        description = """기관 종류. 목록의 facilityTypes 필터와 같은 기준이다. 새로 배포한 직후 아직 정하지 못한 공고는 null
+- HOSPITAL: 병원·의원
+- CARE_HOSPITAL: 요양병원
+- CARE_FACILITY: 요양원·복지시설
+- OTHER: 그 외""",
+        example = "HOSPITAL",
+    )
+    val facilityType: FacilityType?,
+
     @Schema(description = "현재 사용자의 북마크 여부", example = "false")
     val isBookmarked: Boolean,
 
     @Schema(description = "출처 공고 등록 시각 (잡알리오는 공고 시작일, 병원 채용 페이지는 게시일)", example = "2026-04-16T00:00:00")
     val postedAt: LocalDateTime,
+
+    @Schema(
+        description = "postedAt 이 추정값인지. 병원 채용 페이지에 등록일도 접수 시작일도 없어 처음 본 날을 넣었으면 true 이고, 실제로는 더 오래된 공고일 수 있다. 새로 올라온 공고만 모아 보일 때 뺀다",
+        example = "false",
+    )
+    val postedAtEstimated: Boolean,
+
+    @Schema(
+        description = "접수를 시작하는 날. 모르면 null (지금은 병원 채용 페이지 공고만 알 수 있다)",
+        example = "2026-04-20",
+        nullable = true,
+    )
+    val applicationStartOn: LocalDate?,
 
     @Schema(description = "정렬용 접수 마감 시각. 채용시까지/상시 공고는 null", example = "2026-04-30T00:00:00")
     val expiresAt: LocalDateTime?,
@@ -195,6 +220,17 @@ data class JobPostingResponse(
         example = "1.2"
     )
     val distanceKm: Double? = null,
+
+    @Schema(
+        description = "이 공고가 아직 진행 중인 것을 마지막으로 확인한 시각 (출처의 공고를 마지막으로 빠짐없이 읽은 때). " +
+            "내려간 공고이거나 아직 확인한 적이 없으면 null. 상세 조회에서만 준다 (목록·알림에서는 늘 null)",
+        example = "2026-04-16T10:30:00",
+        nullable = true,
+    )
+    val checkedAt: LocalDateTime? = null,
+
+    @Schema(description = "공고 글에서 읽은 전형 일정. 읽은 날짜가 없으면 null. 상세 조회에서만 준다", nullable = true)
+    val selectionSchedule: SelectionScheduleResponse? = null,
 ) {
     companion object {
         fun from(
@@ -202,6 +238,8 @@ data class JobPostingResponse(
             isBookmarked: Boolean = false,
             isCompanyBookmarked: Boolean = false,
             distanceKm: Double? = null,
+            checkedAt: LocalDateTime? = null,
+            selectionSchedule: SelectionScheduleResponse? = null,
         ) = JobPostingResponse(
             id = jobPosting.id!!,
             wantedAuthNo = jobPosting.wantedAuthNo,
@@ -256,12 +294,17 @@ data class JobPostingResponse(
             empChargerDpt = jobPosting.empChargerDpt,
             contactTelno = jobPosting.contactTelno,
             chargerFaxNo = jobPosting.chargerFaxNo,
+            facilityType = jobPosting.facilityType,
             isBookmarked = isBookmarked,
             postedAt = jobPosting.postedAt,
+            postedAtEstimated = jobPosting.postedAtEstimated,
+            applicationStartOn = jobPosting.applicationStartOn,
             expiresAt = jobPosting.expiresAt,
             createdAt = jobPosting.createdAt,
             updatedAt = jobPosting.updatedAt,
             distanceKm = distanceKm,
+            checkedAt = checkedAt,
+            selectionSchedule = selectionSchedule,
         )
     }
 }

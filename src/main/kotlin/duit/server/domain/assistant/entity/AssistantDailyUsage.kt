@@ -39,6 +39,10 @@ class AssistantDailyUsage(
     @Column(name = "message_count", nullable = false)
     var messageCount: Int = 0,
 
+    /** 답을 주지 못해 [messageCount] 에서 뺀 질문 수 */
+    @Column(name = "uncounted_count", nullable = false)
+    var uncountedCount: Int = 0,
+
     /** 비용 (USD × 1,000,000) */
     @Column(name = "cost_micros", nullable = false)
     var costMicros: Long = 0,

@@ -2,16 +2,26 @@ package duit.server.domain.job.service
 
 import duit.server.domain.alarm.entity.Alarm
 import duit.server.domain.alarm.entity.AlarmType
+import duit.server.domain.job.dto.JobDeadline
+import duit.server.domain.job.dto.JobDeadlineChange
+import duit.server.domain.job.dto.JobPostingChange
+import duit.server.domain.job.dto.JobPostingResponse
+import duit.server.domain.job.entity.CloseType
+import duit.server.domain.job.entity.FacilityType
 import duit.server.domain.job.entity.JobBookmark
+import duit.server.domain.job.entity.JobCareer
 import duit.server.domain.job.entity.JobPostingWork24Detail
+import duit.server.domain.job.entity.JobShiftTime
+import duit.server.domain.job.entity.JobTraits
 import duit.server.domain.job.entity.SourceType
 import duit.server.domain.job.repository.JobPostingRepository
-import duit.server.support.IntegrationTestSupport
-import duit.server.support.fixture.TestFixtures
 import duit.server.infrastructure.external.job.dto.CompanyFetchResult
 import duit.server.infrastructure.external.job.dto.JobFetchBatch
 import duit.server.infrastructure.external.job.dto.JobFetchResult
+import duit.server.support.IntegrationTestSupport
+import duit.server.support.fixture.TestFixtures
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.within
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -20,6 +30,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 @DisplayName("JobSyncWriter 통합 테스트")
 class JobSyncWriterIntegrationTest : IntegrationTestSupport() {
@@ -104,6 +115,100 @@ class JobSyncWriterIntegrationTest : IntegrationTestSupport() {
         assertThat(listedAuthNos("인천")).containsExactlyInAnyOrder("ALIO-306545", "ALIO-306804")
     }
 
+    @Test
+    fun `반영할 때 기관 종류·경력·근무를 읽어 두고, 글이 바뀌면 다시 읽는다`() {
+        fun result(career: String, hours: String) = work24("K-TRAITS", "병동 간호사 모집", "듀잇요양병원").let {
+            it.copy(detail = it.detail.copy(enterTpNm = career, workdayWorkhrCont = hours))
+        }
+        fun traits() = jobPostingRepository.findAllByWantedAuthNoIn(listOf("K-TRAITS")).single().traits
+
+        writer.write(SourceType.WORK24, complete(result("신입", "3교대")), later())
+        assertThat(traits()).isEqualTo(
+            JobTraits(
+                facilityType = FacilityType.CARE_HOSPITAL,
+                careerBits = JobCareer.bitsOf(listOf(JobCareer.GRADUATE, JobCareer.ENTRY)),
+                shiftBits = JobShiftTime.bitsOf(listOf(JobShiftTime.entries.toSet())),
+            )
+        )
+
+        writer.write(SourceType.WORK24, complete(result("경력 (최소3년) 필수", "상근")), later())
+        assertThat(traits()).isEqualTo(
+            JobTraits(
+                facilityType = FacilityType.CARE_HOSPITAL,
+                careerBits = JobCareer.bitsOf(listOf(JobCareer.THREE_TO_FIVE)),
+                shiftBits = JobShiftTime.bitsOf(listOf(setOf(JobShiftTime.DAY))),
+            )
+        )
+    }
+
+    @Test
+    fun `다시 읽으면 달라진 공고만 고치고 수정 시각은 그대로 둔다`() {
+        writer.write(
+            SourceType.WORK24,
+            complete(work24("K-STALE", "병동 간호사 모집", "듀잇병원"), work24("K-SAME", "병동 간호사 모집", "듀잇의원")),
+            later(),
+        )
+        val (stale, same) = listOf("K-STALE", "K-SAME")
+            .map { jobPostingRepository.findAllByWantedAuthNoIn(listOf(it)).single() }
+        val before = stale.updatedAt
+        val traits = requireNotNull(stale.traits)
+
+        // 예전 규칙으로 읽은 값과, 전환 중 이전 버전 서버가 넣어 비어 있는 값
+        jobPostingRepository.updateTraits(listOf(stale.id!!), FacilityType.OTHER, careerBits = 0, shiftBits = 0)
+        assertThat(writer.findIdsToReadTraits()).contains(stale.id, same.id)
+        assertThat(writer.refreshTraits(listOf(stale.id!!, same.id!!))).isEqualTo(1)
+
+        val refreshed = jobPostingRepository.findById(stale.id!!).orElseThrow()
+        assertThat(refreshed.traits).isEqualTo(traits)
+        assertThat(refreshed.updatedAt).isCloseTo(before, within(1, ChronoUnit.MILLIS))
+        assertThat(writer.refreshTraits(listOf(stale.id!!, same.id!!))).isZero()
+    }
+
+    @Test
+    fun `내려간 공고는 아직 읽지 않았을 때만 다시 읽는다`() {
+        val unread = TestFixtures.jobPosting(isActive = false).also(entityManager::persist)
+        val read = TestFixtures.jobPosting(isActive = false).also(entityManager::persist)
+        entityManager.flush()
+        writer.refreshTraits(listOf(read.id!!))
+
+        assertThat(writer.findIdsToReadTraits()).contains(unread.id).doesNotContain(read.id)
+    }
+
+    @Test
+    fun `저장된 공고와 마감이나 자격이 달라진 공고를 돌려주고, 같은 글을 다시 읽거나 띄어쓰기만 다르면 돌려주지 않는다`() {
+        val original = work24("K-CHANGED", "병동 간호사 모집", "듀잇병원").let {
+            it.copy(detail = it.detail.copy(certificate = "간호사 면허", enterTpNm = "신입"))
+        }
+        fun sync(detail: JobPostingWork24Detail): List<JobPostingChange> =
+            writer.write(SourceType.WORK24, complete(original.copy(detail = detail)), later()).changes.also {
+                entityManager.flush()
+                entityManager.clear()
+            }
+
+        assertThat(sync(original.detail)).isEmpty()
+        assertThat(sync(original.detail)).isEmpty()
+        assertThat(sync(original.detail.copy(certificate = " 간호사  면허. "))).isEmpty()
+
+        val id = jobPostingRepository.findAllByWantedAuthNoIn(listOf("K-CHANGED")).single().id!!
+        val extended = deadline.plusDays(7)
+        val changed = original.detail.copy(
+            receiptCloseDt = extended.format(DateTimeFormatter.BASIC_ISO_DATE),
+            expiresAt = extended,
+            enterTpNm = "경력 (최소3년) 필수",
+        )
+        assertThat(sync(changed)).containsExactly(
+            JobPostingChange(
+                jobPostingId = id,
+                deadline = JobDeadlineChange(
+                    before = JobDeadline(CloseType.FIXED, deadline.toLocalDate()),
+                    after = JobDeadline(CloseType.FIXED, extended.toLocalDate()),
+                ),
+                requirementsChanged = true,
+            )
+        )
+        assertThat(sync(changed)).isEmpty()
+    }
+
     private fun hospital(
         id: String,
         title: String,
@@ -125,6 +230,30 @@ class JobSyncWriterIntegrationTest : IntegrationTestSupport() {
         company = CompanyFetchResult(corpNm = hospitalName, corpAddr = address, homePg = "https://hospital.example/"),
         duplicateHintIds = hints,
     )
+
+    @Test
+    fun `처음 본 날을 등록일로 넣은 공고를 표시해 두고, 등록일을 알게 되면 날짜와 함께 고친다`() {
+        val id = "HOSP-0000000000000000000000e1"
+        val undated = hospital(id, "병동 간호사 채용", "한림병원", "인천광역시 계양구 장제로 722", expiresAt = null)
+        fun sync(detail: JobPostingWork24Detail): JobPostingResponse {
+            writer.write(SourceType.HOSPITAL, complete(undated.copy(detail = detail)), later())
+            entityManager.flush()
+            entityManager.clear()
+            return JobPostingResponse.from(jobPostingRepository.findAllByWantedAuthNoIn(listOf(id)).single())
+        }
+
+        assertThat(sync(undated.detail.copy(postedAtEstimated = true)).postedAtEstimated).isTrue()
+
+        val known = sync(undated.detail.copy(postedAt = posted.minusYears(1)))
+        assertThat(known.postedAtEstimated).isFalse()
+        assertThat(known.postedAt).isEqualTo(posted.minusYears(1))
+        assertThat(known.applicationStartOn).isNull()
+
+        // 접수 시작일은 나중에 알게 되거나 미뤄질 수 있다
+        val opensOn = LocalDate.now().plusDays(3)
+        assertThat(sync(undated.detail.copy(applicationStartOn = opensOn)).applicationStartOn).isEqualTo(opensOn)
+        assertThat(sync(undated.detail.copy(applicationStartOn = opensOn.plusDays(1))).applicationStartOn).isEqualTo(opensOn.plusDays(1))
+    }
 
     @Test
     fun `게시 중단된 병원 공고는 북마크·알람과 함께 지우고, 빠진 공고로 세지 않는다`() {

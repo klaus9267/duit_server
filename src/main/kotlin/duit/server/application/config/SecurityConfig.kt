@@ -66,17 +66,22 @@ class SecurityConfig(
                         "/api/v1/events/migrate-status",
                         "/api/v1/scheduler/**",
                         "/api/v1/views/**",
+                        // 캘린더 앱에 따라 받아 가기 전에 HEAD 로 먼저 확인한다
+                        "/api/v1/calendar-feed/{token}/duit.ics",
                         "/uploads/**",
                     ).permitAll()
                     .requestMatchers(
                         HttpMethod.POST,
                         "/api/v1/auth/social",
+                        "/api/v2/auth/social",
                         "/api/v1/auth/token",
                         "/api/v1/auth/id-token",
                         "/api/v1/events",
                         "/api/v1/admin/auth/login",
                         "/api/v1/admin/auth/login/verify",
-                        "/api/v1/alarms/test"
+                        "/api/v1/alarms/test",
+                        "/api/v1/friend-links/open/{token}/days-off",
+                        "/api/v1/wards/find",
                     ).permitAll()
                     // 회사 북마크 목록은 인증 필요 — `{companyId}` 와일드카드보다 먼저 평가되어야 함
                     .requestMatchers(HttpMethod.GET, "/api/v1/companies/bookmarked")
@@ -92,6 +97,7 @@ class SecurityConfig(
                         "/api/v2/events/{eventId}",
                         "/api/v1/hosts",
                         "/api/v1/job-postings",
+                        "/api/v1/job-postings/count",
                         "/api/v1/job-postings/calendar",
                         "/api/v1/job-postings/{jobPostingId}",
                         "/api/v1/companies",
@@ -100,6 +106,12 @@ class SecurityConfig(
                         "/api/v1/volunteers/{programId}",
                         "/api/v1/volunteers/organizations",
                         "/api/v1/volunteers/organizations/{organizationId}",
+                        "/api/v1/holidays",
+                        "/api/v1/friend-links/open/{token}",
+                        "/api/v1/friend-rooms/open/{token}",
+                        "/api/v1/wards/open/{token}",
+                        "/api/v1/duty-link/open/{token}",
+                        "/api/v1/plus/plans",
                     ).permitAll()
 
                     // CORS preflight 요청 (OPTIONS) 허용

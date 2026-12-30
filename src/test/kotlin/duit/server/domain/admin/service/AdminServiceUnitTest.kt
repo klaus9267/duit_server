@@ -50,7 +50,7 @@ class AdminServiceUnitTest {
         @Test
         @DisplayName("등록 순 내림차순 고정 정렬로 조회하고 페이지 정보를 함께 반환한다")
         fun returnsPage() {
-            val content = listOf(AdminResponse(20L, "target", 2L, "대상", null, LocalDateTime.now()))
+            val content = listOf(AdminResponse(20L, "target", 2L, "대상", LocalDateTime.now()))
             every { adminRepository.findAllAdmins(any()) } returns PageImpl(content, PageRequest.of(0, 10), 1)
 
             val result = adminService.getAdmins(AdminPaginationParam())

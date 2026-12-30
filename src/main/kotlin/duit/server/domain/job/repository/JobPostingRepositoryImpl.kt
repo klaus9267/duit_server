@@ -3,13 +3,16 @@ package duit.server.domain.job.repository
 import com.querydsl.core.types.dsl.BooleanExpression
 import com.querydsl.core.types.dsl.Expressions
 import com.querydsl.core.types.dsl.NumberExpression
+import com.querydsl.core.types.dsl.NumberPath
 import com.querydsl.core.types.dsl.StringPath
 import com.querydsl.jpa.JPAExpressions
+import com.querydsl.jpa.impl.JPAQuery
 import com.querydsl.jpa.impl.JPAQueryFactory
 import duit.server.domain.job.dto.JobPostingCalendarResponse
 import duit.server.domain.job.dto.JobPostingCursor
 import duit.server.domain.job.dto.JobPostingCursorPaginationParam
 import duit.server.domain.job.dto.JobPostingDuplicateCandidate
+import duit.server.domain.job.dto.JobPostingFilterParam
 import duit.server.domain.job.dto.JobPostingLocationQuery
 import duit.server.domain.job.dto.JobPostingSortField
 import duit.server.domain.job.dto.LocationPrecision
@@ -17,7 +20,9 @@ import duit.server.domain.job.entity.AddressLocationStatus
 import duit.server.domain.job.entity.CloseType
 import duit.server.domain.job.entity.Company
 import duit.server.domain.job.entity.EmploymentType
+import duit.server.domain.job.entity.JobCareer
 import duit.server.domain.job.entity.JobPosting
+import duit.server.domain.job.entity.JobShiftTime
 import duit.server.domain.job.entity.QAddressLocation
 import duit.server.domain.job.entity.QCompany
 import duit.server.domain.job.entity.QJobBookmark
@@ -48,76 +53,11 @@ class JobPostingRepositoryImpl(
         currentUserId: Long?,
         cursor: JobPostingCursor?,
     ): List<JobPosting> {
-        val bookmarkedOnly = param.bookmarked && currentUserId != null
         val location = param.locationQuery()
-        val query = queryFactory
-            .selectFrom(jobPosting)
-            .apply {
-                if (bookmarkedOnly) {
-                    join(jobPosting.bookmarks, jobBookmark)
-                        .on(jobBookmark.user().id.eq(currentUserId))
-                }
-                if (location != null) {
-                    join(jobPostingLocation).on(jobPostingLocation.jobPostingId.eq(jobPosting.id))
-                    join(jobPostingLocation.addressLocation(), addressLocation)
-                }
-            }
 
-        val conditions = mutableListOf<BooleanExpression?>()
-        conditions += listedConditions(bookmarkedOnly)
-        conditions += JobPostingListing.notExpired(jobPosting)
-
-        param.companyId?.let { conditions += jobPostingCompanyId.eq(it) }
-
-        if (!param.workRegions.isNullOrEmpty()) {
-            conditions += buildWorkRegionCondition(param.workRegions)
-        }
-
-        if (!param.employmentTypes.isNullOrEmpty()) {
-            conditions += buildEmploymentTypeCondition(param.employmentTypes)
-        }
-
-        param.educationLevel?.let {
-            conditions += jobPosting.eduNm.containsIgnoreCase(it.displayName)
-        }
-
-        param.salaryType?.let {
-            conditions += jobPosting.salTpNm.containsIgnoreCase(it.displayName)
-        }
-
-        if (!param.closeTypes.isNullOrEmpty()) {
-            conditions += param.closeTypes.map {
-                when (it) {
-                    CloseType.FIXED -> jobPosting.receiptCloseDt.isNotNull
-                        .and(jobPosting.receiptCloseDt.containsIgnoreCase("채용시까지").not())
-                        .and(jobPosting.receiptCloseDt.containsIgnoreCase("상시").not())
-                    CloseType.ON_HIRE -> jobPosting.receiptCloseDt.containsIgnoreCase("채용시까지")
-                    CloseType.ONGOING -> jobPosting.receiptCloseDt.containsIgnoreCase("상시")
-                }
-            }.reduceOrNull(BooleanExpression::or)
-        }
-
-        param.searchKeyword?.let { keyword ->
-            conditions += jobPosting.wantedTitle.containsIgnoreCase(keyword)
-                .or(jobPosting.jobsNm.containsIgnoreCase(keyword))
-                .or(jobPosting.jobCont.containsIgnoreCase(keyword))
-                .or(
-                    JPAExpressions
-                        .selectOne()
-                        .from(jobCompany)
-                        .where(
-                            jobCompany.id.eq(jobPostingCompanyId),
-                            jobCompany.corpNm.containsIgnoreCase(keyword),
-                        )
-                        .exists()
-                )
-        }
-
-        conditions += buildLocationCondition(location)
-        conditions += buildCursorCondition(cursor, location)
-
-        return query
-            .where(*conditions.filterNotNull().toTypedArray())
+        return queryFactory.selectFrom(jobPosting)
+            .matching(param, currentUserId)
+            .apply { buildCursorCondition(cursor, location)?.let { where(it) } }
             .orderBy(
                 *when (param.field) {
                     JobPostingSortField.CREATED_AT -> arrayOf(jobPosting.postedAt.desc(), jobPosting.id.desc())
@@ -138,6 +78,94 @@ class JobPostingRepositoryImpl(
             .limit(param.size.toLong() + 1)
             .fetch()
     }
+
+    override fun countJobPostings(filter: JobPostingFilterParam, currentUserId: Long?): Long =
+        queryFactory.select(jobPosting.count()).from(jobPosting)
+            .matching(filter, currentUserId)
+            .fetchOne() ?: 0L
+
+    // 목록과 개수가 함께 쓰는 노출 조건·필터. 조인은 모두 공고 하나에 한 행이라 개수가 부풀지 않는다
+    private fun <T> JPAQuery<T>.matching(filter: JobPostingFilterParam, currentUserId: Long?): JPAQuery<T> {
+        val bookmarkedOnly = filter.bookmarked && currentUserId != null
+        val location = filter.locationQuery()
+        if (bookmarkedOnly) {
+            join(jobPosting.bookmarks, jobBookmark).on(jobBookmark.user().id.eq(currentUserId))
+        }
+        if (location != null) {
+            join(jobPostingLocation).on(jobPostingLocation.jobPostingId.eq(jobPosting.id))
+            join(jobPostingLocation.addressLocation(), addressLocation)
+        }
+
+        val conditions = mutableListOf<BooleanExpression?>()
+        conditions += listedConditions(bookmarkedOnly)
+        conditions += JobPostingListing.notExpired(jobPosting)
+
+        filter.companyId?.let { conditions += jobPostingCompanyId.eq(it) }
+
+        if (!filter.workRegions.isNullOrEmpty()) {
+            conditions += buildWorkRegionCondition(filter.workRegions)
+        }
+
+        if (!filter.employmentTypes.isNullOrEmpty()) {
+            conditions += buildEmploymentTypeCondition(filter.employmentTypes)
+        }
+
+        filter.educationLevel?.let {
+            conditions += jobPosting.eduNm.containsIgnoreCase(it.displayName)
+        }
+
+        filter.salaryType?.let {
+            conditions += jobPosting.salTpNm.containsIgnoreCase(it.displayName)
+        }
+
+        if (!filter.closeTypes.isNullOrEmpty()) {
+            conditions += filter.closeTypes.map {
+                when (it) {
+                    CloseType.FIXED -> jobPosting.receiptCloseDt.isNotNull
+                        .and(jobPosting.receiptCloseDt.containsIgnoreCase(CloseType.ON_HIRE_TEXT).not())
+                        .and(jobPosting.receiptCloseDt.containsIgnoreCase(CloseType.ONGOING_TEXT).not())
+                    CloseType.ON_HIRE -> jobPosting.receiptCloseDt.containsIgnoreCase(CloseType.ON_HIRE_TEXT)
+                    CloseType.ONGOING -> jobPosting.receiptCloseDt.containsIgnoreCase(CloseType.ONGOING_TEXT)
+                }
+            }.reduceOrNull(BooleanExpression::or)
+        }
+
+        if (!filter.facilityTypes.isNullOrEmpty()) {
+            conditions += jobPosting.facilityType.`in`(filter.facilityTypes)
+        }
+
+        if (!filter.careers.isNullOrEmpty()) {
+            conditions += hasAnyBit(jobPosting.careerBits, JobCareer.bitsOf(filter.careers))
+        }
+
+        if (!filter.shifts.isNullOrEmpty()) {
+            conditions += hasAnyBit(jobPosting.shiftBits, JobShiftTime.choiceBit(filter.shifts))
+        }
+
+        filter.searchKeyword?.let { keyword ->
+            conditions += jobPosting.wantedTitle.containsIgnoreCase(keyword)
+                .or(jobPosting.jobsNm.containsIgnoreCase(keyword))
+                .or(jobPosting.jobCont.containsIgnoreCase(keyword))
+                .or(
+                    JPAExpressions
+                        .selectOne()
+                        .from(jobCompany)
+                        .where(
+                            jobCompany.id.eq(jobPostingCompanyId),
+                            jobCompany.corpNm.containsIgnoreCase(keyword),
+                        )
+                        .exists()
+                )
+        }
+
+        conditions += buildLocationCondition(location)
+
+        return where(*conditions.filterNotNull().toTypedArray())
+    }
+
+    // H2 는 bitand 의 인자가 바인딩 파라미터면 타입을 정하지 못한다. 서버가 만든 정수라 식에 바로 적는다
+    private fun hasAnyBit(column: NumberPath<Int>, bits: Int): BooleanExpression =
+        Expressions.numberTemplate(Int::class.javaObjectType, "bitand({0}, $bits)", column).ne(0)
 
     // 목록과 노출 조건이 같다. 다만 달력은 지난 날짜도 그리므로 마감이 지난 공고를 빼지 않는다
     override fun findCalendarJobPostings(month: YearMonth, bookmarkedBy: Long?): List<JobPostingCalendarResponse> {
@@ -246,9 +274,19 @@ class JobPostingRepositoryImpl(
             val textConditions = workRegionAliases[region].orEmpty()
                 .map { missingCodeCondition.and(buildWorkRegionTextCondition(it)) }
 
-            codeConditions + textConditions +
-                listOfNotNull(buildAlioCodeCondition(jobPosting.regionCd, alioWorkRegionCodes[region]))
+            codeConditions + textConditions + listOfNotNull(
+                buildMergedGwangjuJeonnamCondition(region),
+                buildAlioCodeCondition(jobPosting.regionCd, alioWorkRegionCodes[region]),
+            )
         }.reduceOrNull(BooleanExpression::or)
+
+    // 고용24는 전남광주통합특별시 공고에 12로 시작하는 시군구 코드를 보낸다. 옛 광주 자치구만 광주, 나머지는 전남이다
+    private fun buildMergedGwangjuJeonnamCondition(region: WorkRegion): BooleanExpression? = when (region) {
+        WorkRegion.GWANGJU -> jobPosting.regionCd.`in`(mergedGwangjuDistrictCodes)
+        WorkRegion.JEONNAM -> jobPosting.regionCd.startsWith(MERGED_GWANGJU_JEONNAM_PREFIX)
+            .and(jobPosting.regionCd.notIn(mergedGwangjuDistrictCodes))
+        else -> null
+    }
 
     private fun buildEmploymentTypeCondition(employmentTypes: List<EmploymentType>): BooleanExpression? =
         employmentTypes.flatMap { employmentType ->
@@ -355,6 +393,11 @@ private val workRegionCodePrefixes = mapOf(
     WorkRegion.JEJU to listOf("50"),
 )
 
+private const val MERGED_GWANGJU_JEONNAM_PREFIX = "12"
+
+// 동구, 서구, 남구, 북구, 광산구 (2026-12-22 운영 공고에서 확인)
+private val mergedGwangjuDistrictCodes = listOf("12210", "12240", "12270", "12300", "12330")
+
 private val workRegionAliases = mapOf(
     WorkRegion.SEOUL to listOf("서울", "서울특별시"),
     WorkRegion.BUSAN to listOf("부산", "부산광역시"),
@@ -376,9 +419,11 @@ private val workRegionAliases = mapOf(
     WorkRegion.ETC to listOf("기타"),
 )
 
+// 고용24 11·21 은 기간의 정함이 없는·있는 근로계약의 시간(선택)제다. 정규직·계약직이면서 파트타임이기도 하다
 private val employmentTypeCodeValues = mapOf(
     EmploymentType.FULL_TIME to listOf("10", "11"),
     EmploymentType.CONTRACT to listOf("20", "21"),
+    EmploymentType.PART_TIME to listOf("11", "21"),
     EmploymentType.DISPATCH to listOf("4"),
 )
 

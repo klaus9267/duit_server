@@ -1,8 +1,8 @@
 # AI 비서 (domain.assistant)
 
 > 앱 어느 화면에서나 부르는 개인 비서. 채용 공고·행사·봉사·병원을 찾아 비교하고, 북마크·알림 구독을 관리하고,
-> 간호 공부(퀴즈·약물 계산)와 지원 준비를 돕는다. 답은 글과 **인터랙티브 위젯**(카드·표·차트·계산기·퀴즈·버튼)으로 그린다.
-> 사용자 한 명 = 대화 하나 (초기화 없음). 오래된 대화는 자동으로 요약해 접는다.
+> 내 근무표에서 나이트와 오프를 세고, 간호 공부(퀴즈·약물 계산)와 지원 준비를 돕는다. 답은 글과 **인터랙티브 위젯**(카드·표·차트·계산기·퀴즈·버튼)으로 그린다.
+> 사용자 한 명 = 대화 하나. 사용자가 지우면 빈 대화에서 다시 시작한다. 오래된 대화는 자동으로 요약해 접는다.
 
 ## 한눈에
 
@@ -11,10 +11,10 @@
 | 모델 | OpenGateway `deepseek/deepseek-v4.1-flash-eco` (OpenAI 호환 스트리밍, 생각 high) |
 | 단가 | 입력 $0.03/M, 캐시 입력 $0.0006/M, 출력 $0.12/M (`assistant.llm.*-price-per-million`) |
 | 컨텍스트 | 요청(프롬프트 + 최대 출력) ≤ 256K. 프롬프트 예산 = 256,000 − 16,384 − 12,000(여유) = 227,616 |
-| 하루 한도 | 사용자 30회 (가입한 날 10회), 사용자 하루 $0.05, 서비스 하루 $0.60 · 한 달 $10 |
+| 하루 한도 | 사용자 30회 (가입한 날 10회), 사용자 하루 $0.05, 서비스 하루 $0.60 · 한 달 $10. 듀잇 플러스는 60회, 하루 $0.20 이고 서비스 한도에 막히지 않는다 |
 | 스트림 | `POST api/v1/assistant/messages` → `text/event-stream` |
 | 실시간 | `GET api/v1/assistant/events` → `text/event-stream` (다른 기기의 새 질문·위젯 입력) |
-| 테이블 | V21: `assistant_threads`, `assistant_turns`, `assistant_memories`, `assistant_daily_usages`, `assistant_daily_budgets`, `assistant_actions`, `assistant_controls`. V22: `assistant_widget_inputs`, `assistant_turns.widget_note` |
+| 테이블 | V21: `assistant_threads`, `assistant_turns`, `assistant_memories`, `assistant_daily_usages`, `assistant_daily_budgets`, `assistant_actions`, `assistant_controls`. V22: `assistant_widget_inputs`, `assistant_turns.widget_note`. V38: `assistant_threads.duty_access`, `assistant_turns.reads_duties` |
 | 끄기 | `ASSISTANT_ENABLED=false` (기본) 또는 관리자 `PUT api/v1/admin/assistant/control` |
 
 ## 흐름
@@ -39,7 +39,9 @@
   `tool`(도구·레지스트리), `ui`(위젯 검증·표현식·SVG), `script`(QuickJS 샌드박스), `guard`(입출력 검사), `prompt`(지시문)
 - 모든 서비스는 `@Transactional(propagation = NOT_SUPPORTED)` + 짧은 `TransactionTemplate` 블록. 모델 호출 중에는 DB 연결을 잡지 않는다
 - `TurnHub` 가 15초마다 구독자에게 하트비트(`: ping`)를 보내고 차례 잠금을 늦춘다. 90초 동안 늦추지 못한 잠금은 서버가 죽은 것으로 보고 다음 질문이 가져간다
-- 끝난 차례 채널은 5분 동안 메모리에 남아 다시 붙을 수 있다. 그 뒤에는 DB 기록으로 답한다
+- 끝난 차례 채널은 5분 동안 메모리에 남아 다시 붙을 수 있다. 그 뒤에는 DB 기록으로 답한다. 저장된 답을 고치거나 지우면 채널도 버린다 (`TurnHub.forget`)
+- 도구가 사용자에게 먼저 물어야 하면(`ToolTurnOutput.askAndWait`) 모델을 더 부르지 않고 묻는 카드를 띄운 채 차례를 끝낸다 (`COMPLETED`, `error_code = WAITING`).
+  사용자가 좋다고 한 뒤 앱이 같은 `clientMessageId` 로 다시 보내면 그 차례를 처음부터 다시 돌린다 (`AssistantTurn.reopen`). 지금은 "근무 읽기" 만 쓴다
 - 위젯에 넣은 값은 `AssistantWidgetInputService` 가 위젯마다 저장하고, `AssistantLiveHub`(사용자별 실시간 연결)로 다른 기기에 알린다. 질문을 받을 때 그 뒤로 바뀐 값을 `[위젯 입력]` 글로 질문 앞에 붙인다 (아래 "위젯 입력")
 
 ## 격리 (다른 사용자 정보에 원리상 닿지 않음)
@@ -53,6 +55,8 @@
 5. **사용자의 것을 바꾸는 버튼은 서버가 만든다.** 위젯의 북마크·구독 버튼과 해제 확인 버튼은 서버가 그 사용자에게 묶인 일회성 ID(18바이트 임의값, 14일 만료)로 바꾼다. 남의 ID 를 누르면 404
 6. **위젯 항목 값은 서버가 DB 에서 채운다.** 모델이 제목·마감일을 지어내도 화면에는 실제 값과 그 사용자의 북마크 여부가 나간다
 7. **게이트웨이에는 실제 사용자 ID 를 보내지 않는다.** `ASSISTANT_USER_ID_SALT` 가 있으면 HMAC 가명(24자)만 보낸다
+8. **내 근무표는 사용자가 읽어도 된다고 한 뒤에만 읽는다.** 도구가 불릴 때마다 서버가 확인하고(`AssistantDutyAccess`), 허락하는 버튼은 모델이 만들 수 없다 (아래 "근무 읽기")
+9. **친구·병동의 근무와 일지를 읽는 도구는 만들지 않는다.** 도구가 친구·병동·일지 도메인이나 남의 근무를 읽는 `SharedDutyReader` 를 쓰면 `AssistantToolIsolationTest` 가 실패한다. 급여는 서버에 없다
 
 ## 컨텍스트 창과 압축
 
@@ -81,11 +85,52 @@
 - 건강·종교·정치, 연락처·주민번호 같은 정보는 저장하지 않도록 지시한다
 - 사용자는 목록을 보고 고치고 지우고, 기능을 끌 수 있다 (`memories` API). 끄면 시스템 지시에 기억을 넣지 않고 remember 가 실패한다
 
+## 근무 읽기
+
+나이트가 며칠인지, 긴 오프가 언제인지, 내일 몇 시에 나설지처럼 내 근무표를 알아야 하는 질문에는 `get_my_duties` 가 근무표를 읽어 준다. 도메인 규칙은 `duty-space.md` 와 같다.
+
+**허락**
+- 처음에는 꺼져 있다 (`assistant_threads.duty_access`). 근무표가 필요한 질문을 받으면 도구가 묻는 카드를 띄우고 차례를 멈춘다. 이때는 근무표를 하루라도 넣었는지만 본다
+- [읽어도 돼요] → 켜고, 멈춰 둔 질문에 그 자리에서 답한다. [안 할래요] → 카드 자리를 거절한 답으로 바꾸고 끝낸다. 거절한 것은 남기지 않아 다음에 근무를 물으면 다시 묻는다
+- '기억과 설정' 에서 언제든 켜고 끈다 (`PUT duty-access`, 지금 값은 `status.dutyAccess`). 끄면 다음 도구 호출부터 읽지 못한다
+
+**본 것은 그 답까지만 쓴다**
+- 근무표를 보고 한 답(`assistant_turns.reads_duties`)은 화면의 대화에만 남는다. 다음 질문의 지난 대화, 요약, 기억, `search_conversation`, `[위젯 입력]` 에는 들어가지 않는다. 남기면 다음 답이 그 말을 옮겨 쓰고, 옮긴 답은 읽기를 꺼도 지울 수 없다
+- 그 차례는 근무표를 보기 전까지만 저장한다 (`AssistantRunner.withoutDuties`). 본 결과와 답 자리에는 앱이 적은 표시만 둔다. 스크립트로 읽었거나 답을 쓰다 멈췄어도 같다
+- 이어서 묻는 말("그럼 다음 달은?")에는 근무표를 다시 읽을 때 바로 앞의 질문과 답을 `previousAnswer` 로 함께 준다 (`PreviousDutyAnswerReader`, 하루 안의 것만, 그 위젯에 넣은 값도). 읽기를 껐으면 도구가 묻고 멈추므로 이것도 나가지 않는다
+- 근무표를 본 뒤에는 `remember` 가 실패한다. 다음 질문부터는 다시 된다
+
+**모델에게 보내는 것**
+- 날짜, 근무 종류와 이름, 시작·끝 시각. 쉬는 날은 "오프", "휴가", "하루의 일부만 쉬는 휴가" 뿐이다. 휴가 이름, 연장근무, 식사, 희망 오프, 불려 나간 시간, 병동과 동료는 보내지 않는다
+- 셈은 서버가 한다 (`DutyCalendar`). 모델은 결과를 말로 옮기기만 한다. 앱의 달력이 세는 법과 같아야 한다
+  - `rosterUntil`: 근무를 넣은 마지막 날. 그 뒤는 쉬는 날이 아니라 모르는 날이다. 101일 뒤까지 넣었으면 주지 않는다
+  - 끝난 것과 남은 것: 근무가 끝난 시각으로 나눈다. 지금 하고 있는 근무는 남은 쪽이고 `inProgress` 를 붙인다. 쉬는 날과 시각을 정하지 않은 근무는 날짜로 나눈다
+  - 오프: 오프와 휴가를 함께 센다. 근무를 넣지 않은 날은 쉬는 날로 보지 않는다 (`daysWithoutDuty` 로 따로 준다)
+  - 긴 오프: 오늘부터 70일 안에서 아직 3일 넘게 남은 가장 가까운 쉬는 때 (3일도 들어간다). 없으면 그 안에서 앞으로 가장 길게 쉬는 때(`longestOff`)를 주고, 긴 오프를 물었으면 며칠까지 보고 없다고 하는지 `note` 로 알려 준다. 나이트 다음 날 시작하면 첫날은 회복일이라고 알려 준다
+  - 나설 시각(`leaveHomeAt`): 근무 시작 − 알람 설정의 가는 시간 − 일찍 도착할 시간. 알람 설정을 저장한 사람에게만, 다음 근무와 7일까지의 기간에만 준다. 자정을 넘겨 전날 나서야 하면 `전날 23:20` 처럼 적는다
+
+**도구** `get_my_duties {from?, to?, show?}`: 기간은 366일까지, 비우면 이번 달. `show` 는 화면에 함께 그릴 것(`night`·`day`·`evening`·`off`·`education`·`call` 은 한 달 달력, `long_off` 는 쉬는 날 띠). 한 달 달력은 한 달을 통째로 물었을 때만 그리고, 위젯을 더 띄울 자리가 없으면 숫자만 준다
+
+| 결과 | 언제 | 하루 횟수 |
+|------|------|-----------|
+| `rosterUntil`, `current`, `next`, `counts`, `daysWithoutDuty`, `nextAfterPeriod`, `longOff`·`longestOff`, `days`(62일까지), `previousAnswer` | 근무표가 있다 | 센다 |
+| `rosterUntil`, `current`, `next`, `daysWithDuty: 0`, `note`, `previousAnswer` (간호사에게는 근무표 넣는 버튼도) | 물은 기간에 넣은 근무가 없다 | 센다 |
+| `hasRoster: false`, `note` (간호사에게는 근무표 넣는 버튼도) | 근무표를 한 번도 넣지 않았다 | 세지 않는다 |
+| `allowed: false` + 묻는 카드 | 아직 허락하지 않았다 | 세지 않는다. 이어서 답할 때 센다 |
+
+- 근무표가 없을 때의 말은 근무 공간에서 고른 것(간호사·학생·입사 대기)에 맞춘다. 고르지 않은 배포된 앱에는 알 수 없다고만 한다
+- 물은 기간만 비었으면 그날, 그 기간, 그 달 가운데 맞는 말로 없다고 한다. 하루가 비었다고 그 달 근무표가 없다고 하지 않는다
+- 스크립트의 `duit.getMyDuties` 도 같은 길이다. 스크립트 안에서는 묻거나 버튼을 띄울 수 없어, 허락하기 전이거나 근무표가 없으면 도구를 바로 부르라는 오류를 준다. 물은 기간만 비었으면 0 을 채운 같은 모양을 주고, `previousAnswer` 는 주지 않는다
+- 묻기 전에도 보이는 진행 문구에는 근무표를 읽는다고 쓰지 않는다
+
 ## 비용과 한도
 
 - 질문 전에 `assistant_daily_usages` 를 조건부 UPDATE 로 한 건 예약한다 (동시 요청도 한도를 넘지 못한다). 보여 준 것 없이 실패하면 돌려준다
-- 사용자 하루 비용($0.05)을 넘으면 그날 남은 횟수를 0 으로 보여 준다
-- 서비스 하루($0.60)·한 달($10) 상한을 넘으면 자정·다음 달까지 "앗.. 지금은 요청을 처리할 수 없어요" 로 받지 않는다
+- 하루 횟수는 플랜이 정한다 (`plus.md`). 앱은 `quota` 의 숫자를 그대로 보여 준다. 플러스는 가입한 날에도 줄이지 않는다
+- **답을 주지 못한 질문은 세지 않는다.** 찾아봐도 답이 없거나, 환자에게 줄 약 용량·처치나 받는 급여를 묻거나, 도울 수 없는 일이면 모델이 `decline_answer` 를 부른다. 차례가 끝까지 갔을 때 한 건을 돌려주고 답 아래에 `ASSISTANT_NOT_COUNTED` 안내를 남긴다. 일부러 그런 질문만 보내는 것을 막으려고 하루 10번까지만 뺀다 (`uncounted_count`). 비용은 그대로 적는다
+- 근무표가 없어 답하지 못한 질문도 같은 방법으로 뺀다. 근무표를 읽어도 되는지 묻기만 한 것은 안내 없이 빼고, 이어서 답할 때 한 건으로 센다 (둘 다 하루 10번에 들어간다)
+- 사용자 하루 비용($0.05, 플러스 $0.20)을 넘으면 그날 남은 횟수를 0 으로 보여 준다
+- 서비스 하루($0.60)·한 달($10) 상한을 넘으면 자정·다음 달까지 "앗.. 지금은 요청을 처리할 수 없어요" 로 받지 않는다. 듀잇 플러스는 계속 받고, 플러스가 쓴 비용(`plus_cost_micros`)은 상한에 세지 않는다. 관리자 멈춤과 공급자 차단은 플러스도 같다
 - 공급자가 잔액 부족·예산 초과·키 오류를 알리면 30분(또는 Retry-After) 동안 공급자를 막고 Discord 오류 채널에 알린다 (사용자 정보 없음)
 - 비용은 게이트웨이가 준 `cost` 를, 없으면 토큰 × 단가(올림)를 쓴다. 압축 비용도 서비스 하루 비용에 들어간다
 - 예상: 공통 앞부분(지시문 + 도구 정의)이 약 9K 토큰이라 대부분 캐시로 읽힌다. 차례 하나(모델 호출 2~3번, 생각 포함 출력 2~5K)는
@@ -104,17 +149,19 @@
 
 | 도구 | 읽기 전용 | 내용 |
 |------|----------|------|
-| search_jobs / get_job | O | 채용 공고 (조건·마감 순, D-n) |
+| search_jobs / get_job | O | 채용 공고 (조건·마감 순, D-n). 기관 종류·경력·근무(`facilityTypes`·`careers`·`shifts`)로도 거른다 — "나이트 없는 병원 공고" |
 | search_companies / get_company | O | 병원·기관 |
 | search_events / get_event / list_event_types | O | 행사 |
 | search_volunteers / get_volunteer | O | 봉사 |
 | get_my_bookmarks / get_my_subscriptions / get_my_calendar | O | 내 북마크·구독·캘린더 |
-| search_conversation | O | 지난 대화 검색 (접힌 차례 포함) |
+| get_my_duties | O | 내 근무표에서 근무 종류와 시각, 횟수, 다음 근무, 긴 오프 (위 "근무 읽기") |
+| search_conversation | O | 지난 대화 검색 (접힌 차례 포함, 근무표를 보고 한 답은 빼고) |
 | update_bookmarks | X | 추가는 바로, 해제는 확인 버튼 |
 | subscribe / unsubscribe | X | 새 글 알림 구독 (해지는 확인 버튼) |
 | remember / forget | X | 기억 저장·삭제 |
 | render_widget | X | 위젯 검증 → 화면에 그림 (한 답에 4개까지) |
 | run_script | X | JS 로 읽기 도구를 묶어 계산·가공 |
+| decline_answer | X | 답을 줄 수 없는 질문이라고 알린다. 하루 횟수에서 뺀다 |
 
 - 순서는 `AssistantToolRegistry.ORDER` 로 고정 (프롬프트 캐시). 결과가 6K 토큰을 넘으면 가장 큰 배열 끝부터 뺀다
 - 실패는 `{"error": "..."}` 로 모델에게 돌려줘 고쳐 부르게 한다
@@ -129,15 +176,17 @@
 | GET | `turns/{turnId}/stream` | 끊긴 차례에 다시 붙기 → SSE (snapshot 부터) |
 | POST | `turns/{turnId}/cancel` | 멈추기 → `{turnId, cancelled}` (다른 서버가 돌리는 차례는 false) |
 | PUT | `turns/{turnId}/feedback` | `{feedback: UP\|DOWN\|null, reason?}` → 204 |
-| GET | `status?screen&ref` | `{available, code, message, retryAfterSeconds, name, quota, maxInputChars, memoryEnabled, runningTurnId, suggestions}` |
+| GET | `status?screen&ref` | `{available, code, message, retryAfterSeconds, name, quota, maxInputChars, memoryEnabled, dutyAccess, runningTurnId, suggestions}` |
 | GET | `messages?before&size` | 기록 (오래된 것부터, `hasMore`·`nextBefore`). 차례마다 `widgetInputs` |
+| DELETE | `messages` | 대화 모두 지우기 → 204. 기억, 오늘 물은 횟수, 근무표 읽기 설정은 남는다. 답을 쓰는 중이면 409 `ASSISTANT_BUSY` |
+| PUT | `duty-access` | 근무표 읽기 켜기·끄기 `{allowed}` → 204 |
 | PUT | `turns/{turnId}/widgets/{widgetId}/inputs` | 위젯 입력 저장 `{inputs, deviceId?}` → `{turnId, widgetId, revision, updatedAt}` (아래 "위젯 입력") |
 | GET | `events` | 실시간 알림 → SSE (아래 "실시간 알림") |
 | GET / POST | `memories` | 기억 목록 `{enabled, limit, items}` / 추가 `{category, content}` |
 | PATCH / DELETE | `memories/{memoryId}` | 고치기 / 지우기 (남의 것은 404) |
 | DELETE | `memories` | 모두 지우기 |
 | PUT | `memories/settings` | `{enabled}` |
-| POST | `actions/{actionId}` | 위젯·확인 버튼 실행 → `{actionId, status, message, alreadyHandled}` |
+| POST | `actions/{actionId}` | 위젯·확인 버튼 실행 → `{actionId, status, message, alreadyHandled, resendQuestion}`. `resendQuestion` 이면 그 차례의 질문을 같은 `clientMessageId` 로 다시 보낸다 (아래 "묻는 카드") |
 
 관리자(`api/v1/admin/assistant`, 관리자 토큰 또는 API 키): `GET usage?from&to` (하루 비용·토큰, 최대 92일), `PUT control` `{paused, pauseMessage?, clearProviderBlock}`.
 
@@ -152,8 +201,9 @@
 | `text_delta` | `{part, text}` | 글 조각 `part` 에 이어 붙이기 |
 | `text_replace` | `{part, text}` | 글 조각 `part` 를 통째로 바꾸기 (출력 검사·다듬기) |
 | `widget` | `{part, widget, fallbackText}` | 위젯 |
-| `confirm` | `{part, text, actions:[{label, actionId, style}]}` | 해제·해지 확인 버튼 |
-| `notice` | `{part, level, code, text}` | 안내 (답이 잘림, 공급자 오류 등). 답으로 세지 않는다 |
+| `confirm` | `{part, text, actions:[{label, actionId, style}], cancel?:{label, actionId}}` | 확인 버튼. `cancel` 이 있으면 앱이 그리는 '취소' 대신 그 버튼을 그린다 (아래 "묻는 카드") |
+| `notice` | `{part, level, code, text}` | 안내 (답이 잘림, 공급자 오류 등). `text` 를 그대로 보여 준다. `ASSISTANT_NOT_COUNTED` 는 이 질문을 횟수에 넣지 않았다는 것이고, 같은 차례의 `done.quota` 에 이미 들어 있다 |
+| `suggestions` | `{part, items:[{label, text}]}` | 답 아래에 띄울, 이어서 물을 만한 말. 누르면 `text` 가 질문이 된다. 언제나 마지막 조각이다 |
 | `done` | `{turnId, status, quota:{limit, used, remaining, resetsAt}}` | 끝 (COMPLETED·FAILED·CANCELLED·INTERRUPTED) |
 | `error` | `{code, message, retryAfterSeconds?}` | 받지 못함. `message` 를 그대로 보여 준다 |
 
@@ -162,6 +212,17 @@
 - 스트림의 `part` 번호는 빈 글 조각도 자리를 지킨다. 기록 API 의 `parts` 는 빈 글을 뺀 배열이다
 - `error.code`: `ASSISTANT_UNAVAILABLE`(503) "앗.. 지금은 요청을 처리할 수 없어요…", `ASSISTANT_PAUSED`(503, 관리자 문구), `ASSISTANT_OVERLOADED`(503),
   `ASSISTANT_DAILY_LIMIT`(429), `ASSISTANT_BUSY`(409, 앞 질문에 답하는 중), `ASSISTANT_TURN_UNAVAILABLE`(다시 붙을 수 없음 — 기록에서 확인), `INVALID_INPUT_VALUE` 등
+
+### 묻는 카드
+
+비서가 답하기 전에 사용자의 대답이 필요하면 `cancel` 이 있는 `confirm` 을 마지막 조각으로 띄우고 차례를 `COMPLETED` 로 끝낸다. 지금은 근무표를 읽어도 되는지 물을 때만 쓴다.
+
+- `text` 의 첫 줄이 제목이고 나머지가 설명이다. 버튼은 `actions` 의 것과 `cancel` 하나씩이다. 모델이 묻기 전에 다른 일을 했으면 카드 앞에 글이나 위젯이 있을 수 있다
+- `done` 을 받은 뒤에 버튼을 누를 수 있게 한다. 그 전에는 차례가 아직 도는 중이다
+- 좋다고 하면: `POST actions/{actionId}` 가 `resendQuestion: true` 를 준다 → 같은 질문을 같은 `clientMessageId` 로 `POST messages` 에 다시 보낸다 → 같은 `turnId` 의 `snapshot` 이 빈 조각으로 오고 답이 그 자리에서 이어진다.
+  한도·바쁨으로 이어 답하지 못하면 `error` 가 오고 카드는 그대로 남는다. 이미 누른 버튼도 `resendQuestion: true` 를 주므로 다시 보내면 된다. 그 사이 설정에서 읽기를 껐더라도 기다리는 카드를 다시 누르면 켜진다
+- 거절하면: 카드 자리가 거절한 답으로 바뀐다. `actions` 응답의 `message` 와 같은 글이고, 기록에도 그렇게 남는다
+- `cancel` 을 모르는 배포된 앱은 스스로 그린 '취소' 를 보인다. 누르면 카드만 접히고 서버에는 아무 일도 없다. 좋다고 하면 `message` 를 보이고, 한 번 더 물으면 답한다
 
 ### 위젯 입력
 
@@ -182,7 +243,7 @@
   - 사용자가 값을 바꾸면 잠시(약 0.7초) 기다렸다가 조용히 보낸다. 위젯마다 한 번에 하나만 보내고, 보내는 동안 또 바뀌면 끝난 뒤 다시 보낸다. 실패하면 물러났다가 다시 보낸다
   - 받은 값(기록·알림)은 그 위젯에 아직 보내지 않은 내 값이 없고 `revision` 이 가진 것보다 클 때만 그린다. 내 `deviceId` 로 온 알림은 무시한다
 - 비서: 질문을 받을 때 그 뒤로 바뀐 위젯 값(최근 것부터 5개, 3,000자까지)을 질문 앞의 `[위젯 입력]` 글로 붙인다 (`WidgetInputs.describe`). 입력칸은 이름·단위·선택지 이름으로, 퀴즈는 푼 수·맞힌 수·틀린 문제(고른 답·정답)로, 계산 결과는 화면의 stat·key_value 글로 쓴다.
-  붙인 글은 그 차례(`widget_note`)에 저장해 다음 질문에서 지난 차례를 똑같이 다시 만든다 (공급자 캐시). 그 차례가 대화에 남게 끝나면 알린 것으로 표시하고(`reported_revision`), 실패한 차례면 다음 질문에 다시 붙인다
+  붙인 글은 그 차례(`widget_note`)에 저장해 다음 질문에서 지난 차례를 똑같이 다시 만든다 (공급자 캐시). 그 차례가 대화에 남게 끝나면 알린 것으로 표시하고(`reported_revision`), 실패한 차례면 다음 질문에 다시 붙인다. 묻고 멈춘 차례에는 이어서 답할 때 그때까지의 값으로 다시 붙인다. 근무표를 보고 만든 위젯의 값은 붙이지 않는다 (위 "근무 읽기")
 
 ### 실시간 알림 (`GET events`)
 
@@ -190,11 +251,13 @@
 
 | 이벤트 | data | 의미 |
 |--------|------|------|
-| `hello` | `{latestTurnId, runningTurnId, heartbeatSeconds}` | 붙자마자. 앱은 기록을 다시 읽어 놓친 것을 따라잡고, 답하는 중인 차례가 있으면 `turns/{turnId}/stream` 으로 붙는다 |
-| `turn` | `{turnId, clientMessageId, userText, screen?, ref?, status: "RUNNING", createdAt}` | 어느 기기에서든 새 질문이 시작됐다. 모르는 `clientMessageId` 면 차례를 더하고 `turns/{turnId}/stream` 으로 답을 따라간다 |
+| `hello` | `{latestTurnId, runningTurnId, heartbeatSeconds}` | 붙자마자. 앱은 기록을 다시 읽어 놓친 것을 따라잡고, 답하는 중인 차례(`runningTurnId`)가 있으면 `turns/{turnId}/stream` 으로 붙는다. 멈춰 둔 질문에 이어서 답하는 중이면 `latestTurnId` 보다 앞의 차례일 수 있다 |
+| `turn` | `{turnId, clientMessageId, userText, screen?, ref?, status: "RUNNING", createdAt}` | 어느 기기에서든 새 질문이 시작됐다. 모르는 `clientMessageId` 면 차례를 더하고 `turns/{turnId}/stream` 으로 답을 따라간다. **이미 아는 차례면 멈춰 둔 답이 이어지는 것이니** 그 차례의 답을 비우고 다시 붙는다. 이 기기가 보내서 이미 그 답을 받고 있으면 그대로 둔다 |
+| `history_changed` | `{}` | 저장된 대화가 바뀌었다 (다른 기기에서 지웠거나, 묻는 카드를 거절했다). 가진 것을 버리고 기록을 처음부터 다시 읽는다 |
 | `widget_inputs` | `{turnId, widgetId, inputs, revision, updatedAt, deviceId?}` | 위젯 값이 바뀌었다 (위 "위젯 입력"의 받는 규칙) |
 
 - 주석 `: ping` 이 15초마다 온다. 30분(`assistant.run.live-timeout`) 뒤 서버가 닫으니 다시 붙는다. 앱이 백그라운드로 가면 닫고 돌아오면 다시 붙는다
+- 연결해 둔 사이에 그 기기를 로그아웃시키면 서버가 닫는다 (늦어도 다음 주석 때). 다시 붙으면 401 `DEVICE_SIGNED_OUT`
 - 알림은 보내기만 한다. 이 서버에 붙은 연결에만 가므로(사용자당 6개, 넘으면 오래된 것부터 닫음) 배포로 서버가 바뀌면 끊겼다가 다시 붙어 `hello` → 기록으로 맞춘다
 - 모르는 이벤트는 무시한다 (앞으로 더 생긴다)
 
@@ -220,6 +283,10 @@
 - 항목 노드는 `ref` 만 가진다. 값은 최상위 `entities[ref]` 에서 읽는다 (없는 항목은 검증에서 걸러진다)
 - 식: `{{식}}`(글 속), `visible`·`disabled`·`computed`·`set.expr`(식 그대로). 계산기는 `WidgetExpressions` 와 같게 구현하고,
   `src/test/resources/assistant/expression-cases.json`(167개)을 앱 테스트에도 돌린다. 식 결과는 글로만 넣는다 (마크다운으로 해석하지 않음)
+- 근무 위젯: 근무표를 읽고 서버가 만든다. 모델은 `render_widget` 으로 만들 수 없다. 색과 글자는 앱의 달력과 같게 그리고, 물은 때의 근무표 그대로라 나중에 바뀌어도 지난 답은 그대로다
+  - `duty_month {month, kind, today, finished:[날짜], left:[날짜]}`: 한 달 달력에서 그 근무를 끝난 날과 남은 날로 나눠 칠한다. `kind` 는 night·day·evening·off·education·call
+  - `days_off {from, to, days, today, strip:[{date, letter, kind}]}`: 쉬는 날들과 그 앞뒤 하루. 앞뒤 날의 근무를 넣지 않았으면 그날은 빠진다. `kind` 는 근무표의 근무 뜻(`DAY`, `NIGHT`, `OFF` …)
+  - `duty_import {}`: 근무표를 넣는 화면으로 가는 [근무표 넣기] 버튼. 넣고 나면 앱이 같은 질문을 새로 보낸다
 - `action` 은 언제나 배열이고 순서대로 실행한다:
   - 앱이 하는 것: `set{key, value|expr}`, `reset`, `send{text}`(사용자 대신 질문), `open{target|page}`, `open_source{target}`, `add_to_calendar{target}`, `copy{text}`
   - 서버가 하는 것: `{"type":"server","actionId","kind":"bookmark|unbookmark|subscribe|unsubscribe","target"?,"destructive"}` → `POST actions/{actionId}`. `destructive` 면 앱이 한 번 더 묻는다
@@ -231,7 +298,7 @@
 ## 운영
 
 - env: `ASSISTANT_ENABLED`, `OPENGATEWAY_API_KEY`, `OPENGATEWAY_BASE_URL`, `ASSISTANT_MODEL`, `ASSISTANT_FALLBACK_MODELS`, `ASSISTANT_REASONING_EFFORT`,
-  `ASSISTANT_USER_ID_SALT`, `ASSISTANT_DAILY_MESSAGES`, `ASSISTANT_NEW_USER_DAILY_MESSAGES`, `ASSISTANT_DAILY_COST_PER_USER_USD`,
+  `ASSISTANT_USER_ID_SALT`, `ASSISTANT_DAILY_MESSAGES`, `ASSISTANT_NEW_USER_DAILY_MESSAGES`, `ASSISTANT_PLUS_DAILY_MESSAGES`, `ASSISTANT_DAILY_COST_PER_USER_USD`, `ASSISTANT_PLUS_DAILY_COST_USD`,
   `ASSISTANT_GLOBAL_DAILY_COST_USD`, `ASSISTANT_GLOBAL_MONTHLY_COST_USD`
 - 운영 컨테이너는 `docker/docker-compose.yml` 이 적은 env 만 받는다. 위 변수는 app-blue·app-green 에 application.yml 과 같은 기본값(`${이름:-기본값}`)으로 넘긴다.
   빈 값을 넘기면 기본값 대신 빈 문자열이 묶여 서버가 뜨지 않으므로 기본값을 꼭 같이 적는다 — `AssistantDeployConfigTest`
@@ -249,10 +316,15 @@
 | 테스트 | 내용 |
 |--------|------|
 | `AssistantConversationIntegrationTest` | 실제 빈 + `ScriptedLlmClient`: 답·도구·위젯·스크립트·멱등, 격리(서비스·도구·HTTP), 점검·한도·공급자 차단, 멈춤·출력 검사, 압축·대체 요약, SSE·상태·관리자 API |
+| `AssistantQuotaIntegrationTest` | 무료·플러스의 하루 횟수와 비용, 서비스 상한, 세지 않는 질문 |
+| `AssistantDutyIntegrationTest` | 근무 읽기: 먼저 묻고 이어서 답하기, 거절, 본 것을 다음 대화·요약·기억에 남기지 않기와 이어서 묻기, 근무표가 없을 때, 모델에게 보내는 값, 서버가 만드는 위젯 |
+| `AssistantConversationEraserTest` | 대화 지우기: 남는 것과 지워지는 것, 답하는 중이면 거절, 다른 기기에 알리기 |
+| `AssistantSuggestionsTest` | 근무 공간에서 고른 것과 보던 화면에 맞춘 추천 문구 |
+| `DutyCalendarTest` | 끝난 것과 남은 것, 다음 근무, 긴 오프를 세는 법 |
 | `AssistantContextBudgetIntegrationTest` | 창 40K 로 줄여 모든 요청이 창 안에 드는지 |
 | `AssistantWidgetInputIntegrationTest` | 위젯 입력 저장·기록·다른 기기 알림, 다음 질문의 `[위젯 입력]`(한 번만, 실패한 차례면 다시, 지난 차례는 같은 글로), 남의 차례·없는 위젯·틀린 값 거절, 실시간 알림 SSE |
 | `WidgetInputsTest` | 위젯 입력 형식 검사, 퀴즈·계산기·체크리스트를 비서가 읽을 글로 |
-| `AssistantToolIsolationTest` | 도구 인자에 사용자 칸 없음, 일반 권한으로만 실행, 쓰기 도구는 스크립트에서 못 부름 |
+| `AssistantToolIsolationTest` | 도구 인자에 사용자 칸 없음, 친구·병동·일지를 읽는 도구 없음, 일반 권한으로만 실행, 쓰기 도구는 스크립트에서 못 부름 |
 | `AssistantOutputGuardTest`, `AssistantTextSanitizerTest`, `TurnChannelTest` | 출력 검사·글 다듬기·이벤트 채널 |
 | `WidgetValidatorTest`, `WidgetExpressionsTest`, `SvgSanitizerTest` | 위젯 검증·식·SVG (239개) |
 | `QuickJsScriptSandboxTest` | 샌드박스 한도·탈출 차단 |

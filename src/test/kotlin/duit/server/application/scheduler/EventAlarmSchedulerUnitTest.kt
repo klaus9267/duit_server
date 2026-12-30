@@ -50,15 +50,13 @@ class EventAlarmSchedulerUnitTest {
         id: Long,
         startAt: LocalDateTime,
         endAt: LocalDateTime? = startAt.plusDays(1),
-        recruitmentStartAt: LocalDateTime? = null,
-        recruitmentEndAt: LocalDateTime? = null,
     ) = Event(
         id = id,
         title = "테스트 행사 $id",
         startAt = startAt,
         endAt = endAt,
-        recruitmentStartAt = recruitmentStartAt,
-        recruitmentEndAt = recruitmentEndAt,
+        recruitmentStartAt = null,
+        recruitmentEndAt = null,
         uri = "https://example.com",
         thumbnail = null,
         eventType = "CONFERENCE",
@@ -72,13 +70,13 @@ class EventAlarmSchedulerUnitTest {
     inner class CreateDailyAlarmsTests {
 
         @Test
-        @DisplayName("3가지 알람 타입 모두 조회한다")
-        fun `3가지 알람 타입 모두 조회`() {
+        @DisplayName("행사 시작만 예약한다 (모집 시작·마감은 마감 알림이 맡는다)")
+        fun `행사 시작만 조회`() {
             scheduler.createDailyAlarms()
 
             verify(exactly = 1) { eventRepository.findEventsByDateField("START_AT", any(), any()) }
-            verify(exactly = 1) { eventRepository.findEventsByDateField("RECRUITMENT_START_AT", any(), any()) }
-            verify(exactly = 1) { eventRepository.findEventsByDateField("RECRUITMENT_END_AT", any(), any()) }
+            verify(exactly = 0) { eventRepository.findEventsByDateField("RECRUITMENT_START_AT", any(), any()) }
+            verify(exactly = 0) { eventRepository.findEventsByDateField("RECRUITMENT_END_AT", any(), any()) }
         }
 
         @Test
@@ -117,28 +115,6 @@ class EventAlarmSchedulerUnitTest {
             scheduler.createDailyAlarms()
 
             verify(exactly = 0) { taskScheduler.schedule(any<Runnable>(), any<Instant>()) }
-        }
-
-        @Test
-        @DisplayName("여러 타입에 이벤트가 있으면 각각 스케줄한다")
-        fun `여러 타입 각각 스케줄`() {
-            val now = LocalDateTime.now()
-            val eventForStart = createEvent(
-                id = 1L,
-                startAt = now.plusDays(1).plusHours(10)
-            )
-            val eventForRecruitmentEnd = createEvent(
-                id = 2L,
-                startAt = now.plusDays(10),
-                recruitmentStartAt = now.minusDays(5),
-                recruitmentEndAt = now.plusDays(1).plusHours(15)
-            )
-            every { eventRepository.findEventsByDateField("START_AT", any(), any()) } returns listOf(eventForStart)
-            every { eventRepository.findEventsByDateField("RECRUITMENT_END_AT", any(), any()) } returns listOf(eventForRecruitmentEnd)
-
-            scheduler.createDailyAlarms()
-
-            verify(exactly = 2) { taskScheduler.schedule(any<Runnable>(), any<Instant>()) }
         }
     }
 
@@ -229,30 +205,6 @@ class EventAlarmSchedulerUnitTest {
                 capturedInstants.first()
             )
         }
-
-        @Test
-        @DisplayName("모집 종료도 동일한 야간 보정 규칙을 따른다")
-        fun `RECRUITMENT_END도 동일 규칙 적용`() {
-            val recruitmentEndAt = LocalDateTime.now().plusDays(2).withHour(22).withMinute(0).withSecond(0).withNano(0)
-            val event = createEvent(
-                id = 5L,
-                startAt = LocalDateTime.now().plusDays(10),
-                recruitmentStartAt = LocalDateTime.now().plusDays(5),
-                recruitmentEndAt = recruitmentEndAt
-            )
-            every { eventRepository.findEventsByDateField("RECRUITMENT_END_AT", any(), any()) } returns listOf(event)
-
-            val capturedInstants = mutableListOf<Instant>()
-            every { taskScheduler.schedule(any<Runnable>(), capture(capturedInstants)) } returns mockk()
-
-            scheduler.createDailyAlarms()
-
-            assertEquals(1, capturedInstants.size)
-            assertEquals(
-                recruitmentEndAt.toLocalDate().minusDays(1).atTime(20, 0).atZone(zoneId).toInstant(),
-                capturedInstants.first()
-            )
-        }
     }
 
     @Nested
@@ -308,47 +260,6 @@ class EventAlarmSchedulerUnitTest {
 
             // catch-all이 있으므로 예외가 전파되지 않아야 한다
             capturedRunnables[0].run()
-        }
-
-        @Test
-        @DisplayName("RECRUITMENT_START 타입의 Runnable이 올바른 AlarmType으로 호출된다")
-        fun `RECRUITMENT_START 타입 Runnable 검증`() {
-            val now = LocalDateTime.now()
-            val event = createEvent(
-                id = 5L,
-                startAt = now.plusDays(10),
-                recruitmentStartAt = now.plusDays(1).plusHours(9)
-            )
-            every { eventRepository.findEventsByDateField("RECRUITMENT_START_AT", any(), any()) } returns listOf(event)
-
-            val capturedRunnables = mutableListOf<Runnable>()
-            every { taskScheduler.schedule(capture(capturedRunnables), any<Instant>()) } returns mockk()
-
-            scheduler.createDailyAlarms()
-            capturedRunnables[0].run()
-
-            verify(exactly = 1) { alarmService.createAlarms(AlarmType.RECRUITMENT_START, 5L) }
-        }
-
-        @Test
-        @DisplayName("RECRUITMENT_END 타입의 Runnable이 올바른 AlarmType으로 호출된다")
-        fun `RECRUITMENT_END 타입 Runnable 검증`() {
-            val now = LocalDateTime.now()
-            val event = createEvent(
-                id = 7L,
-                startAt = now.plusDays(10),
-                recruitmentStartAt = now.minusDays(5),
-                recruitmentEndAt = now.plusDays(1).plusHours(18)
-            )
-            every { eventRepository.findEventsByDateField("RECRUITMENT_END_AT", any(), any()) } returns listOf(event)
-
-            val capturedRunnables = mutableListOf<Runnable>()
-            every { taskScheduler.schedule(capture(capturedRunnables), any<Instant>()) } returns mockk()
-
-            scheduler.createDailyAlarms()
-            capturedRunnables[0].run()
-
-            verify(exactly = 1) { alarmService.createAlarms(AlarmType.RECRUITMENT_END, 7L) }
         }
     }
 
@@ -425,7 +336,7 @@ class EventAlarmSchedulerUnitTest {
         }
 
         @Test
-        @DisplayName("여러 스레드가 동시 호출해도 scheduledKeys 상태가 손상되지 않는다")
+        @DisplayName("여러 스레드가 동시 호출해도 예약한 행사 기록이 손상되지 않는다")
         fun `동시 호출 시 내부 상태 무결성 유지`() {
             val now = LocalDateTime.now()
             val events = (1L..5L).map { id ->

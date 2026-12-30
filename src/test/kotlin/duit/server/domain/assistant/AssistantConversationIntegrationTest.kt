@@ -397,7 +397,7 @@ class AssistantConversationIntegrationTest : IntegrationTestSupport() {
             assertNotNull(again.retryAfterSeconds)
 
             usageService.updateControl(paused = false, pauseMessage = null, clearProviderBlock = true, updatedBy = "test")
-            assertEquals(AssistantUsageService.Availability.Open, usageService.availability())
+            assertEquals(AssistantUsageService.Availability.Open, usageService.availability(userId))
         }
     }
 
@@ -585,12 +585,12 @@ class AssistantConversationIntegrationTest : IntegrationTestSupport() {
                 put("/api/v1/admin/assistant/control").header(HttpHeaders.AUTHORIZATION, adminAuthHeader(adminUserId))
                     .contentType(MediaType.APPLICATION_JSON).content("""{"paused":false}""")
             ).andExpect(status().isOk).andExpect(jsonPath("$.paused").value(false))
-            assertEquals(AssistantUsageService.Availability.Open, usageService.availability())
+            assertEquals(AssistantUsageService.Availability.Open, usageService.availability(member))
         }
     }
 
     private fun newUser(name: String): Long = transactionTemplate.execute {
-        TestFixtures.user(email = "$name@assistant.test", nickname = name, providerId = "assistant-$name-${System.nanoTime()}")
+        TestFixtures.user(nickname = name, providerId = "assistant-$name-${System.nanoTime()}")
             .also(entityManager::persist).id!!
     }!!.also(userIds::add)
 

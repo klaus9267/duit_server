@@ -16,7 +16,7 @@ api/v{version}/{resource}
 - **복수형**: `events`, `users`, `hosts`, `bookmarks`, `alarms`
 - **서브리소스**: `api/v1/events/{eventId}/approve`
 - **배치 작업**: `/batch` 접미사 — `api/v1/events/batch`, `api/v1/hosts/batch`
-- **특수 엔드포인트**: `api/v1/events/calendar`, `api/v1/job-postings/calendar`, `api/v2/events/count`
+- **특수 엔드포인트**: `api/v1/events/calendar`, `api/v1/job-postings/calendar`, `api/v1/job-postings/count`, `api/v2/events/count`
 
 ### 전체 엔드포인트 매핑
 
@@ -27,9 +27,35 @@ api/v{version}/{resource}
 | HostController | `api/v1/hosts` | v1 | 5 | CUD만 |
 | UserController | `api/v1/users` | v1 | 8 | 대부분 |
 | AuthController | `api/v1/auth` | v1 | 1 | 없음 (공개) |
+| AuthControllerV2 | `api/v2/auth` | v2 | 1 | 없음 (공개) |
+| LoginDeviceController | `api/v1/devices` | v1 | 3 | 전부 |
+| SyncController | `api/v1/sync` | v1 | 1 | 전부 (기기별 로그인 토큰만) |
+| HolidayController | `api/v1/holidays` | v1 | 1 | 없음 (공개) |
+| PrivateImageController | `api/v1/my-images` | v1 | 2 | 전부 (본인 그림만) |
+| DiaryController | `api/v1/diary` | v1 | 7 | 전부 (기기별 로그인 토큰만) |
+| DiaryPhotoController | `api/v1/diary/photos` | v1 | 2 | 전부 (기기별 로그인 토큰만) |
+| AdminHolidayController | `api/v1/admin/holidays` | v1 | 2 | 관리자·API 키 |
+| MyProfileController | `api/v1/my-profile` | v1 | 2 | 전부 |
+| FriendController | `api/v1/friends` | v1 | 4 | 전부 |
+| FriendGroupController | `api/v1/friend-groups` | v1 | 5 | 전부 |
+| FriendRequestController | `api/v1/friend-requests` | v1 | 3 | 전부 |
+| FriendLinkController | `api/v1/friend-links` | v1 | 6 | `open` 의 보기와 쉬는 날만 공개 |
+| FriendRoomController | `api/v1/friend-rooms` | v1 | 7 | 전부 (`open` 의 보기만 공개) |
+| NearbyController | `api/v1/nearby` | v1 | 3 | 전부 |
+| UserBlockController | `api/v1/user-blocks` | v1 | 3 | 전부 |
+| MeetupController | `api/v1/meetups` | v1 | 4 | 전부 |
+| DutyLinkController | `api/v1/duty-link` | v1 | 4 | `open` 만 공개 |
+| CalendarFeedController | `api/v1/calendar-feed` | v1 | 4 | `{token}/duit.ics` 만 공개 |
+| UserReportController | `api/v1/user-reports` | v1 | 1 | 전부 |
+| AdminUserReportController | `api/v1/admin/user-reports` | v1 | 2 | 관리자 전용 |
+| WardController | `api/v1/wards` | v1 | 7 | 전부 (`find` 와 `open` 의 보기만 공개) |
+| MyWardController | `api/v1/ward` | v1 | 13 | 전부 |
+| WardRosterController | `api/v1/ward/rosters` | v1 | 3 | 전부 |
 | BookmarkController | `api/v1/bookmarks` | v1 | 2 | 전부 |
 | AlarmController | `api/v1/alarms` | v1 | 7 | 전부 |
 | AlarmControllerV2 | `api/v2/alarms` | v2 | 1 | 전부 |
+| DeadlineAlarmController | `api/v1/deadline-alarms` | v1 | 3 | 전부 |
+| JobApplicationController | `api/v1/job-applications` | v1 | 1 | 전부 |
 | SubscriptionController | `api/v1/subscriptions` | v1 | 3 | 전부 |
 | CompanyController | `api/v1/companies` | v1 | 3 | `bookmarked` 만 |
 | CompanyBookmarkController | `api/v1/company-bookmarks` | v1 | 1 | 전부 |
@@ -38,8 +64,14 @@ api/v{version}/{resource}
 | ViewController | `api/v1/views` | v1 | 1 | 없음 (공개) |
 | EventTypeController | `api/v1/event-types` | v1 | 1 | 없음 (공개) |
 | AdminEventTypeController | `api/v1/admin/event-types` | v1 | 5 | 관리자·API 키 |
-| AssistantController | `api/v1/assistant` | v1 | 15 | 전부 (질문·다시 붙기·실시간 알림은 SSE) |
+| AssistantController | `api/v1/assistant` | v1 | 17 | 전부 (질문·다시 붙기·실시간 알림은 SSE) |
 | AdminAssistantController | `api/v1/admin/assistant` | v1 | 2 | 관리자·API 키 |
+| PlusController | `api/v1/plus` | v1 | 3 | `plans` 만 공개 |
+| StoreNotificationController | `api/v1/webhooks/app-store`, `/google-play` | v1 | 2 | 없음 (공개, 앱은 부르지 않는다) |
+| AdminPlusController | `api/v1/admin/plus` | v1 | 3 | 관리자 전용 |
+| WakeAlarmController | `api/v1/wake/alarms`, `/awake` | v1 | 3 | 전부 |
+| WakeHelperController | `api/v1/wake/helper`, `/requests` | v1 | 6 | 전부 |
+| WakeMateController | `api/v1/wake/mates` | v1 | 2 | 전부 |
 
 ---
 
@@ -106,11 +138,67 @@ fun publicEndpoint() = ...
 - 본문은 Firebase ID 토큰 문자열. 토큰의 `firebase.sign_in_provider` 가 `google.com`(GOOGLE)·`apple.com`(APPLE)일 때만 받는다. 앱과 웹이 제공하는 로그인 방식이 이 둘뿐이다 (카카오는 2026-01 앱에서 내림). 그 밖의 방식(`custom`, `password`, `anonymous`, `oidc.*` 등)은 400
 - 방식은 사용자를 찾기 전에 정한다. 가입한 사용자(`users.provider_id` = 토큰 uid)는 가입할 때 방식(`users.provider_type`)과 같아야 하고, 다르면 400. 같은 Firebase 계정에 다른 로그인 방식을 이어도 가입한 방식으로만 들어온다
 - 로그인 방식을 새로 열 때는 `AuthService.SIGN_IN_PROVIDERS` 에 넣고, 그 방식으로 가입한 사용자의 `provider_type` 을 정한다 (`ProviderType` 은 ORDINAL 로 저장되므로 값 순서를 바꾸지 않는다)
+- 토큰의 이메일은 읽지도 저장하지도 않는다 (2026-12-25~). 사용자 응답(`UserResponse`)의 `email` 은 항상 빈 문자열이다. 필드를 빼거나 null 로 주면 배포된 앱이 "?" 로 보여 주므로 그 앱들이 사라질 때까지 남긴다
+- 처음 가입한 사용자의 닉네임은 토큰의 `name`, 없으면 `사용자` 뒤에 임의의 여섯 자리 숫자다. 이미 쓰는 닉네임이면 뒤에 1부터 붙인다
 - 운영 밖 `POST /api/v1/auth/id-token`(`DevAuthController`)이 주는 ID 토큰은 커스텀 토큰으로 만든 것이라 `/auth/social` 에서 400 이다
 - 운영 도구(듀잇 서퍼)는 관리자 계정 대신 API 키로 부른다. `Authorization: Bearer <키>` 로 보내고, JWT 로 읽히지 않는 값이면 `ApiKeyAuthenticator` 가 `api-keys`(env `SERVICE_API_KEYS`, `이름:SHA-256 hex` 를 쉼표로 이음)와 비교해 `ServiceClient` 로 인증한다. 서버에는 키 원문을 두지 않는다. 키는 `openssl rand -hex 32`, 해시는 `printf %s <키> | sha256sum`
 - API 키로 열리는 관리자 기능은 `@RequireAdmin(allowApiKey = true)` 를 붙인 것뿐이다. 지금은 행사 등록(`POST /api/v1/events/admin`)·승인·수정·일괄 삭제. 회원 목록, 관리자 목록·해제, 주최 관리는 관리자 로그인만 받는다 (403). 사용자 본인 정보가 필요한 API(`SecurityUtil.getCurrentUserId`)도 API 키면 403
 - 승인 대기 행사(`PENDING`)는 관리자나 API 키로만 본다. v2 목록에서 `status=PENDING` 이나 `statusGroup=PENDING` 을 비로그인으로 부르면 401, 일반 사용자는 403. v2 상세는 그 밖의 사용자에게 404 (없는 행사와 같게). 판단은 `AdminAccess`
 - 관리자 로그인 실패 집계(`banned_ips`)와 로그인 알림에 쓰는 접속 주소는 `ClientIpResolver` 로 구한다. 접속한 쪽이 내부 주소(루프백·사설망)일 때만 `X-Forwarded-For` 를 오른쪽부터 읽어 처음 나오는 외부 주소를 쓴다. 운영은 Cloudflare Tunnel → nginx(`CF-Connecting-IP` 를 실제 주소로 삼아 `X-Forwarded-For` 를 그 값 하나로 덮어씀) → 앱 순서라 이 값이 방문자 주소다. 다른 앞단을 두면 nginx 설정을 같이 맞춘다
+
+### 기기별 로그인 (`POST /api/v2/auth/social`, 2026-12-26~)
+- 본문 `{idToken, device: {key, name, platform, appVersion?}, opened}` → `{accessToken, user, isNewUser, deviceId}`. 로그인 방식·가입 규칙은 v1 과 같다. 토큰에 기기 ID 와 로그인 번호가 들어간다
+  - `key` 는 앱이 설치될 때 만들어 그 기기에만 두는 임의의 값(UUID)이다. 백업·기기 이전으로 다른 기기에 옮겨 가지 않게 저장한다
+  - 화면 없이 도는 동안의 로그인은 `opened: false` 로 보낸다. 기기 목록의 마지막으로 연 시각이 바뀌지 않는다
+- **앱은 401 일 때만 로그인이 끝난 것으로 본다**. 5xx·응답 없음이면 저장된 것을 그대로 보여 주고 나중에 다시 한다
+
+| 어디서 | 응답 | 앱이 할 일 |
+|--------|------|-----------|
+| 로그인 | 401 `LOGIN_EXPIRED` | ID 토큰이 만료됐거나 잘못됐다. 토큰을 새로 받아도 같으면 로그인 화면 |
+| 로그인 | 401 `DEVICE_SIGNED_OUT` | 이 기기를 로그아웃시켰다. 저장된 소셜 로그인으로는 다시 들어올 수 없다. 로그인 화면 |
+| 그 밖의 API | 401 `UNAUTHORIZED` | 토큰이 만료됐다. 스스로 다시 로그인한다 |
+| 그 밖의 API | 401 `DEVICE_SIGNED_OUT` | 로그인 화면 |
+
+- 기기 목록 `GET /api/v1/devices`(지금 기기가 맨 앞, 나머지는 최근에 연 순서), 다른 기기 로그아웃 `DELETE /api/v1/devices/{deviceId}`, 지금 기기 로그아웃 `DELETE /api/v1/devices/current`. 로그아웃하면 그 기기의 토큰·푸시·AI 비서 실시간 연결이 모두 끊긴다. 다른 기기를 로그아웃시키면 그 기기로 화면에 뜨지 않는 푸시(`type=device_signed_out`)를 보낸다. 목록의 `diaryOpen` 은 그 기기에서 잠근 일지가 열려 있는지다
+- v1 로그인(`/api/v1/auth/social`)도 로그아웃한 기기가 쓰던 소셜 로그인이면 401 `DEVICE_SIGNED_OUT` 이다. v1 로 받은 토큰에는 기기가 없어 `/devices/current` 는 409 이고 기기 목록에도 나오지 않는다
+
+### 기기끼리 맞추기 (`POST /api/v1/sync`, 2026-12-26~)
+- 한 번에 보내고 받는다. 요청·응답, 앱이 지킬 순서, 종류별 값은 `rules/duty-space.md`
+
+### 친구 (`/api/v1/friends` …, 2026-12-27~)
+- 보여 주는 것, 친구가 되는 길, 약속, 신고, 앱 없이 보는 링크의 약속은 `rules/friends.md`
+- 응답에 회원 번호(`users.id`)를 넣지 않는다. 사람은 그 자리에서만 쓰는 번호(친구 행, 요청 행, 방의 구성원 행)로 가리킨다
+- 짧은 번호를 넣어 보는 주소는 `CodeAttemptLimiter` 로 센다. 10분에 5번 틀리면 429 `TOO_MANY_ATTEMPTS` 와 `Retry-After`
+
+### 병동 (`/api/v1/wards`, `/api/v1/ward` …, 2026-12-27~)
+- `wards` 는 만들고 들어가는 것, `ward` 는 내가 들어가 있는 하나다. 근무표, 초대, 사람들의 달력을 채우는 규칙은 `rules/ward.md`
+- 응답과 오류에 아직 들어오지 않은 사람의 온전한 이름을 넣지 않는다. 근무표를 받지 않은 이유는 몇 번째 줄인지로 알린다
+
+### 잠근 일지 (`/api/v1/diary`, 2026-12-27~)
+- 폰이 잠근 글을 맡아 두었다가 그 사람의 다른 기기에 준다. 서버는 풀 수 없다. 기기별 로그인 토큰만 받는다 (아니면 409)
+- 잠그는 방법, 요청 순서, 겹친 글을 합치는 법은 `rules/duty-space.md` "잠근 일지"
+
+| 409 의 `code` | 앱이 할 일 |
+|--------------|-----------|
+| `DIARY_ALREADY_ON` | 다른 기기가 먼저 켰다. 비밀번호를 물어 연다 |
+| `DIARY_VAULT_CHANGED` | 다른 기기가 끄거나 새로 켰다. 열쇠와 cursor 를 버린다. 폰에 있는 글은 지우지 않는다 |
+| `DIARY_LOCKED` | 이 기기의 일지가 잠겼다. 열쇠를 지우고 비밀번호를 다시 묻는다 |
+| `DIARY_KEYS_CHANGED` | 다른 기기가 비밀번호나 복구 코드를 바꿨다. `GET /api/v1/diary/vault` 부터 다시 한다 |
+
+### 듀잇 플러스 (`/api/v1/plus`, 2026-12-27~)
+- 플랜 숫자, 산 구독 등록, 복원, 스토어마다 켜는 법은 `rules/plus.md`
+- 스토어의 알림(`/api/v1/webhooks/app-store`, `/google-play`)은 서명을 따지지 않고 언제나 204 로 답한다. 알림에서는 어느 구독인지만 읽고 스토어에 다시 묻기 때문이다. 본문은 64KB 까지
+
+### 알람 (`/api/v1/wake`, 2026-12-27~)
+- 폰이 앞으로 울릴 알람을 맡기고, 답이 없으면 서버가 태블릿을 울리거나 깨워 주기로 한 사람에게 알린다. 알람을 맡기는 것은 폰의 기기별 로그인 토큰만 된다 (아니면 409, 폰이 아니면 400)
+- 거절과 차단은 부탁한 사람에게 드러나지 않는다. 맡기는 때, 깨워 줄 사람, 같이 일어나기, 새벽에 보내는 푸시의 약속은 `rules/wake.md`
+
+### 캘린더 구독 주소 (`/api/v1/calendar-feed`, 2026-12-27~)
+- `GET /calendar-feed/{token}/duit.ics` 는 앱이 아니라 캘린더 앱이 부른다. 로그인 없이 iCalendar 글(`text/calendar`)을 준다. 닫은 주소는 404 다. 들어가는 것과 앱이 부르는 때는 `rules/duty-space.md`
+
+### 화면에 뜨지 않는 푸시 (`SilentPushSender`, 2026-12-26~)
+- data 의 `type` 만 보낸다 (`SilentPushType`: `device_signed_out` 로그아웃됨, `sync` 다른 기기에서 바뀐 것이 있음, `diary_locked` 일지가 잠김, `awake` 다른 기기에서 일어났다고 답함). 폰이 절전 중이거나 앱을 강제로 껐으면 늦게 오거나 오지 않으므로, 앱이 켜질 때 스스로 확인하는 것을 앞당기는 데에만 쓴다. 꺼져 있던 폰에는 종류마다 마지막 하나만 간다
+- 기기별로 로그인하는 앱의 토큰(`user_device_tokens.login_device_id`)에만 보낸다. 배포된 앱은 이 종류를 모른다
 
 ### 관리자 로그인 (2단계 인증)
 - 관리자 API 는 관리자 토큰만 받는다. 관리자 토큰은 JWT 에 `admin: true` 를 담아 `ROLE_ADMIN` 을 주는 토큰으로, 관리자 로그인으로만 발급한다 (`JwtTokenProvider.createAdminAccessToken`). `AdminAccess` 는 관리자 토큰이면서 `admins` 에 있는 사용자만 통과시킨다. 관리자인 사용자의 소셜 로그인 토큰은 관리자 API 에서 403
@@ -139,7 +227,7 @@ fun publicEndpoint() = ...
 - `allowedOriginPatterns`는 정규식이 아닌 origin pattern 문법이므로 일반 도메인의 점(`.`)을 escape하지 않는다
 
 ### 관리자 계정 관리 엔드포인트
-- `GET /api/v1/admins` — 관리자 전용. `page`, `size`(1~100), `sortDirection` 만 받고 정렬은 항상 `id`(등록 순). 응답 `AdminResponse`: `id`, `adminId`, `userId`, `nickname`, `email`, `createdAt` (비밀번호 해시·`providerId` 미포함). 목록만으로 해제 대상을 식별할 수 있어 별도 상세 API는 두지 않는다
+- `GET /api/v1/admins` — 관리자 전용. `page`, `size`(1~100), `sortDirection` 만 받고 정렬은 항상 `id`(등록 순). 응답 `AdminResponse`: `id`, `adminId`, `userId`, `nickname`, `createdAt` (비밀번호 해시·`providerId` 미포함). 목록만으로 해제 대상을 식별할 수 있어 별도 상세 API는 두지 않는다
 - `DELETE /api/v1/admins/{id}` — 관리자 전용. `id` 는 목록 응답의 `id`. 사용자 계정은 유지하고 그 사용자의 `admins` 행을 모두 삭제한다. 본인 해제 400, 대상 없음 404
 - 해제는 `admins` 전체 행을 id 순서로 `FOR UPDATE` 잠가 직렬화하고, 락을 얻은 뒤 요청자 권한을 재검증한다. 관리자끼리 동시에 해제해도 한 명은 남는다
 - 관리자 계정을 만드는 API 는 제공하지 않는다. 관리자 추가는 `admins` 에 직접 insert 한다 (`password` 는 BCrypt 해시, `user_id` 는 기존 사용자). 신규 DB 의 첫 관리자도 같다
@@ -155,11 +243,17 @@ fun publicEndpoint() = ...
 - 기존 등록 엔드포인트는 `PATCH /api/v1/users/device/{token}`를 유지하되, 새 토큰을 **추가 등록**한다
 - 디바이스 토큰은 컨트롤러에서 `@NotBlank`, `@Pattern` 같은 표준 Bean Validation으로 선검증하고 서비스는 검증 완료 입력만 받는다
 - 같은 사용자가 이미 가진 토큰을 다시 등록하면 성공으로 처리하고 중복 row는 만들지 않는다
-- 다른 사용자가 이미 가진 토큰을 등록하면 `409 CONFLICT`로 거부한다
+- 다른 사용자가 이미 가진 토큰을 등록하면 지금 사용자로 옮긴다
+- 기기별로 로그인한 앱이면 그 기기에 이어 두고, 기기마다 마지막에 등록한 토큰 하나만 남긴다
 - 로그아웃 시 현재 기기 토큰 제거는 `DELETE /api/v1/users/device/{token}`로 처리한다
 - 삭제 엔드포인트는 토큰이 이미 없어도 `204 NO_CONTENT`로 idempotent 하게 처리한다
 - 디바이스 토큰은 path variable로 전달되므로, 서버/프록시 접근 로그 노출 여부를 운영에서 점검해야 한다
   - cloudflared 가 syslog 에 남기는 요청 줄(`dest=…/users/device/{token}`)은 promtail 이 Loki 에 넣기 전에 `***` 로 바꾼다 (`docker/monitoring/promtail.yml`). 서버 로그에는 토큰을 쓰지 않는다 (FCM 실패 로그는 순번만)
+
+### 회원 탈퇴 (`DELETE /api/v1/users`, 2026-12-25~)
+- 회원이 가진 행을 모두 지운다. 구독·채용공고 북마크·회사 북마크는 `UserService.withdraw`, 행사 북마크·알림·기기 토큰·관리자 행은 `User` cascade, 나머지는 외래키 `ON DELETE CASCADE` 가 맡는다
+- 커밋된 뒤 Firebase 계정(`users.provider_id`)도 지운다 (`FirebaseUtil.deleteUserAfterCommit`). 5초까지만 기다리고, 지우지 못해도 204 다. 지우지 못한 계정은 uid 를 error 로그로 남긴다
+- 이미 탈퇴한 회원이 다시 불러도 204 다. 응답을 받지 못한 앱이 다시 부를 수 있다. 앞의 탈퇴가 아직 끝나지 않았으면 회원 행 잠금(`UserRepository.findForUpdateById`)에서 기다린다
 
 ### 채용공고 상세 응답 규칙
 - `GET /api/v1/job-postings/{jobPostingId}`는 목록 DTO 재사용 대신 상세 전용 DTO를 사용한다
@@ -169,9 +263,15 @@ fun publicEndpoint() = ...
 - 채용공고 목록 API는 고용24 공고 중 간호사가 대상에 포함된 직종코드(`304000`, `304001`, `304002`) 공고만 노출한다. 간호조무사 코드 `307500`은 제외한다. 잡알리오·병원 채용 페이지 공고는 수집할 때 간호사 공고만 골라 저장하므로 직종코드 조건을 걸지 않는다 (`JobPostingListing.nurseTarget`). 중복 판정 대상도 같은 조건으로 고른다
 - 응답에 `sourceType`(`WORK24`, `ALIO`, `HOSPITAL`)이 있다. 앱은 1.5.0 부터 이 값을 읽고, 모르는 값이면 고용24 링크를 만들지 않고 `dtlRecrContUrl` 로 원문을 연다. 출처를 추가할 때도 기존 필드의 타입과 null 여부는 바꾸지 않는다 (웹은 `company` 가 객체여야 하고, 앱은 `collectPsncnt` 를 문자열로 읽는다)
 - 잡알리오 공고: `wantedAuthNo` = `ALIO-{채용공시일련번호}`, `dtlRecrContUrl` = 잡알리오 공고 페이지(`https://job.alio.go.kr/recruitview.do?idx=`), `jobsCd`·급여 필드 = null, `regionCd`·`empTpCd` = 잡알리오 코드 목록(쉼표 구분). 첨부 이미지가 아닌 파일은 `attachFileUrl` 에 넣지 않는다 (앱이 이미지로 그린다)
-- 병원 채용 페이지 공고: `wantedAuthNo` = `HOSP-{16진수 24자리}`, `dtlRecrContUrl` = 병원 사이트의 공고 주소(쓸 수 없으면 채용 목록 주소, RFC 3986 형식), `jobsCd`·`empTpCd`·숫자 급여 = null, `collectPsncnt` = 인원 수 숫자 문자열(웹은 뒤에 "명"을 붙인다. 0명·00명·O명 같은 자리표시나 숫자가 없으면 null), `salTpNm` = 급여 원문, `regionCd` = 시도 코드 2자리, `receiptCloseDt` = `yyyyMMdd`·"채용시까지"·"상시채용"·null(마감을 모름), `postedAt` = 병원 게시일. 앱은 `HOSPITAL` 을 모르는 출처로 보고 `dtlRecrContUrl` 로 원문을 연다
+- 병원 채용 페이지 공고: `wantedAuthNo` = `HOSP-{16진수 24자리}`, `dtlRecrContUrl` = 병원 사이트의 공고 주소(쓸 수 없으면 채용 목록 주소, RFC 3986 형식), `jobsCd`·`empTpCd`·숫자 급여 = null, `collectPsncnt` = 인원 수 숫자 문자열(웹은 뒤에 "명"을 붙인다. 0명·00명·O명 같은 자리표시나 숫자가 없으면 null), `salTpNm` = 급여 원문, `regionCd` = 시도 코드 2자리, `receiptCloseDt` = `yyyyMMdd`·"채용시까지"·"상시채용"·null(마감을 모름), `postedAt` = 병원 게시일(모르면 접수 시작일, 그것도 모르면 처음 본 날이고 이때 `postedAtEstimated` = true. 새 공고만 모아 보이는 화면은 true 인 공고를 뺀다). 앱은 `HOSPITAL` 을 모르는 출처로 보고 `dtlRecrContUrl` 로 원문을 연다
 - 우선 출처(고용24 > 잡알리오 > 병원 채용 페이지)와 같은 공고로 판정된 공고(`duplicateOfId` 있음)는 목록·달력에서 숨긴다. 북마크 목록(`bookmarked=true`)과 상세 조회에서는 그대로 보여 준다
+- 목록과 개수의 `facilityTypes`·`careers`·`shifts` 는 공고 글을 읽어 저장해 둔 특징으로 거른다 (`rules/entities.md`). 보내지 않으면 거르지 않는다
+  - `facilityTypes`(HOSPITAL·CARE_HOSPITAL·CARE_FACILITY·OTHER): 고른 것 중 하나. 응답의 `facilityType` 과 같은 값
+  - `careers`(GRADUATE·ENTRY·ONE_TO_THREE·THREE_TO_FIVE·FIVE_TO_TEN·TEN_PLUS): 고른 것 중 하나라도 지원할 수 있으면 포함. 신입을 받는지 적지 않은 공고는 GRADUATE·ENTRY 에, 연차 없이 "경력" 만 적은 공고는 연차 구간 모두에 든다
+  - `shifts`(DAY·EVENING·NIGHT): 고른 근무만으로 일할 수 있는 자리가 하나라도 있으면 포함. 나이트 없는 공고는 `DAY,EVENING`, 나이트 전담은 `NIGHT`. 근무를 알 수 없는 공고는 빠진다
+- `GET /api/v1/job-postings/count` : 목록과 같은 조건을 받아 맞는 공고 수를 숫자 하나로 준다 (`field`·`size`·`cursor` 는 받지 않는다). 같은 조건으로 목록을 끝까지 넘긴 개수와 항상 같아야 한다. 조건은 `JobPostingFilterParam` 한곳에 두고 목록 파라미터가 이를 물려받으며, 쿼리도 `JobPostingRepositoryImpl.matching` 하나를 함께 쓴다. 조건을 더할 때 이 둘에 더한다. 캐시하지 않는다
 - 잡알리오 공고 필터: `workRegions` 는 지역 코드(R3010 서울 ~ R3026 세종, R3030 해외 = ETC)로 맞추고, R3027 전남광주는 GWANGJU·JEONNAM 둘 다에 걸린다. `employmentTypes` 는 R1010 정규직·R1030 무기계약직 = FULL_TIME, R1040 비정규직 = CONTRACT, R1060·R1070 청년인턴 = INTERN. 잡알리오에는 급여가 없어 `salaryType` 필터에 걸리지 않고 급여순 정렬에서는 맨 뒤에 온다
+- 고용24 공고 필터: `workRegions` 는 `regionCd`(시군구 코드 5자리)의 앞 두 자리로 맞춘다. 전남광주통합특별시는 12로 시작하는 코드로 오며, 옛 광주 자치구(12210 동구, 12240 서구, 12270 남구, 12300 북구, 12330 광산구)는 GWANGJU, 나머지 12xxx 는 JEONNAM 이다. 통합 전 코드(광주 29, 전남 46)도 그대로 맞춘다. `employmentTypes` 는 `empTpCd` 로 맞춘다: 10·11 = FULL_TIME, 20·21 = CONTRACT, 4 = DISPATCH. 11·21(시간(선택)제)은 PART_TIME 이기도 해서 두 유형에 모두 걸린다
 - 병원 채용 페이지 공고 필터: `workRegions` 는 고용24와 같은 시도 코드 앞자리로 맞추고(강원 42·51, 전북 45·52), 코드가 없으면 주소 글자로 맞춘다. `employmentTypes` 는 `empTpCd` 가 없으므로 이름으로 맞춘다 (임시직 = CONTRACT). 마감을 모르는 공고(`receiptCloseDt` null)는 `closeTypes` 필터에 걸리지 않는다. 숫자 급여가 없어 급여순 정렬에서는 맨 뒤에 온다
 - `JobPostingResponse`는 별도 이름 변환보다 `JobPosting` 엔티티 필드명을 최대한 그대로 따른다. 예: `wantedTitle`, `jobsNm`, `workRegion`, `empTpNm`
 - 응답 DTO에 축약 필드가 포함되면 `@Schema(description = ...)`로 의미를 반드시 명시한다. 예: `minEdubgIcd`, `staAreaRegionCd`, `mltsvcExcHope`
@@ -216,6 +316,8 @@ data class EventCreateRequest(
 | `@field:Size(min, max)` | 문자열 길이 | nickname(2~20), password(8~100) |
 | `@field:Min` / `@field:Max` | 숫자 범위 | year, month |
 | `@ValidDateRange` | 날짜 교차 검증 (`EventScheduleSource` 구현 클래스에) | EventCreateRequest, EventUpdateRequest |
+
+- 목록에 null 이 섞인 요청은 400 이다 (`JacksonConfig`, 2026-12-27~). 목록이나 맵 안에 든 목록까지는 보지 않으므로 그런 요청은 받는 쪽에서 확인한다 (`SyncService`)
 
 ---
 
@@ -362,6 +464,8 @@ fun createEvent(
 }
 ```
 - 클래스 단위 검증(`@ValidDateRange` 등) 위반도 `fieldErrors` 에 담는다. 이때 `field` 는 요청 객체 이름(`eventCreateRequest`), `rejectedValue` 는 null (2026-12-05 전에는 빠져서 거절 사유가 응답에 없었다)
+- 오류 본문은 요청의 `Accept` 와 상관없이 늘 `application/json` 이다 (2026-12-27~). 그림이나 SSE 를 받겠다고 한 요청도 같다. 오류 응답은 `GlobalExceptionHandler.jsonError` 로 만든다
+- 로그와 Discord 알림에 적는 주소에서는 대문자나 숫자가 든 20자 이상의 값(초대 번호, 사진의 해시, 푸시 토큰)을 `***` 로 바꾼다. 응답의 `path` 는 보낸 주소 그대로다. API 이름은 소문자와 `-` 로만 지어 길어도 남는다
 
 ### ErrorCode 매핑
 
@@ -370,11 +474,23 @@ fun createEvent(
 | INTERNAL_SERVER_ERROR | 500 | 서버 내부 오류 | Exception (+ Discord 알림) |
 | INVALID_REQUEST | 400 | 잘못된 요청 | IllegalArgumentException |
 | UNAUTHORIZED | 401 | 인증 필요 | AuthenticationException |
+| LOGIN_EXPIRED | 401 | "로그인이 끝났어요. 다시 로그인해 주세요." | ApiException (v2 로그인의 만료·잘못된 ID 토큰) |
+| DEVICE_SIGNED_OUT | 401 | "이 기기는 로그아웃되었어요. 다시 로그인해 주세요." | ApiException, 로그아웃한 기기의 토큰 |
 | FORBIDDEN | 403 | 접근 권한 없음 | AccessDeniedException |
 | NOT_FOUND | 404 | 리소스 없음 | EntityNotFoundException |
+| METHOD_NOT_ALLOWED | 405 | 지원하지 않는 HTTP 메서드 | HttpRequestMethodNotSupportedException |
+| NOT_ACCEPTABLE | 406 | `Accept` 의 형식으로 줄 수 없음 | HttpMediaTypeNotAcceptableException |
+| PAYLOAD_TOO_LARGE | 413 | 본문이 주소마다 정한 크기를 넘음 | `RequestBodyLimitConfig` |
+| UNSUPPORTED_MEDIA_TYPE | 415 | 보낸 `Content-Type` 을 받지 않음 | HttpMediaTypeNotSupportedException |
 | CONFLICT | 409 | 리소스 충돌 | IllegalStateException |
+| DIARY_ALREADY_ON · DIARY_VAULT_CHANGED · DIARY_LOCKED · DIARY_KEYS_CHANGED | 409 | 위 "잠근 일지" | ApiException |
 | VALIDATION_FAILED | 400 | 검증 실패 | MethodArgumentNotValidException |
 | DATA_INTEGRITY_VIOLATION | 409 | 제약 조건 위반 | DataIntegrityViolationException |
+| TOO_MANY_ATTEMPTS | 429 | "여러 번 틀려서 잠시 쉬어요…" (+ `Retry-After`) | ApiException, 짧은 번호나 이름을 잇따라 틀림 (`CodeAttemptLimiter`), 구독을 10분에 20번 넘게 등록함 |
+| PLUS_LINKED_TO_OTHER | 409 | "다른 듀잇 계정에서 쓰고 있는 구독이에요." | ApiException, 구독 등록 |
+| PLUS_STORE_UNAVAILABLE | 503 | "스토어에 구독을 확인하지 못했어요…" | ApiException, 구독 등록 (Discord 알림 없음) |
+| FEATURE_NOT_READY | 503 | "아직 준비하고 있어요…" | ApiException, 서버에 그 기능의 키가 아직 없음 (Discord 알림 없음) |
+| WARD_ALREADY_EXISTS | 409 | "이미 있는 병동이에요…" | ApiException, 같은 이름의 병동 만들기 |
 | ASSISTANT_UNAVAILABLE · ASSISTANT_PAUSED · ASSISTANT_OVERLOADED | 503 | "앗.. 지금은 요청을 처리할 수 없어요…" 등 사용자에게 그대로 보일 문구 (+ `Retry-After`) | AssistantException (Discord 알림 없음) |
 | ASSISTANT_DAILY_LIMIT | 429 | 오늘 대화를 모두 씀 | AssistantException |
 | ASSISTANT_BUSY | 409 | 앞 질문에 답하는 중 | AssistantException |
@@ -416,7 +532,7 @@ fun createEvent(
 - v2 목록: START_DATE 정렬과 `eventDateFrom/To` 필터는 이런 행사를 뺀다 (RECRUITMENT_DEADLINE 정렬이 마감 없는 행사를 빼는 것과 같은 규칙). 최신순·조회수순·모집 마감순·`recruitmentDateFrom/To` 에는 나온다
 - `GET /api/v1/events/calendar`: 모집 기간이 그 달과 겹치면 나온다 (아래 "달력"). 정렬은 COALESCE(행사 시작, 모집 시작, 모집 마감) 순 (앱 캘린더가 이런 행사를 모집 기간으로 그린다)
 - v1 목록(`GET /api/v1/events`)은 이런 행사의 행사일을 모집 마감으로 보고, 시작일 정렬에서는 맨 뒤로 보낸다
-- 행사 시작 알림(EVENT_START)은 보내지 않는다. 모집 시작·마감 알림은 그대로
+- 행사 시작 알림(EVENT_START)은 보내지 않는다. 모집 시작·마감은 다른 행사처럼 알린다 (아래 "마감 알림"). 이런 행사는 모집 마감 시각에 종료로 바뀌는데, 날짜만 아는 마감(0시)은 마감 날이 되자마자 종료가 되므로 그날 하루는 모집 중으로 보고 알린다
 
 ### 행사 유형 (2026-12-20~)
 - 유형은 `event_types` 테이블이다 (V18 표와 기본 유형, V19 행사 외래키, V20 구독 외래키·`legacy_match`. 그 전에는 enum). `GET /api/v1/event-types` (공개) 가 보여 줄 순서대로 `{ code, name, description, displayOrder }` 배열을 준다. 앱·웹·서퍼가 받아 저장해 두고 이름을 보여 준다
@@ -452,12 +568,16 @@ fun createEvent(
 - 공고 응답은 달력 전용 DTO `JobPostingCalendarResponse`(id, wantedTitle, corpNm, sourceType, receiptCloseDt, postedAt, expiresAt, isBookmarked). 본문 TEXT 컬럼을 읽지 않게 필요한 컬럼만 고른다. 상세는 `GET /api/v1/job-postings/{id}`
 
 ### 회사 (찾기·상세·북마크·새 공고 알림, 2026-12-12~)
+- 새 공고 알림 푸시와 중복 구독 오류에서는 공고를 낸 곳을 "회사" 도 "병원" 도 아닌 "곳" 이라고 한다. 3분의 1이 넘게 요양원·복지시설처럼 병원이 아니고, "기관" 은 봉사 기관을 뜻한다. API 이름은 company 그대로 쓰고, AI 비서의 제안 문구는 아직 "병원" 이라고 한다
 - `GET /api/v1/companies?keyword&page&size` (공개, `size` 1~50, 기본 20): `PageResponse<CompanySummaryResponse>`. `keyword` 가 없으면 진행 중 공고가 있는 회사를 공고 많은 순으로, 있으면 이름에 키워드가 들어간 회사(공백·대소문자 무시. 띄어쓰기 말고도 탭·줄바꿈·줄바꿈 없는 공백·전각 공백을 이름과 키워드 양쪽에서 똑같이 뺀다)를 이름 일치 → 이름이 키워드로 시작 → 공고 많은 순으로 준다. 지금 공고가 없는 회사도 검색되어 북마크·알림을 미리 걸 수 있다. 로그인하면 `isBookmarked` 를 채운다
 - `GET /api/v1/companies/{companyId}` (공개): `CompanyDetailResponse` = 예전 `JobCompanyResponse` 필드 전부 + `activeJobPostingCount`, `bookmarkCount`(북마크한 사용자 수), `subscriptionId`(로그인 사용자의 JOB_COMPANY 구독 ID, 없으면 null)
 - `GET /api/v1/companies/bookmarked` (인증): `List<CompanySummaryResponse>`, 최신 북마크 순. 예전 응답의 `id`·`corpNm`·`isBookmarked` 는 그대로다 (앱의 알림 조건 화면이 읽는다)
 - `GET /api/v1/job-postings?companyId=` : 그 회사의 공고만. 나머지 필터·정렬·커서는 그대로
 - "진행 중 공고" 수(`activeJobPostingCount`)는 채용 목록과 같은 노출 기준(`JobPostingListing`: 활성, 간호 직종, 우선 출처와 겹친 공고 숨김, 마감 전)으로 센다. 회사 화면의 공고 수와 `companyId` 로 거른 목록이 어긋나지 않게 하기 위해서다
 - 채용공고 상세(`GET /api/v1/job-postings/{id}`)의 `company.isBookmarked` 는 로그인 사용자 기준으로 정확하다. 목록·알림에 임베딩된 `company.isBookmarked` 는 항상 false
+- 채용공고 응답의 `applicationStartOn` = 접수를 시작하는 날 (모르면 null. 병원 채용 페이지 공고만 알 수 있다)
+- 채용공고 응답의 `selectionSchedule` = 공고 글에서 읽은 서류 발표·면접·최종 발표 날짜. 상세에서만 준다. 읽은 날짜가 없으면 null 이고 대부분의 공고가 그렇다. 읽는 규칙은 `duty-space.md` "지원 일정"
+- 채용공고 응답의 `checkedAt` = 공고가 아직 진행 중인 것을 마지막으로 확인한 때, 곧 그 출처를 마지막으로 빠짐없이 읽은 때(`job_sync_states.last_full_sync_at`). 상세에서만 준다 (목록·알림은 늘 null). 내려간 공고이거나 출처를 빠짐없이 읽은 적이 없으면 null
 - 북마크는 `POST /api/v1/company-bookmarks/{companyId}` 토글. 새 공고 알림은 북마크와 따로 `POST /api/v1/subscriptions` (`JOB_COMPANY`) / `DELETE /api/v1/subscriptions/{id}`
 
 ### 구독 알림 (2026-12-12~)
@@ -466,11 +586,45 @@ fun createEvent(
 - 한 사용자에게 같은 행사·공고 알람은 한 건이다. 여러 구독에 걸리면 사유 하나를 고른다: 주최 > 키워드 > 유형, 회사 > 키워드. 이미 받은 대상은 사유가 달라도 다시 만들지 않는다
 - 푸시는 사용자당 한 번: 채용 수집 한 번에 공고 여러 건이 걸리면 묶음 푸시 1건 (`type=subscription_digest`, `count`, `tab=job|event|all`). 본문의 대표 공고는 회사 구독으로 걸린 공고 중 최신(없으면 키워드로 걸린 공고 중 최신)이다. 한 건이면 그 알람의 푸시 (`type`=알람 종류 소문자, `eventId`|`jobPostingId`, `alarmId`, 바로 보낸 푸시만 `subscriptionId`)
 - `alarmSettings.push` 가 true 가 아닌 사용자(false·null)는 알림함에만 쌓이고 푸시를 받지 않는다. null 을 꺼짐으로 보는 것은 북마크 알림(`BookmarkRepository` 의 `push = true`)과 앱 설정 화면이 그렇게 보여 주기 때문이다. 알림 설정 네 칸이 모두 비어 설정 자체가 null 인 예전 사용자(`User.allowsPush()`)도 꺼짐이고, `GET /api/v1/users/me` 는 이때 `alarmSettings` 의 네 값을 null 로 준다
-- 조용한 시간 21:00~08:00 (`PushQuietHours`, 알람을 만들 때 기준): 알림함에만 쌓고 푸시는 미뤄 둔다 (`alarms.push_pending`). `SubscriptionDigestScheduler` 가 08:01 부터 20:51 까지 10분마다 미뤄 둔 알람을 사용자당 1건으로 보내고 표시를 지운다 (여러 건이면 `밤사이 새 맞춤 … N건`, 한 건이면 그 알람의 푸시. 아침 푸시에는 `subscriptionId` 가 없다). 그 사이 읽은 알람, 푸시를 끈 사용자, 만든 지 24시간이 지난 알람은 보내지 않고 표시만 지운다. 테스트 프로필은 `push.quiet-hours.enabled=false`
+- 조용한 시간 21:00~08:00 (`PushQuietHours`, 알람을 만들 때 기준): 알림함에만 쌓고 푸시는 미뤄 둔다 (`alarms.push_pending`). `SubscriptionDigestScheduler` 가 08:01 부터 20:51 까지 10분마다 미뤄 둔 알람을 사용자당 1건으로 보내고 표시를 지운다 (한 건이면 그 알람의 푸시. 아침 푸시에는 `subscriptionId` 가 없다). 구독 알람뿐 아니라 다시 열린 봉사, 바뀐 공고, 글 알람도 여기로 모이므로 여러 건일 때의 제목이 다르다: 구독 알람끼리면 `밤사이 새 맞춤 … N건`, 바뀐 공고끼리면 `밤사이 북마크한 공고 N건이 바뀌었어요`, 섞이면 `밤사이 알림 N건`(모두 채용공고면 `밤사이 채용공고 알림 N건`). 그 사이 읽은 알람, 푸시를 끈 사용자, 만든 지 24시간이 지난 알람은 보내지 않고 표시만 지운다. 테스트 프로필은 `push.quiet-hours.enabled=false`
 - 알람 V2 응답의 `subscriptionLabel` = 알림을 울린 구독 대상 이름 (북마크 알람·이전 알람은 null). 앱이 알림 사유를 서버와 같은 기준으로 보여 준다
 
+### 알림함 (`GET /api/v1/alarms`, `GET /api/v2/alarms`)
+- 앱은 모르는 종류의 알람을 받으면 업데이트 안내를 띄운다. 그래서 이미 배포된 앱이 아는 종류만 `AlarmType.kt` 의 집합에 적어 두고 그 종류만 준다. 새 종류를 만들어도 이 집합에는 더하지 않는다
+  - v1: 행사 알람 (`V1_INBOX_ALARM_TYPES`). v2 기본: 행사와 채용 구독 (`V2_INBOX_ALARM_TYPES`). v2 `includeVolunteer=true`: 봉사 알람도 (`V2_VOLUNTEER_INBOX_ALARM_TYPES`)
+  - v2 `includeAll=true`: 앞으로 더할 종류까지 모두. 모르는 종류를 글로 보여 줄 수 있는 앱만 보낸다
+- 봉사 화면이 생기기 전의 앱(v1 과 v2 기본 요청)은 행사의 모집 시작·마감 알람에 날짜와 상관없이 "내일 …" 이라고 적는다. 그래서 이 두 요청에는 마감 하루 전에 올린 `RECRUITMENT_END` 만 준다 (`AlarmRepository.findInbox` 의 `saysTomorrow`). 3일 전이나 당일 마감, 접수 시작은 푸시로만 가고, `includeVolunteer=true` 나 `includeAll=true` 로 물으면 모두 준다
+- v2 응답의 `title`·`body` = 알림함에 그대로 보여 줄 글, `link` = 눌렀을 때 앱에서 열 곳. 있으면 `target` 이 있어도 이곳을 연다 (모두 null 가능)
+  - 앱: 모르는 `type` 이면 `title`·`body` 를 그대로 보여 준다. `target` 은 `includeAll=true` 일 때만 null 일 수 있다
+  - 서버: 새로 더하는 종류는 `title` 을 늘 채운다. 예전부터 있던 종류는 null 일 수 있고, 그때는 앱이 `type` 과 `target` 으로 문구를 만든다
+- 올라온 때(`createdAt`, 같으면 `id`) 순이다. 다시 올린 알람(`Alarm.raiseAgain`)은 ID 가 그대로라 ID 순이면 옛 자리에 묻힌다
+
+### 마감 알림 (2026-12-26~)
+- 북마크한 행사·채용공고·봉사의 접수 시작과 마감, 지원한 곳의 발표와 면접을 한 가지 규칙으로 알린다 (`domain.deadline`). 언제 알릴지는 `DeadlineAlarmRules`, 누구의 어떤 북마크와 지원인지는 `DeadlineAlarmQueryRepository` 가 정하고, 회차 발송과 "다음에 올 알림" 이 이 둘을 함께 쓴다. 조건을 다른 곳에 따로 적으면 화면과 실제 알림이 어긋난다
+- 설정 `GET`·`PUT /api/v1/deadline-alarms/settings`: `{daysBefore, hour, applicationStart, postingChanged}`. 저장한 적 없는 사용자는 기본값(3일 전·하루 전, 9시, 접수 시작과 공고 변경 켬)이다. PUT 은 네 값을 모두 받아 통째로 바꾼다. `daysBefore` 는 7·3·1·0 중 여러 개(비우면 마감 알림을 끈다), `hour` 는 9·12·20 중 하나이고, 다른 값은 400
+- 받는 사람: 채용공고·봉사는 푸시와 북마크 알림을 켠 사용자. 행사는 행사 시작 알림과 같다 (북마크 알림을 껐어도 캘린더 알림을 켜고 캘린더에 담은 행사는 알린다. 기기를 등록한 사용자만)
+- 마감: 고른 날마다 고른 시각에 알린다. 마감 시각이 0시면 날짜만 아는 것이라 그날 하루 종일로 보고, 당일 알림은 마감이 고른 시각과 같은 시이거나 더 이르면 보내지 않는다. 마감을 모르거나 채용시까지·상시인 공고, 내려간 공고, 승인 대기이거나 끝난 행사, 목록에 보이지 않는 봉사 카드는 빠진다
+- 접수 시작: `hour` 와 상관없이 여는 날 아침 9시에 알린다. 연 뒤에 북마크했으면 알리지 않는다. 봉사 카드는 회차를 모은 것이라 처음 열릴 때만 알리고, 마감했다 다시 열린 카드는 봉사 알림이 따로 알린다
+- 지원한 곳(`duty-space.md` "지원 일정"): `hour` 와 상관없이 서류 발표와 최종 발표는 그날 아침 9시, 면접은 전날 저녁 8시에 알린다. 지원했다고 적고 그 줄의 알림을 켜 둔 것만이고, 마감해서 내려간 공고도 알린다. 받는 사람은 푸시를 켠 사용자다 (북마크 알림을 꺼도 온다)
+- 같은 공고를 여러 출처에서 북마크했으면 우선 출처 것으로 한 번만 알린다 (`duplicateOfId`. 봉사 카드와 이어진 DU-IT 행사는 행사 쪽). 출처마다 마감이 며칠 다를 수 있어 날짜가 달라도 한 공고로 본다
+- 한 사용자에게 같은 공고의 같은 종류 알람은 한 행이고, 하루 전에는 3일 전에 만든 알람을 다시 올린다. 종류는 행사 `RECRUITMENT_END/START`, 채용공고 `JOB_RECRUITMENT_END/START`, 봉사 `VOLUNTEER_RECRUITMENT_END/START`, 지원한 곳 `JOB_DOCUMENT_RESULT`·`JOB_INTERVIEW`·`JOB_FINAL_RESULT`
+- 회차는 하루 세 번(9·12·20시)이다. `DeadlineAlarmScheduler` 가 09:00 부터 20:55 까지 5분마다 돌며 오늘 지난 회차 중 `deadline_alarm_runs` 에 없는 것을 차례로 한다. 제시각에 서버가 꺼져 있었어도 켜지면 그날 안에 보내고, 21시부터는 하지 않는다
+  - DB 임대 `deadline-alarm` 을 잡은 서버만 돈다. 사용자 500명씩 커밋하고, 실패한 묶음이 있으면 나머지를 보낸 뒤 회차를 끝낸 것으로 적지 않는다. 다음 실행은 오늘 이미 올린 알람을 건너뛰고 남은 사람에게만 보낸다. 실패는 회차마다 한 번 Discord 로 알린다 (`DEADLINE_ALARM_ERROR`)
+- 다음에 올 알림 `GET /api/v1/deadline-alarms/upcoming?size`(1~20, 기본 5): 가까운 것부터 `[{at, kind, title, body, target: {targetType, id}}]`. `kind` 는 `DEADLINE`, `APPLICATION_START`, 지원한 곳이면 `DOCUMENT_RESULT`·`INTERVIEW`·`FINAL_RESULT`, `title` 은 기관이나 행사 이름, `body` 는 `채용 마감 3일 전` 같은 짧은 설명
+- 공고가 바뀔 때(`PostingChangeNotificationService`): 채용공고의 마감이나 지원 자격(무엇을 바뀐 것으로 보는지는 entities "JobPosting 상세 저장 규칙"의 "바뀐 공고"), 승인된 행사의 모집 마감 날짜가 바뀌면 바로 알린다 (`JOB_CHANGED`·`EVENT_CHANGED`). 조용한 시간이면 아침으로 미루고, `postingChanged` 를 끈 사람에게는 보내지 않는다
+  - 무엇이 바뀌었는지는 `title`·`body` 에 남긴다. 또 바뀌면 같은 알람을 새 글로 다시 올린다
+  - 행사는 시각만 바뀐 것, 마감일이 새로 생기거나 없어진 것, 이미 지난 날로 바뀐 것을 알리지 않는다. 봉사 카드는 회차에 따라 마감일이 자주 움직여 알리지 않는다
+- 북마크한 공고의 푸시는 한 회차에 사용자당 한 건이다. 알림이 하나면 `type`(알람 종류 소문자)·대상 ID·`alarmId`, 여럿이면 구독 알림과 같은 묶음(`type=subscription_digest`, `count`, `tab`)이고 가장 급한 것이 대표다
+- 지원한 곳의 푸시는 묶지 않고 곳마다 한 건이다. `link` 는 `/job-applications/{공고 ID}`. 수험번호는 폰에만 있으므로 **폰이 글 뒤에 `· 수험번호 …` 를 붙여 띄운다** (`SubscriptionPush.completedByApp`, `FCMService.sendAlarmsToComplete`)
+  - iOS: `mutable-content` 가 켜진 알림이다. 알림 확장이 글을 고치고, 고치지 못하면 보낸 글이 그대로 뜬다
+  - 안드로이드: `notification` 없이 `data` 만 간다. 앱이 `data.title`·`data.body` 로 **직접 띄우지 않으면 아무것도 보이지 않는다**. 그래서 기기별 로그인(`POST /api/v2/auth/social`)을 한 기기에만 이렇게 보내고, 배포된 앱에는 보통 알림으로 보낸다. 기기별로 로그인하는 앱은 이 처리를 함께 넣어야 한다
+  - 새벽에 답이 없다고 알리는 푸시, 태블릿을 울리는 푸시, 같이 일어나는 사람이 깨우는 푸시도 이렇게 간다 (`wake.md` "알림")
+- 시간에 민감한 푸시(`SubscriptionPush.timeSensitiveFor`): 정한 시간 안에 닿지 못하면 버린다. iOS 는 `interruption-level: time-sensitive` 라 방해 금지 중에도 뜬다 (앱에 그 권한이 있어야 한다). 새벽에 바로 알아야 하는 알람에만 쓴다
+- 글 알람: 행사·공고·봉사를 가리키지 않는 알림은 `MessageAlarmService.send(messages, urgent)` 로 보낸다. 부르는 쪽 트랜잭션과 함께 커밋되고 푸시는 커밋 뒤에 나간다. 푸시를 끈 사용자는 알림함에만 남고, 조용한 시간이면 아침으로 미룬다 (`urgent` 는 바로 보낸다). 푸시 데이터는 `type`·`link`·`alarmId` + 받은 `data` 인데, 아침으로 미룬 푸시에는 `data` 가 없으므로 화면을 여는 데 필요한 값은 `link` 에 담는다
+- 이전 이미지(V26 전)로 되돌릴 때: 이전 서버는 새 종류의 알람을 읽지 못해 그런 알람을 받은 사용자의 알림함이 열리지 않는다. 전환하기 전에 한 번, 전환 직후에 한 번 더 지운다: `DELETE FROM alarms WHERE type IN ('JOB_RECRUITMENT_END', 'JOB_RECRUITMENT_START', 'JOB_CHANGED', 'EVENT_CHANGED', 'FRIEND_REQUEST', 'FRIEND_ADDED', 'MEETUP_INVITED', 'MEETUP_SETTLED', 'MEETUP_CANCELLED', 'MEETUP_ANSWERED', 'USER_REPORT_RESULT', 'WARD_JOIN_REQUEST', 'WARD_JOINED', 'WARD_ROSTER', 'WARD_OWNER', 'JOB_DOCUMENT_RESULT', 'JOB_INTERVIEW', 'JOB_FINAL_RESULT', 'JOB_APPLICATION_CHANGED', 'WAKE_HELP_REQUEST', 'WAKE_HELP_ACCEPTED', 'WAKE_HELP_ENDED', 'WAKE_NO_ANSWER', 'WAKE_ANSWERED', 'WAKE_ALARM_UNCONFIRMED')`. 새 종류를 더하면 여기에도 더한다
+
 ### 채용공고 목록 위치 조건
-- `GET /api/v1/job-postings` 의 선택 파라미터: `latitude`·`longitude`(기준 위치, 함께 보냄), `radiusKm`(0.1~100, 기준 위치 필요), `field=DISTANCE`(가까운 순, 기준 위치 필요). 위경도는 한국 범위(위도 32.0~39.5, 경도 123.5~132.5) 밖이면 400
+- `GET /api/v1/job-postings` 의 선택 파라미터: `latitude`·`longitude`(기준 위치, 함께 보냄), `radiusKm`(0.1~100, 기준 위치 필요), `field=DISTANCE`(가까운 순, 기준 위치 필요). 위경도는 한국 범위(위도 32.0~39.5, 경도 123.5~132.5) 밖이면 400. 개수 API 도 같은 위치 조건을 받고, 로그인한 사용자면 목록과 같은 목적(`JOB_POSTING_SEARCH`)으로 이용사실을 남긴다
 - 기준 위치를 주면 좌표를 찾은 공고만 나온다. 위치 조건이 없으면 SQL 은 이전과 같고 응답의 `distanceKm` 은 `null` 이다
 - 좌표 자료의 표시 제한 때문에 응답에 좌표를 담지 않는다. 기준 위치는 100m 격자에 맞추고, 거리·정렬·커서·반경은 100m 구간으로 다룬다 (`distanceKm` 은 0.1km 단위 내림, 반경 안 = 표시 거리 < `radiusKm`)
 - 지도 영역 검색·마커 표시는 하지 않는다 (좌표 표시 금지, 추후 과제)
@@ -486,8 +640,8 @@ fun createEvent(
 - `GET /api/v1/volunteers/organizations?keyword&size` : 기관 검색 (키워드 없으면 모집 중 카드가 많은 순). `GET .../organizations/{id}` : 기관 + 카드(최대 50) + 로그인 사용자의 `VOLUNTEER_ORGANIZATION` 구독 ID
 - 북마크 `POST /api/v1/volunteer-bookmarks/{programId}` 토글 → `{programId, isBookmarked}`. `GET /api/v1/volunteer-bookmarks?cursor&size` 최근 북마크 순
 - 구독: `POST /api/v1/subscriptions` 에 `VOLUNTEER_KEYWORD`(keyword)·`VOLUNTEER_ORGANIZATION`(volunteerOrganizationId)·`VOLUNTEER_REGION`(region, sigungu 선택) + `eligibility`(기본 ALL). 같은 지역(시군구까지)·같은 기관은 중복 400
-- **옛 앱 호환**: 앱은 모르는 구독 type·알람 대상을 만나면 목록 전체를 버리거나 빈 칸을 그린다. 그래서 봉사 구독은 `GET /api/v1/subscriptions?includeVolunteer=true`(또는 type 지정)일 때만, 봉사 알람은 `GET /api/v2/alarms?includeVolunteer=true` 일 때만 준다. 알람 대상은 `targetType=VOLUNTEER_PROGRAM`, `volunteerProgram`(카드 요약)
-- 봉사 알림: 새로 열린 카드를 구독자에게 사용자당 카드마다 한 건 (사유 기관 > 키워드 > 지역, 구독의 eligibility 로 자격이 맞는 것만). 지역 구독은 간호·의료 현장만. DU-IT 행사로 이미 알림을 받은 사람은 건너뛴다. 북마크한 카드는 내일 마감(아침 9시)·다시 열림을 알린다 (푸시·북마크 알림을 켠 사람). 푸시 데이터 `volunteerProgramId`(+ DU-IT 행사면 `eventId`), 묶음 푸시 `tab=volunteer`
+- **옛 앱 호환**: 앱은 모르는 구독 type·알람 대상을 만나면 목록 전체를 버리거나 빈 칸을 그린다. 그래서 봉사 구독은 `GET /api/v1/subscriptions?includeVolunteer=true`(또는 type 지정)일 때만, 봉사 알람은 `GET /api/v2/alarms?includeVolunteer=true`(또는 `includeAll=true`)일 때만 준다. 알람 대상은 `targetType=VOLUNTEER_PROGRAM`, `volunteerProgram`(카드 요약)
+- 봉사 알림: 새로 열린 카드를 구독자에게 사용자당 카드마다 한 건 (사유 기관 > 키워드 > 지역, 구독의 eligibility 로 자격이 맞는 것만). 지역 구독은 간호·의료 현장만. DU-IT 행사로 이미 알림을 받은 사람은 건너뛴다. 북마크한 카드가 마감했다 다시 열리면 알린다 (푸시·북마크 알림을 켠 사람). 모집 시작과 마감은 "마감 알림" 이 맡는다. 푸시 데이터 `volunteerProgramId`(+ DU-IT 행사면 `eventId`), 묶음 푸시 `tab=volunteer`
 - 서퍼 AI 정리: `GET /api/v1/admin/volunteers/enrichments/pending?promptVersion&limit` → 같은 본문(`contentKey`)은 한 번만. `PUT /api/v1/admin/volunteers/enrichments` 로 결과를 넣으면 그 본문을 쓰는 카드의 요약·자격 칩이 바뀐다. 지금 공고에 없는 contentKey 는 저장하지 않고 돌려준다
 - 서퍼 중복 확인: `GET /api/v1/admin/volunteers/matches?url|title&hostName` — 1365·VMS 공고 링크나 제목으로 피드의 카드를 찾는다. 있어도 행사는 올려도 된다 (다음 수집이 같은 카드에 묶는다)
 - 운영: `GET .../sync-status`(작업별 마지막 실행·오류, 오늘 API 사용량, 출처별 공고 수), `POST .../sync/{task}`(뒤에서 실행, 202), `PATCH .../programs/{id}/hidden`, `PATCH .../programs/{id}/category`(null 이면 고정 해제), `POST .../programs/{id}/merge`, `POST .../postings/{id}/detach`
@@ -497,7 +651,8 @@ fun createEvent(
 - `POST /api/v1/assistant/messages` 와 `GET .../turns/{turnId}/stream` 은 `text/event-stream`. **받을 수 없어도 200** 이고 `error` 이벤트 하나(`{code, message, retryAfterSeconds}`)로 알린다 — 앱은 `message` 를 그대로 보여 준다. 응답 헤더 `Cache-Control: no-cache`, `X-Accel-Buffering: no`
 - SSE 의 비동기 디스패치는 `SecurityConfig` 에서 `DispatcherType.ASYNC` 를 열어 둔다 (인증은 첫 요청에서 끝났다)
 - 같은 `clientMessageId` 로 다시 보내면 새로 묻지 않고 그 차례에 붙는다. 남의 차례·기억·버튼은 모두 404 (있는지도 알려 주지 않는다)
-- 버튼 실행 `POST /api/v1/assistant/actions/{actionId}` 는 한 번만 성공한다 (`alreadyHandled`)
+- 버튼 실행 `POST /api/v1/assistant/actions/{actionId}` 는 한 번만 성공한다 (`alreadyHandled`). `resendQuestion: true` 면 그 차례의 질문을 같은 `clientMessageId` 로 다시 보내 답을 잇는다
+- 대화 지우기 `DELETE /api/v1/assistant/messages`(204, 답하는 중이면 409), 근무표 읽기 `PUT /api/v1/assistant/duty-access` `{allowed}`(204, 지금 값은 `status` 의 `dutyAccess`)
 - 위젯 입력 `PUT /api/v1/assistant/turns/{turnId}/widgets/{widgetId}/inputs` 는 위젯 하나의 값을 통째로 바꾸고 `{turnId, widgetId, revision, updatedAt}` 를 돌려준다 (200). 같은 값이면 revision 그대로
-- 실시간 알림 `GET /api/v1/assistant/events` 는 `text/event-stream` (`hello` → `turn`·`widget_inputs`, 15초 ping, 30분 뒤 닫힘). 헤더는 위 SSE 와 같다
+- 실시간 알림 `GET /api/v1/assistant/events` 는 `text/event-stream` (`hello` → `turn`·`widget_inputs`·`history_changed`, 15초 ping, 30분 뒤 닫힘). 헤더는 위 SSE 와 같다
 - 관리자: `GET /api/v1/admin/assistant/usage?from&to`(최대 92일), `PUT /api/v1/admin/assistant/control` `{paused, pauseMessage, clearProviderBlock}` — 멈추면 사용자에게 `pauseMessage` 가 보인다

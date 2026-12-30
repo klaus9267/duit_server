@@ -5,6 +5,7 @@ import org.hibernate.annotations.Comment
 import org.springframework.data.annotation.CreatedDate
 import org.springframework.data.annotation.LastModifiedDate
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 @Entity
@@ -51,6 +52,11 @@ class JobPosting(
     @Column(name = "posted_at", nullable = false)
     var postedAt: LocalDateTime = createdAt,
 
+    /** 등록일을 몰라 [postedAt] 에 처음 본 날을 넣었다. 실제로는 더 오래된 공고일 수 있다 */
+    @Comment("등록일을 몰라 처음 본 날로 대신했는지")
+    @Column(name = "posted_at_estimated", nullable = false)
+    var postedAtEstimated: Boolean = false,
+
     @Comment("정렬용 마감 시각")
     @Column(name = "expires_at")
     var expiresAt: LocalDateTime? = null,
@@ -77,6 +83,22 @@ class JobPosting(
     @Column(name = "duplicate_hint_ids", length = 500)
     var duplicateHintIds: Set<Long> = emptySet()
 
+    @Comment("기관 종류")
+    @Enumerated(EnumType.STRING)
+    @Column(name = "facility_type", length = 20)
+    var facilityType: FacilityType? = null
+        protected set
+
+    @Comment("받는 경력 구간 (JobCareer 비트 합)")
+    @Column(name = "career_bits")
+    var careerBits: Int? = null
+        protected set
+
+    @Comment("일할 수 있는 근무 (JobShiftTime 비트 합, 알 수 없으면 0)")
+    @Column(name = "shift_bits")
+    var shiftBits: Int? = null
+        protected set
+
     @Comment("연결된 기업 정보 ID")
     @ManyToOne(fetch = FetchType.LAZY, cascade = [CascadeType.PERSIST, CascadeType.MERGE])
     @JoinColumn(name = "company_id")
@@ -102,6 +124,11 @@ class JobPosting(
     @Comment("접수마감일 원문")
     @Column(name = "receipt_close_dt")
     var receiptCloseDt: String? = null
+
+    /** 병원 채용 페이지 공고만 채운다. 다른 출처는 접수 시작일을 알려 주지 않는다 */
+    @Comment("접수를 시작하는 날 (모르면 NULL)")
+    @Column(name = "application_start_on")
+    var applicationStartOn: LocalDate? = null
 
     @Comment("고용형태명")
     @Column(name = "emp_tp_nm")
@@ -293,7 +320,9 @@ class JobPosting(
         jobCont = detail.jobCont
         receiptCloseDt = detail.receiptCloseDt
         expiresAt = detail.expiresAt
+        applicationStartOn = detail.applicationStartOn
         postedAt = detail.postedAt ?: postedAt
+        postedAtEstimated = detail.postedAtEstimated
         empTpNm = detail.empTpNm
         collectPsncnt = detail.collectPsncnt
         salTpNm = detail.salTpNm
@@ -350,6 +379,18 @@ class JobPosting(
         addAll(values)
     }
 
+    /** 공고 글에서 읽어 낸 특징. 아직 읽지 않았으면 null */
+    val traits: JobTraits?
+        get() {
+            return JobTraits(facilityType ?: return null, careerBits ?: return null, shiftBits ?: return null)
+        }
+
+    fun changeTraits(traits: JobTraits) {
+        facilityType = traits.facilityType
+        careerBits = traits.careerBits
+        shiftBits = traits.shiftBits
+    }
+
     fun changeCompany(company: Company?) {
         this.company = company
     }
@@ -362,7 +403,9 @@ data class JobPostingWork24Detail(
     val jobCont: String? = null,
     val receiptCloseDt: String? = null,
     val expiresAt: LocalDateTime? = null,
+    val applicationStartOn: LocalDate? = null,
     val postedAt: LocalDateTime? = null,
+    val postedAtEstimated: Boolean = false,
     val empTpNm: String? = null,
     val collectPsncnt: String? = null,
     val salTpNm: String? = null,

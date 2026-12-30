@@ -167,9 +167,25 @@ class DiscordService(
      * AI 비서 운영 알림 (공급자 예산 초과·잔액 부족·인증 실패 등). 오류 모니터링 웹훅으로 보낸다.
      * 사용자 정보나 대화 내용은 넣지 않는다.
      */
-    fun sendAssistantAlert(title: String, detail: String) {
+    fun sendAssistantAlert(title: String, detail: String) = sendToMonitoring(
+        username = "DU-IT AI 비서",
+        title = "🤖 $title",
+        description = detail.take(1500),
+        color = 0xFF8C00,
+    )
+
+    /** 신고가 들어왔다. 채널에는 번호만 남기고 내용은 관리자 API 로 본다 */
+    fun sendUserReportNotice(reportId: Long) = sendToMonitoring(
+        username = "DU-IT 신고",
+        title = "🚩 신고 #$reportId",
+        description = "24시간 안에 확인해 주세요. `GET /api/v1/admin/user-reports?status=RECEIVED`",
+        color = 0xE74C3C,
+    )
+
+    /** 운영자가 보는 채널로 보낸다. 웹훅이 없으면 건너뛴다. 부른 쪽을 기다리게 하지 않도록 비동기로 보낸다 */
+    private fun sendToMonitoring(username: String, title: String, description: String, color: Int) {
         if (discordErrorWebhookUrl.isNullOrBlank()) {
-            logger.warn("Discord error webhook URL is not configured. Skipping assistant alert: {}", title)
+            logger.warn("Discord error webhook URL is not configured. Skipping alert: {}", title)
             return
         }
         CompletableFuture.runAsync {
@@ -180,12 +196,12 @@ class DiscordService(
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(
                         DiscordWebhookMessage(
-                            username = "DU-IT AI 비서",
+                            username = username,
                             embeds = listOf(
                                 DiscordEmbed(
-                                    title = "🤖 $title",
-                                    description = detail.take(1500),
-                                    color = 0xFF8C00,
+                                    title = title,
+                                    description = description,
+                                    color = color,
                                     timestamp = now.atZone(ZoneId.of("Asia/Seoul")).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
                                 )
                             )
@@ -194,7 +210,7 @@ class DiscordService(
                     .retrieve()
                     .toBodilessEntity()
             } catch (e: Exception) {
-                logger.error("Failed to send assistant alert to Discord", e)
+                logger.error("Failed to send alert to Discord: {}", title, e)
             }
         }
     }

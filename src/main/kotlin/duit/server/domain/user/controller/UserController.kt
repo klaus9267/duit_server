@@ -98,7 +98,11 @@ class UserController(
     ): UserResponse = userService.updateUserSettings(request)
 
     @DeleteMapping
-    @Operation(summary = "회원 탈퇴", description = "현재 사용자의 계정을 삭제합니다")
+    @Operation(
+        summary = "회원 탈퇴",
+        description = "현재 사용자와 북마크·구독·알림 등 사용자가 가진 데이터를 모두 삭제하고, 로그인에 쓴 Firebase 계정도 삭제합니다. " +
+            "이미 탈퇴한 사용자가 다시 불러도 204를 반환합니다."
+    )
     @RequireAuth
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun withdraw() = userService.withdraw()

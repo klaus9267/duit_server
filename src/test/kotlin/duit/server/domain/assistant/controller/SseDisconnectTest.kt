@@ -83,7 +83,7 @@ class SseDisconnectTest {
 
         @GetMapping("/live")
         fun live(): SseEmitter = emitter().also {
-            live = SseLiveConnection(it, objectMapper)
+            live = SseLiveConnection(device = null, it, objectMapper)
             live.heartbeat()
         }
 

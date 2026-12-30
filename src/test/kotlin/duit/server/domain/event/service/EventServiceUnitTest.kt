@@ -4,6 +4,7 @@ import duit.server.support.fixture.EventTypeFixtures
 import duit.server.domain.eventtype.service.EventTypeResolver
 import duit.server.application.security.SecurityUtil
 import duit.server.domain.bookmark.service.BookmarkedEventIdsCache
+import duit.server.domain.deadline.service.PostingChangeNotificationService
 import duit.server.domain.event.dto.*
 import duit.server.domain.common.dto.pagination.PaginationField
 import duit.server.domain.event.entity.Event
@@ -74,10 +75,11 @@ class EventServiceUnitTest {
         eventQueryService: EventQueryService = mockk(relaxed = true),
         eventCacheEvictService: EventCacheEvictService = mockk(relaxed = true),
         subscriptionNotificationService: SubscriptionNotificationService = mockk(relaxed = true),
+        postingChangeNotificationService: PostingChangeNotificationService = mockk(relaxed = true),
     ) = EventService(
         eventRepository, securityUtil, discordService, EventHostResolver(hostService, fileStorageService), fileStorageService,
         eventQueryService, eventCacheEvictService, subscriptionNotificationService, bookmarkedEventIdsCache, mockk(relaxed = true), hostService,
-        eventTypes, EventTypeResolver(eventTypes),
+        eventTypes, EventTypeResolver(eventTypes), postingChangeNotificationService,
     )
 
     @Nested

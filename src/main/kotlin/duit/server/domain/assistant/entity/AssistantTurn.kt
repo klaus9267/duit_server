@@ -60,8 +60,8 @@ class AssistantTurn(
     val contextJson: String? = null,
 
     /** 질문 앞에 붙인 [위젯 입력]: 그 전에 사용자가 위젯에 넣은 값. 지난 차례를 다시 만들 때 똑같이 쓴다 */
-    @Column(name = "widget_note", columnDefinition = "TEXT", updatable = false)
-    val widgetNote: String? = null,
+    @Column(name = "widget_note", columnDefinition = "TEXT")
+    var widgetNote: String? = null,
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -72,6 +72,13 @@ class AssistantTurn(
 
     @Column(name = "parts_json", columnDefinition = "MEDIUMTEXT")
     var partsJson: String? = null,
+
+    /**
+     * 근무표를 보고 답했다. 답은 화면([partsJson])에만 남긴다. [messagesJson] 에는 근무표를 보기 전까지만 담고, 요약과 대화 검색에서도 뺀다.
+     * 그래야 읽기를 껐을 때 근무표에서 나온 말이 지난 대화로 남아 있지 않다
+     */
+    @Column(name = "reads_duties", nullable = false)
+    var readsDuties: Boolean = false,
 
     /** 이 차례(질문 + 응답 메시지)가 프롬프트에서 차지하는 토큰 추정치 */
     @Column(name = "token_estimate", nullable = false)
@@ -110,6 +117,9 @@ class AssistantTurn(
     @Column(name = "completed_at")
     var completedAt: LocalDateTime? = null,
 ) {
+    /** 사용자에게 먼저 물어 둔 것이 있어 답을 멈췄다. 사용자가 좋다고 하면 같은 질문에 이어서 답한다 */
+    val isWaiting: Boolean get() = status == AssistantTurnStatus.COMPLETED && errorCode == WAITING
+
     fun finish(
         status: AssistantTurnStatus,
         messagesJson: String?,
@@ -118,24 +128,53 @@ class AssistantTurn(
         usage: TurnUsage,
         errorCode: String? = null,
         now: LocalDateTime = LocalDateTime.now(),
+        readsDuties: Boolean = false,
     ) {
         require(status.isFinished) { "끝난 상태로만 마친다: $status" }
         this.status = status
         this.messagesJson = messagesJson
         this.partsJson = partsJson
         this.tokenEstimate = tokenEstimate
-        this.modelCalls = usage.modelCalls
-        this.promptTokens = usage.promptTokens
-        this.cachedTokens = usage.cachedTokens
-        this.completionTokens = usage.completionTokens
-        this.costMicros = usage.costMicros
+        // 멈췄다가 다시 답한 차례는 두 번에 걸쳐 쓴다
+        this.modelCalls += usage.modelCalls
+        this.promptTokens += usage.promptTokens
+        this.cachedTokens += usage.cachedTokens
+        this.completionTokens += usage.completionTokens
+        this.costMicros += usage.costMicros
         this.errorCode = errorCode
         this.completedAt = now
+        this.readsDuties = readsDuties
+    }
+
+    /** 멈춰 둔 질문에 처음부터 다시 답한다. [widgetNote] 는 지금까지 위젯에 넣은 값으로 바꾼다 */
+    fun reopen(widgetNote: String?) {
+        check(isWaiting) { "멈춰 둔 질문이 아닙니다" }
+        this.widgetNote = widgetNote
+        status = AssistantTurnStatus.RUNNING
+        readsDuties = false
+        messagesJson = null
+        partsJson = null
+        tokenEstimate = 0
+        errorCode = null
+        completedAt = null
+    }
+
+    /** 멈춰 둔 질문을 이 답으로 끝낸다 */
+    fun settle(messagesJson: String, partsJson: String) {
+        check(isWaiting) { "멈춰 둔 질문이 아닙니다" }
+        this.messagesJson = messagesJson
+        this.partsJson = partsJson
+        errorCode = null
     }
 
     fun rate(feedback: AssistantFeedback?, reason: String?) {
         this.feedback = feedback
         this.feedbackReason = reason?.trim()?.take(300)?.takeIf(String::isNotEmpty)?.takeIf { feedback != null }
+    }
+
+    companion object {
+        /** [errorCode] 에 적는 까닭: 사용자의 대답을 기다린다 */
+        const val WAITING = "WAITING"
     }
 }
 
