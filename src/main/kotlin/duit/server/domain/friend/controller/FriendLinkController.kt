@@ -53,7 +53,7 @@ class FriendLinkController(
     @Operation(
         summary = "받은 링크 열어 보기",
         description = "로그인하지 않아도 된다. token 은 주소의 마지막 부분이다. 닫혔거나 지났거나 없는 링크는 모두 404. " +
-            "쉬는 날 링크면 누가 보냈는지만 준다",
+            "누가 보냈는지만 주고 근무는 주지 않는다",
     )
     @ResponseStatus(HttpStatus.OK)
     fun previewLink(@PathVariable token: String): FriendLinkPreviewResponse = friendLinkService.preview(token)
