@@ -159,7 +159,7 @@ fun publicEndpoint() = ...
 | 그 밖의 API | 401 `UNAUTHORIZED` | 토큰이 만료됐다. 스스로 다시 로그인한다 |
 | 그 밖의 API | 401 `DEVICE_SIGNED_OUT` | 로그인 화면 |
 
-- 기기 목록 `GET /api/v1/devices`(지금 기기가 맨 앞, 나머지는 최근에 연 순서), 다른 기기 로그아웃 `DELETE /api/v1/devices/{deviceId}`, 지금 기기 로그아웃 `DELETE /api/v1/devices/current`. 로그아웃하면 그 기기의 토큰·푸시·AI 비서 실시간 연결이 모두 끊긴다. 다른 기기를 로그아웃시키면 그 기기로 화면에 뜨지 않는 푸시(`type=device_signed_out`)를 보낸다. 목록의 `diaryOpen` 은 그 기기에서 잠근 일지가 열려 있는지다
+- 기기 목록 `GET /api/v1/devices`(지금 기기가 맨 앞, 나머지는 최근에 연 순서), 다른 기기 로그아웃 `DELETE /api/v1/devices/{deviceId}`, 지금 기기 로그아웃 `DELETE /api/v1/devices/current`. 로그아웃하면 그 기기의 토큰·푸시·AI 비서 실시간 연결이 모두 끊긴다. 다른 기기를 로그아웃시키면 그 기기로 화면에 뜨지 않는 푸시(`type=device_signed_out`)를 보낸다. 목록의 `signedInAt` 은 사람이 그 기기에서 마지막으로 로그인한 시각이다 (앱이 저장해 둔 로그인으로 스스로 다시 들어온 것은 치지 않는다). `diaryOpen` 은 그 기기에서 잠근 일지가 열려 있는지다
 - v1 로그인(`/api/v1/auth/social`)도 로그아웃한 기기가 쓰던 소셜 로그인이면 401 `DEVICE_SIGNED_OUT` 이다. v1 로 받은 토큰에는 기기가 없어 `/devices/current` 는 409 이고 기기 목록에도 나오지 않는다
 
 ### 기기끼리 맞추기 (`POST /api/v1/sync`, 2026-12-26~)
