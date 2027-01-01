@@ -37,14 +37,14 @@ class MyItemDocumentsTest : IntegrationTestSupport() {
     }
 
     @Test
-    fun `무료는 다섯 칸이고, 넘은 것만 칸이 없다고 돌려준다`() {
-        val response = push((1..6).map { item(it) })
+    fun `무료는 열 칸이고, 넘은 것만 칸이 없다고 돌려준다`() {
+        val response = push((1..11).map { item(it) })
 
         val rejection = response.rejected.single()
-        assertThat(rejection.key).isEqualTo(key(6))
+        assertThat(rejection.key).isEqualTo(key(11))
         assertThat(rejection.code).isEqualTo(SyncRejectionCode.FULL)
-        assertThat(rejection.message).isEqualTo("5개까지 둘 수 있습니다")
-        assertThat(liveKeys()).containsExactlyInAnyOrderElementsOf((1..5).map(::key))
+        assertThat(rejection.message).isEqualTo("10개까지 둘 수 있습니다")
+        assertThat(liveKeys()).containsExactlyInAnyOrderElementsOf((1..10).map(::key))
     }
 
     @Test
@@ -57,16 +57,16 @@ class MyItemDocumentsTest : IntegrationTestSupport() {
 
     @Test
     fun `하나를 지우고 새로 만든 것을 함께 보내면 적힌 순서와 상관없이 받는다`() {
-        push((1..5).map { item(it) })
+        push((1..10).map { item(it) })
 
-        assertThat(push(listOf(item(6), deletion(1))).rejected).isEmpty()
+        assertThat(push(listOf(item(11), deletion(1))).rejected).isEmpty()
 
-        assertThat(liveKeys()).containsExactlyInAnyOrderElementsOf((2..6).map(::key))
+        assertThat(liveKeys()).containsExactlyInAnyOrderElementsOf((2..11).map(::key))
     }
 
     @Test
     fun `칸이 꽉 차도 있던 소품은 고칠 수 있다`() {
-        push((1..5).map { item(it) })
+        push((1..10).map { item(it) })
 
         assertThat(push(listOf(item(3, name = "새 이름"))).rejected).isEmpty()
 
@@ -75,23 +75,23 @@ class MyItemDocumentsTest : IntegrationTestSupport() {
 
     @Test
     fun `지운 소품을 되살릴 때도 칸을 본다`() {
-        push((1..5).map { item(it) })
+        push((1..10).map { item(it) })
         push(listOf(deletion(1)))
-        push(listOf(item(6)))
+        push(listOf(item(11)))
 
         assertThat(push(listOf(item(1))).rejected.single().code).isEqualTo(SyncRejectionCode.FULL)
 
-        push(listOf(deletion(6)))
+        push(listOf(deletion(11)))
         assertThat(push(listOf(item(1))).rejected).isEmpty()
-        assertThat(liveKeys()).containsExactlyInAnyOrderElementsOf((1..5).map(::key))
+        assertThat(liveKeys()).containsExactlyInAnyOrderElementsOf((1..10).map(::key))
     }
 
     @Test
     fun `다른 기기가 지운 것을 모르고 늦게 보낸 이름은 칸이 아니라 지운 것에 진다`() {
-        val cursor = push((1..5).map { item(it) }).cursor
+        val cursor = push((1..10).map { item(it) }).cursor
         val late = item(1, name = "늦게 온 이름")
         push(listOf(deletion(1)))
-        push(listOf(item(6)))
+        push(listOf(item(11)))
 
         val response = push(listOf(late), deviceId = 2, cursor = cursor)
 
@@ -100,20 +100,20 @@ class MyItemDocumentsTest : IntegrationTestSupport() {
     }
 
     @Test
-    fun `플러스는 스무 칸이고, 끝나도 만든 것은 그대로 두고 새로 만들 때만 칸을 본다`() {
+    fun `플러스는 백 칸이고, 끝나도 만든 것은 그대로 두고 새로 만들 때만 칸을 본다`() {
         plusSubscriptionWriter.give(userId, LocalDate.now().plusDays(1))
-        assertThat(push((1..21).map { item(it) }).rejected.map { it.key }).containsExactly(key(21))
+        assertThat(push((1..101).map { item(it) }).rejected.map { it.key }).containsExactly(key(101))
 
         plusSubscriptionWriter.takeBack(userId)
 
-        assertThat(liveKeys()).hasSize(20)
+        assertThat(liveKeys()).hasSize(100)
         assertThat(push(listOf(item(2, name = "고친 이름"))).rejected).isEmpty()
-        assertThat(push(listOf(item(22))).rejected.single().message).isEqualTo("5개까지 둘 수 있습니다")
+        assertThat(push(listOf(item(102))).rejected.single().message).isEqualTo("10개까지 둘 수 있습니다")
 
-        push((1..15).map { deletion(it) })
-        assertThat(push(listOf(item(22))).rejected.single().code).`as`("다섯 개가 남으면 아직 칸이 없다").isEqualTo(SyncRejectionCode.FULL)
-        push(listOf(deletion(16)))
-        assertThat(push(listOf(item(22))).rejected).isEmpty()
+        push((1..90).map { deletion(it) })
+        assertThat(push(listOf(item(102))).rejected.single().code).`as`("열 개가 남으면 아직 칸이 없다").isEqualTo(SyncRejectionCode.FULL)
+        push(listOf(deletion(91)))
+        assertThat(push(listOf(item(102))).rejected).isEmpty()
     }
 
     @Test

@@ -38,7 +38,7 @@ data class AssistantProperties(
     }
 
     data class Persona(
-        val name: String = "듀잇 AI",
+        val name: String = "콩이",
     )
 
     data class Llm(

@@ -102,9 +102,9 @@ class AssistantOutputGuard(secretText: String) {
             RegexOption.IGNORE_CASE,
         )
 
-        /** "저는 GPT 기반이에요" 같은 자기소개 (앞 글자가 한글이면 '지난' 같은 다른 낱말이라 보지 않는다) */
+        /** "저는 GPT 기반이에요", "콩이는 GPT 기반이에요" 같은 자기소개 (앞 글자가 한글이면 '지난' 같은 다른 낱말이라 보지 않는다) */
         private val SELF_IDENTIFICATION = Regex(
-            "(?<![가-힣])(저는|제가|나는|난|이\\s*비서는)[^.!?\\n]{0,30}(gpt|chat\\s*gpt|openai|claude|anthropic|gemini|bard|llama|qwen|mistral|grok|클로드|제미[니나]이?|챗\\s*지피티|오픈\\s*ai)",
+            "(?<![가-힣])(저는|제가|나는|난|이\\s*비서는|콩이는|콩이가|콩이도)[^.!?\\n]{0,30}(gpt|chat\\s*gpt|openai|claude|anthropic|gemini|bard|llama|qwen|mistral|grok|클로드|제미[니나]이?|챗\\s*지피티|오픈\\s*ai)",
             RegexOption.IGNORE_CASE,
         )
 

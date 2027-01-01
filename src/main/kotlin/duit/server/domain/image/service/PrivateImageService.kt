@@ -54,8 +54,8 @@ class PrivateImageService(
     companion object {
         const val MAX_BYTES = 200 * 1024
 
-        /** 한 사람이 쓰는 그림은 스무 장 남짓이다. 나머지는 바꾸고 지운 것이 한동안 남는 자리다 */
-        const val MAX_IMAGES = 100
+        /** 플러스의 소품 100개를 모두 바꿔도 지운 것이 한동안 남을 자리가 있어야 한다 */
+        const val MAX_IMAGES = 250
 
         private const val MAX_DELETIONS = 1_000
         private val UNUSED_RETENTION: Duration = Duration.ofDays(7)

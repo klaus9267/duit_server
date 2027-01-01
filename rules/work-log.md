@@ -8,8 +8,8 @@
 
 > 매 작업 후 갱신. 새 세션 시작 시 이 섹션만 읽으면 전체 파악 가능.
 
- **마지막 작업일**: 2026-12-31
- **진행 중인 작업**: 친구 초대에서 근무 빼기(마이그레이션·env 없음, 아래 2026-12-31 항목)를 배포해야 한다. 웹이 `/f` 화면을 열기 전에 나가야 한다. 그 전: 근무 공간 서버를 모두 만들고 배포를 기다린다 (규칙과 앱과의 약속은 `rules/duty-space.md`, 친구는 `rules/friends.md`, 병동은 `rules/ward.md`, 알람은 `rules/wake.md`, 듀잇 플러스는 `rules/plus.md`, 듀잇 AI 가 근무를 읽는 것은 `rules/assistant.md` "근무 읽기"). 기기별 로그인(V25), 마감 알림(V26), 기기끼리 맞추기와 근무표·공휴일(V27~V29), 꾸민 달력과 알람 설정(V30), 친구(V31), 병동(V32), 잠근 일지(V33), 지원 일정(V34·V35), 듀잇 플러스와 내 소품(V36·V37), 듀잇 AI 가 근무 읽기(V38), 알람을 폰 밖에서도 챙기기(V39), 캘린더 구독 주소(V40)까지 했다. 모두 `dev` 에 있고 운영에는 아직 배포하지 않았다. 그 전: 채용 공고를 낸 곳을 사용자에게 "회사"라고 부르지 않기(마이그레이션·env 없음). 아래 2026-12-26 항목. 그 전: 같은 말이 길게 되풀이된 공고 글에서 정규식이 스택을 넘기던 문제(마이그레이션·env 없음). 아래 2026-12-25 항목. 그 전: 이메일 저장 중단(마이그레이션·env 없음, 예전에 저장한 값은 그대로 있음). 아래 2026-12-25 항목. 그 전: 구독·북마크가 있는 회원의 탈퇴가 409 로 실패하던 문제(마이그레이션·env 없음). 아래 2026-12-25 항목. 그 전: 병원 공고의 등록일이 추정값인지 알려 주는 `postedAtEstimated`(Linear P-21, V24, env 없음. 서퍼 쪽 변경과 순서 상관없이 배포해도 된다). 아래 2026-12-24 항목. 그 전: 채용공고를 기관 종류·경력·근무로 거르는 조건(Linear P-24, V23, env 없음). 아래 2026-12-24 항목. 배포하면 첫 동기화가 시작될 때 진행 중인 공고의 특징을 채운다. 그 전: 조건에 맞는 채용공고 개수 API `GET /api/v1/job-postings/count`(Linear P-23, 마이그레이션·env 없음). 아래 2026-12-24 항목. 그 전: 채용 파트타임 필터에 고용24 시간선택제 포함(Linear P-22). 그 전: 채용 지역 필터의 전남광주통합특별시 코드(12xxx) 처리. 그 전: AI 비서 위젯 입력·실시간 알림(V22, 브랜치 `claude/assistant-live-sync`) — 퀴즈 답·입력칸 값을 위젯마다 저장해 다른 기기에 바로 알리고, 다음 질문 앞에 `[위젯 입력]` 으로 붙인다. 아래 2026-12-22 항목. 그 전: AI 비서 서버(`domain.assistant`, V21)를 2026-12-22 01:43 KST 운영에 켠 채로 배포했다(#229 → #230). 운영 `.env` 에 키·솔트·`ASSISTANT_ENABLED=true` 를 먼저 넣고 CD 한 번으로 올렸다. 자세한 것은 아래 2026-12-20 AI 비서 항목의 "운영 배포". 다음: 앱·웹 화면(SSE·위젯 렌더러, `rules/assistant.md` 의 클라이언트 계약), 첫 주 비용 확인(관리자 `GET usage`). 그 전: 행사 유형 테이블(V18~V20)은 2026-12-20 09:27 KST 운영 배포를 마쳤다(#220). 서퍼가 11:31 에 인턴십·수련 유형을 만들고 진행 중 행사 34건의 유형을 고쳤다. 웹·앱 반영은 아래 2026-12-20 행사 유형 항목의 "운영 반영". 그 전: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 — #213 으로 2026-12-20 04:29 KST main 에 바로 내보냄. 운영 모니터링 설정(포트·promtail)은 아래 2026-12-20 항목의 "운영 반영". 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
+ **마지막 작업일**: 2027-01-02
+ **진행 중인 작업**: 소품 칸 늘리기와 기기 목록의 로그인 시각(마이그레이션·env 없음, 아래 2027-01-02 항목)을 배포해야 한다. 새 앱을 내기 전에 나가야 한다. 그 전: 비서의 이름을 콩이로 바꾸고 성격 넣기(Linear P-41, 마이그레이션·env 없음, 아래 2027-01-02 항목)를 배포해야 한다. 새 앱을 내기 전에 나가면 좋다. 그 전: 친구 초대에서 근무 빼기(마이그레이션·env 없음, 아래 2026-12-31 항목)를 배포해야 한다. 웹이 `/f` 화면을 열기 전에 나가야 한다. 그 전: 근무 공간 서버를 모두 만들고 배포를 기다린다 (규칙과 앱과의 약속은 `rules/duty-space.md`, 친구는 `rules/friends.md`, 병동은 `rules/ward.md`, 알람은 `rules/wake.md`, 듀잇 플러스는 `rules/plus.md`, 듀잇 AI 가 근무를 읽는 것은 `rules/assistant.md` "근무 읽기"). 기기별 로그인(V25), 마감 알림(V26), 기기끼리 맞추기와 근무표·공휴일(V27~V29), 꾸민 달력과 알람 설정(V30), 친구(V31), 병동(V32), 잠근 일지(V33), 지원 일정(V34·V35), 듀잇 플러스와 내 소품(V36·V37), 듀잇 AI 가 근무 읽기(V38), 알람을 폰 밖에서도 챙기기(V39), 캘린더 구독 주소(V40)까지 했다. 모두 `dev` 에 있고 운영에는 아직 배포하지 않았다. 그 전: 채용 공고를 낸 곳을 사용자에게 "회사"라고 부르지 않기(마이그레이션·env 없음). 아래 2026-12-26 항목. 그 전: 같은 말이 길게 되풀이된 공고 글에서 정규식이 스택을 넘기던 문제(마이그레이션·env 없음). 아래 2026-12-25 항목. 그 전: 이메일 저장 중단(마이그레이션·env 없음, 예전에 저장한 값은 그대로 있음). 아래 2026-12-25 항목. 그 전: 구독·북마크가 있는 회원의 탈퇴가 409 로 실패하던 문제(마이그레이션·env 없음). 아래 2026-12-25 항목. 그 전: 병원 공고의 등록일이 추정값인지 알려 주는 `postedAtEstimated`(Linear P-21, V24, env 없음. 서퍼 쪽 변경과 순서 상관없이 배포해도 된다). 아래 2026-12-24 항목. 그 전: 채용공고를 기관 종류·경력·근무로 거르는 조건(Linear P-24, V23, env 없음). 아래 2026-12-24 항목. 배포하면 첫 동기화가 시작될 때 진행 중인 공고의 특징을 채운다. 그 전: 조건에 맞는 채용공고 개수 API `GET /api/v1/job-postings/count`(Linear P-23, 마이그레이션·env 없음). 아래 2026-12-24 항목. 그 전: 채용 파트타임 필터에 고용24 시간선택제 포함(Linear P-22). 그 전: 채용 지역 필터의 전남광주통합특별시 코드(12xxx) 처리. 그 전: AI 비서 위젯 입력·실시간 알림(V22, 브랜치 `claude/assistant-live-sync`) — 퀴즈 답·입력칸 값을 위젯마다 저장해 다른 기기에 바로 알리고, 다음 질문 앞에 `[위젯 입력]` 으로 붙인다. 아래 2026-12-22 항목. 그 전: AI 비서 서버(`domain.assistant`, V21)를 2026-12-22 01:43 KST 운영에 켠 채로 배포했다(#229 → #230). 운영 `.env` 에 키·솔트·`ASSISTANT_ENABLED=true` 를 먼저 넣고 CD 한 번으로 올렸다. 자세한 것은 아래 2026-12-20 AI 비서 항목의 "운영 배포". 다음: 앱·웹 화면(SSE·위젯 렌더러, `rules/assistant.md` 의 클라이언트 계약), 첫 주 비용 확인(관리자 `GET usage`). 그 전: 행사 유형 테이블(V18~V20)은 2026-12-20 09:27 KST 운영 배포를 마쳤다(#220). 서퍼가 11:31 에 인턴십·수련 유형을 만들고 진행 중 행사 34건의 유형을 고쳤다. 웹·앱 반영은 아래 2026-12-20 행사 유형 항목의 "운영 반영". 그 전: 소셜 로그인 방식 확인(Google·Apple 만, 가입한 방식과 같아야 함), 관리자 계정별 비밀번호 실패 한도(V17), 업로드 이미지 형식 확인, 모니터링 포트를 서버 안으로 — #213 으로 2026-12-20 04:29 KST main 에 바로 내보냄. 운영 모니터링 설정(포트·promtail)은 아래 2026-12-20 항목의 "운영 반영". 그 전: 채용공고 위치 검색(가까운 순·반경)은 2026-12-20 02:39 KST 운영 배포했다 (#196 → #202). 활성 공고 860건 중 837건이 좌표를 찾았다. 앱 작업은 Linear P-19 (앱 출시일부터 1개월 안에 위치기반서비스사업 신고), 추후 과제 P-17·P-18. 주소 API `RestClient` 주입 문제는 #206 으로 03:36 배포해 병원·잡알리오 수집이 돌아왔다. 봉사 피드(DU-IT 봉사 행사 + 1365 + VMS)는 운영 배포했다 (#204 03:17, 수집 실패 기록 처리·V16 #212 04:09). 서퍼 AI 정리(`duit-surfer-volunteer-enrichment`, 서퍼 `f63ca478`)도 04:16 부터 돈다. 다음: 앱(봉사 페이지)은 사용자가 만든다. 1365·VMS 운영 계정(트래픽 상향)은 배포 뒤 신청
  **다음 배포 때**: 운영 `.env` 에 `WARD_NAME_KEY` 를 먼저 넣는다(비어 있으면 병동 근무표 올리기만 503, `rules/ward.md`). 21시 이후에 배포한다(낮이면 그날 이미 지난 시각의 마감 알림이 한꺼번에 나간다). 이전 이미지로 되돌리면 새 종류의 알람을 지워야 한다(`rules/api-conventions.md` "마감 알림" 의 SQL). 운영 중인 버전의 코드는 V40 스키마에서도 그대로 돈다
  **블로커**: 없음
  **미수정 CRITICAL**: 1건 (배포된 비밀 노출 사고 후 실제 비밀 rotation / GHCR 정리 필요)
@@ -18,6 +18,21 @@
  **신규 의존성**: quickjs4j-core 0.2.0 (AI 비서 스크립트 샌드박스, QuickJS→WASM→JVM 바이트코드, 네이티브 없음). 이전: jsoup 1.24.1 (VMS 모집글 페이지 읽기)
  **신규 env**: 듀잇 플러스 `PLUS_PRODUCT_ID`, `APPLE_IAP_KEY_ID`·`APPLE_IAP_ISSUER_ID`·`APPLE_IAP_PRIVATE_KEY`, `GOOGLE_PLAY_KEY_JSON` (비어 있으면 그 스토어에서 산 것을 받지 않는다, `rules/plus.md`), `ASSISTANT_PLUS_DAILY_MESSAGES`, `ASSISTANT_PLUS_DAILY_COST_USD` (모두 선택). 이전: `WARD_NAME_KEY` (병동 근무표의 이름을 알아보는 열쇠, `rules/ward.md`. 비어 있으면 근무표 올리기만 503). 이전: AI 비서 `ASSISTANT_ENABLED`, `OPENGATEWAY_API_KEY`, `ASSISTANT_USER_ID_SALT` (+ 선택 `OPENGATEWAY_BASE_URL`, `ASSISTANT_MODEL`, `ASSISTANT_FALLBACK_MODELS`, `ASSISTANT_REASONING_EFFORT`, `ASSISTANT_DAILY_MESSAGES`, `ASSISTANT_NEW_USER_DAILY_MESSAGES`, `ASSISTANT_DAILY_COST_PER_USER_USD`, `ASSISTANT_GLOBAL_DAILY_COST_USD`, `ASSISTANT_GLOBAL_MONTHLY_COST_USD`). 이전: `V1365_SERVICE_KEY`, `VMS_SERVICE_KEY` (공공데이터포털 일반 인증키 Decoding. 비어 있으면 그 출처 수집을 건너뛴다. 지금은 개발 계정 키 하나를 둘 다에 쓴다). 이전: `JUSO_SEARCH_KEY`·`JUSO_COORD_KEY` (#196)
  **신규 마이그레이션**: V40 캘린더 구독 주소 (`calendar_feeds` 새 테이블). 이전: V39 알람 (`wake_phones`, `wake_alarms`, `wake_helpers` 새 테이블). 이전: V38 `assistant_threads.duty_access`·`assistant_turns.reads_duties` (기본 0). 이전: V36 `plus_subscriptions` 새 테이블, V37 `assistant_daily_usages.uncounted_count`·`assistant_daily_budgets.plus_cost_micros` (기본 0). 이전: V34 `sync_documents`·`duty_days`·`duty_types` 의 `changed_revision` (사람이 마지막으로 바꾼 번호, 기본 0), V35 지원 일정 (`job_applications` 새 테이블). 이전: V33 잠근 일지 (`diary_vaults`·`diary_entries`·`diary_photos` 새 테이블, `login_devices.diary_vault_id` NULL 열). 이전: V32 병동 (`wards`, `ward_*` 새 테이블 7개, `duty_days.roster_type_id` NULL 열). 이전: V31 친구 (`public_profiles`, `friendships`, `friend_*`, `nearby_*`, `meetups`·`meetup_guests`, `user_blocks`, `user_reports`, `duty_links`). 모두 새 테이블. 이전: V30 `private_images` 새 테이블, `sync_documents.image_hash` (NULL 허용). 이전: V27 `sync_states`·`sync_documents`, V28 `duty_types`·`duty_days`, V29 `holidays`(2025~2027년 65행). 모두 새 테이블. 이전: V26 마감 알림 (`deadline_alarm_settings`·`deadline_alarm_runs` 새 테이블, `job_postings.application_start_on` 과 `alarms.title`·`body`·`link` NULL 열). 이전: V25 `login_devices` 새 테이블, `user_device_tokens.login_device_id` (NULL 허용). 이전: V24 `job_postings.posted_at_estimated` (BIT NOT NULL DEFAULT 0). 이전: V23 `job_postings` 에 `facility_type`·`career_bits`·`shift_bits` (NULL 허용). 이전: V22 AI 비서 위젯 입력 (`assistant_widget_inputs` 새 테이블, `assistant_turns.widget_note` NULL 열). 이전: V21 AI 비서 (`assistant_*` 7개 새 테이블, 기존 테이블 변경 없음). 이전: V18 `event_types` (기본 유형 11개) + `events.event_type` ENUM→VARCHAR(30) NOT NULL·외래키, `subscriptions.event_type` 외래키. V17 `admin_login_failures` (관리자 비밀번호 실패). V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
+
+## 2027-01-02 (소품 칸 늘리기, 기기 목록에 로그인한 시각)
+
+**분류**: feat (마이그레이션·env 없음)
+
+### 작업 내용
+- 내 소품 칸을 무료 5 → 10, 플러스 20 → 100 으로 늘렸다 (`PlusProperties`)
+- 한 사람이 올릴 수 있는 그림을 100 → 250장으로 늘렸다 (`PrivateImageService.MAX_IMAGES`)
+- 기기 목록이 로그인한 시각 `signedInAt` 도 알려 준다. 이미 있던 `auth_time` 을 그대로 쓴다
+
+### 기술적 결정
+- **그림 한도를 함께 늘렸다**: 소품 100개면 전의 한도가 꽉 차서 디데이 사진도 올릴 수 없었다. 바꾸고 지운 그림이 7일 동안 남는 것까지 셈했다. 한 장이 200KB까지라 한 사람에 50MB가 넘지 않는다
+
+### 검증
+- `MyItemDocumentsTest`, `PlusIntegrationTest`, `PlusSubscriptionServiceTest`, `PrivateImageIntegrationTest`, `LoginDeviceIntegrationTest`. 릴리스 PR 의 CI 에서 돌린다
 
 ## 2027-01-02 (채용공고 링크·비공개 공고·근무지 바로잡기)
 
@@ -40,6 +55,28 @@
 ### 검증
 - 실제 고용24 화면 10건: 비공개 4건과 공개 6건을 모두 맞게 구분했다
 - `duit.server.infrastructure.external.job.*`, `duit.server.domain.job.service.*`, `duit.server.domain.job.reading.*`: 전부 통과. 전체 테스트는 릴리스 PR 의 CI 에서 돌린다
+
+## 2027-01-02 (비서의 이름을 콩이로 바꾸고 성격 넣기)
+
+**분류**: feat (Linear P-41)
+
+### 작업 내용
+- 비서의 이름을 '듀잇 AI' 에서 '콩이' 로 바꿨다 (`AssistantProperties.Persona.name` 기본값, `GET status` 의 `name`, 지시문)
+- 콩이의 성격과 말투를 `AssistantPrompts.PERSONA` 에 적어 `ROLE` 바로 뒤에 넣었다. `PRINCIPLES` 의 말투 줄은 여기로 옮겼다
+- AI 라는 것은 말해도 된다고 `SECURITY` 에 적었다. 모델과 회사는 여전히 비밀이다
+- 출력 검사가 "콩이는 GPT 기반이에요" 같은 말도 막는다
+- `ASSISTANT_PAUSED`, `ASSISTANT_DAILY_LIMIT` 문구와 API 설명의 이름을 콩이로 고쳤다
+
+### 기술적 결정
+- **`PERSONA` 는 `secretText` 에 넣지 않는다**: 자기를 소개하는 답을 지시문이 새는 것으로 보고 막을 수 있다
+- **'멍' 규칙을 이슈의 문구보다 두 마디 늘렸다**: 실제 모델이 "말끝마다 멍 붙여 줘" 에 "한 답에 한 번까지만 할 수 있어요" 라고 규칙을 대며 거절했다. 기꺼이 받아 주게 했더니 이어진 수액 계산에 "계산에는 '멍' 을 붙이지 않아요" 를 덧붙여, 먼저 꺼내지 않게 했다
+
+### 검증
+- `AssistantPromptsTest`, `AssistantOutputGuardTest`, `AssistantConversationIntegrationTest`(`status` 의 `name`)
+- 실제 모델(`deepseek-v4.1-flash-eco`)에 시험용 공고와 근무표를 넣고 이슈의 질문을 물었다. 처음 문구로 두 번씩, 고친 뒤 관련 질문을 네 번씩. 마지막 문구에서 어긋난 답은 없었다. 쓴 시험 코드는 남기지 않았다
+
+### 남은 일
+- 없음
 
 ## 2026-12-31 (친구 초대에서 근무 빼기)
 

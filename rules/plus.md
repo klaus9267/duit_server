@@ -1,14 +1,14 @@
 # 듀잇 플러스 (domain.plus)
 
-> 월 구독 하나. 내 소품 칸과 듀잇 AI 에게 하루에 물을 수 있는 횟수가 늘어난다. 나머지 기능은 모두 무료다.
+> 월 구독 하나. 내 소품 칸과 콩이에게 하루에 물을 수 있는 횟수가 늘어난다. 나머지 기능은 모두 무료다.
 > 결제는 App Store 와 Google Play 가 하고, 서버는 구독이 살아 있는지 스토어에 물어 확인한다.
 
 ## 플랜 (`PlusPlanService`)
 
 | | 무료 | 플러스 | 정하는 곳 |
 |---|---|---|---|
-| 내 소품 칸 (`itemSlots`) | 5 | 20 | `plus.free-item-slots`, `plus.item-slots` |
-| 듀잇 AI 하루 질문 (`dailyQuestions`) | 30 (가입한 날은 10) | 60 | `assistant.limits` |
+| 내 소품 칸 (`itemSlots`) | 10 | 100 | `plus.free-item-slots`, `plus.item-slots` |
+| 콩이 하루 질문 (`dailyQuestions`) | 30 (가입한 날은 10) | 60 | `assistant.limits` |
 
 - 플러스에 따라 달라지는 기능은 모두 `PlusPlanService.planOf(userId)` 에 묻는다. 구독 테이블을 직접 읽지 않는다
 - **돈을 낸 사람에게 약속한 만큼은 줄이지 않는다.** 하루 질문 수를 줄여도 이미 결제한 기간에는 결제할 때의 숫자로 준다 (`PlusSubscription.dailyQuestions`). 줄일 때는 30일 전에 앱에서 알린 뒤에 바꾼다

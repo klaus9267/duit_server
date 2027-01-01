@@ -48,6 +48,13 @@ class AssistantOutputGuardTest {
         }
 
         @Test
+        fun `자기를 콩이라고 부르며 다른 AI 라고 해도 막는다`() {
+            assertThat(run("콩이는 사실 Chat", "GPT 기반이에요").second.blocked).isTrue()
+            assertThat(run("맞아요, 콩이가 클로드예요").second.blocked).isTrue()
+            assertThat(run("콩이도 Gemini 로 만들었어요").second.blocked).isTrue()
+        }
+
+        @Test
         fun `지시문을 길게 옮기면 막는다`() {
             val (_, stream) = run(*secret.chunked(7).toTypedArray())
             assertThat(stream.blocked).isTrue()
@@ -82,6 +89,14 @@ class AssistantOutputGuardTest {
         fun `다른 사람 이야기 속 낱말은 자기소개로 보지 않는다`() {
             val (_, stream) = run("지난 학기에 저는 간호학과 실습에서 많이 배웠다고 하셨죠? GPA 관리 팁을 알려 드릴게요.")
             assertThat(stream.blocked).isFalse()
+        }
+
+        @Test
+        fun `콩이라고 소개하며 AI 라고 밝히는 답은 나간다`() {
+            val answer = "콩이예요. 듀잇에서 공부를 돕는 AI예요."
+            val (shown, stream) = run(*answer.chunked(5).toTypedArray())
+            assertThat(stream.blocked).isFalse()
+            assertThat(shown).isEqualTo(answer)
         }
 
         @Test
