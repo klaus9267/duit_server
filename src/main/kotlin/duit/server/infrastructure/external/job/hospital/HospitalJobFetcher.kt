@@ -224,11 +224,12 @@ class HospitalJobFetcher(
                 selMthd = details.selectionSteps.trimToNull(),
                 rcptMthd = details.applyMethod.trimToNull(),
                 submitDoc = details.documents.trimToNull(),
-                workRegion = hospital.address.trimToNull() ?: hospital.region.trimToNull(),
+                workRegion = posting.workplace?.let(::addressOf) ?: hospital.address.trimToNull() ?: hospital.region.trimToNull(),
                 workdayWorkhrCont = details.workSchedule.trimToNull(),
                 dtlRecrContUrl = url,
                 // 시도 코드 2자리. 근무지역 필터가 앞자리로 고른다
-                regionCd = hospital.regionCode?.takeIf(REGION_CODE_PATTERN::matches),
+                regionCd = (if (posting.workplace == null) hospital.regionCode else posting.workplace.regionCode)
+                    ?.takeIf(REGION_CODE_PATTERN::matches),
             ),
             company = CompanyFetchResult(
                 corpNm = hospitalName.take(MAX_SHORT_TEXT_LENGTH),
@@ -241,6 +242,10 @@ class HospitalJobFetcher(
                 .toSet(),
         )
     }
+
+    private fun addressOf(workplace: HospitalJobPostingsResponse.Workplace): String? =
+        workplace.address.trimToNull()
+            ?: listOfNotNull(workplace.region.trimToNull(), workplace.name.trimToNull()).joinToString(" ").ifEmpty { null }
 
     /** 웹은 모집인원 뒤에 "명"을 붙이고 앱은 숫자일 때만 붙이므로, 다른 출처처럼 1 이상의 숫자만 넘긴다 */
     private fun headcount(value: String?): String? {

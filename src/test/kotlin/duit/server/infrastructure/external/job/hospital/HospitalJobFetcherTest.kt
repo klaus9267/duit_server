@@ -125,6 +125,30 @@ class HospitalJobFetcherTest {
             ) + (withdrawn?.let { ids -> mapOf("withdrawn" to ids.map { mapOf("id" to it, "withdrawnAt" to "2026-12-15T00:40:00.000Z") }) } ?: emptyMap())
         )
 
+    @Test
+    fun `병원이 아닌 곳에서 일하는 공고는 그곳을 근무지로 둔다`() {
+        fun at(id: String, workplace: Map<String, Any?>?) = posting(id = "HOSP-$id".padEnd(29, '0')) + mapOf("workplace" to workplace)
+        expectSnapshot(
+            snapshot(
+                at("1", mapOf("name" to "광명소하검진센터", "address" to "경기도 광명시 소하로 190", "region" to "경기", "regionCode" to "41")),
+                at("2", mapOf("name" to "수원종합건진센터", "address" to null, "region" to "경기", "regionCode" to "41")),
+                at("3", mapOf("name" to "제2캠퍼스", "address" to "부산광역시 해운대구 해운대로 875", "region" to null, "regionCode" to null)),
+                at("4", null),
+            )
+        )
+
+        val batch = fetcher.fetchAll()
+
+        assertThat(batch.postings.map { it.detail.workRegion to it.detail.regionCd }).containsExactly(
+            "경기도 광명시 소하로 190" to "41",
+            "경기 수원종합건진센터" to "41",
+            "부산광역시 해운대구 해운대로 875" to null,
+            "서울특별시 송파구 올림픽로43길 88" to "11",
+        )
+        // 회사 주소는 병원 그대로다
+        assertThat(batch.postings.map { it.company.corpAddr }.toSet()).containsExactly("서울특별시 송파구 올림픽로43길 88")
+    }
+
     private fun expectSnapshot(body: String, etag: String? = ETAG) {
         server.expect(requestTo("$BASE_URL${HospitalJobFetcher.PATH}"))
             .andExpect(method(HttpMethod.GET))

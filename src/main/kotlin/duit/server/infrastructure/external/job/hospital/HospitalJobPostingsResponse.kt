@@ -29,6 +29,8 @@ data class HospitalJobPostingsResponse(
         /** 공고가 올라온 채용 목록 주소. 본문 주소를 쓸 수 없을 때 대신 쓴다 */
         val listUrl: String? = null,
         val hospital: Hospital? = null,
+        /** 병원과 다른 곳에서 일하는 공고일 때 그곳. 병원에서 일하면 null */
+        val workplace: Workplace? = null,
         /** 목록에 적힌 게시일 */
         val postedOn: String? = null,
         val applicationStart: String? = null,
@@ -58,6 +60,17 @@ data class HospitalJobPostingsResponse(
         val region: String? = null,
         val address: String? = null,
         val homepage: String? = null,
+    )
+
+    /** 주소와 시도 가운데 하나는 있다 */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    data class Workplace(
+        /** 예: 세브란스헬스체크업(서울역) */
+        val name: String? = null,
+        val address: String? = null,
+        /** 예: 경기 */
+        val region: String? = null,
+        val regionCode: String? = null,
     )
 
     /** 공고 본문에서 뽑은 요약 (항목마다 300자 이내, 없으면 null) */
