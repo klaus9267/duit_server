@@ -536,6 +536,7 @@ class AssistantConversationIntegrationTest : IntegrationTestSupport() {
             mockMvc.perform(get("/api/v1/assistant/status").header(HttpHeaders.AUTHORIZATION, authHeader(userId)).param("screen", "JOB_DETAIL").param("ref", "job:3"))
                 .andExpect(status().isOk)
                 .andExpect(jsonPath("$.available").value(true))
+                .andExpect(jsonPath("$.name").value("콩이"))
                 .andExpect(jsonPath("$.quota.limit").value(10))
                 .andExpect(jsonPath("$.quota.used").value(1))
                 .andExpect(jsonPath("$.suggestions.length()").isNotEmpty)

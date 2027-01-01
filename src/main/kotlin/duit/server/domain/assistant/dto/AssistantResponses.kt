@@ -25,7 +25,7 @@ data class AssistantStatusResponse(
     val message: String? = null,
     @field:Schema(description = "다시 열릴 때까지 남은 초 (알 때만)")
     val retryAfterSeconds: Long? = null,
-    @field:Schema(description = "비서 이름", example = "듀잇 AI")
+    @field:Schema(description = "비서 이름", example = "콩이")
     val name: String,
     val quota: AssistantQuotaResponse,
     @field:Schema(description = "질문 최대 글자 수", example = "2000")
