@@ -1,6 +1,10 @@
 package duit.server.infrastructure.external.job.work24
 
+import com.fasterxml.jackson.core.JsonParser
+import com.fasterxml.jackson.databind.DeserializationContext
 import com.fasterxml.jackson.databind.DeserializationFeature
+import com.fasterxml.jackson.databind.deser.std.StringDeserializer
+import com.fasterxml.jackson.databind.module.SimpleModule
 import com.fasterxml.jackson.dataformat.xml.XmlMapper
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import duit.server.domain.job.entity.JobPosting
@@ -14,6 +18,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClient
+import org.springframework.web.util.HtmlUtils
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -22,6 +27,7 @@ class Work24JobFetcher(
     @Value("\${api.work24.auth-key:}") private val authKey: String,
     @Value("\${api.work24.list-page-limit:0}") private val listPageLimit: Int,
     @Value("\${api.work24.detail-limit:0}") private val detailLimit: Int,
+    private val noticePage: Work24NoticePage,
 ) : JobFetcher {
 
     override val sourceType = SourceType.WORK24
@@ -30,6 +36,7 @@ class Work24JobFetcher(
 
     private val xmlMapper = XmlMapper().apply {
         registerKotlinModule()
+        registerModule(SimpleModule().addDeserializer(String::class.java, UnescapedTextDeserializer))
         configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
     }
 
@@ -40,6 +47,19 @@ class Work24JobFetcher(
     companion object {
         private const val OCCUPATION_FILTER = "304000|304001|304002"
         private const val LIST_DISPLAY = 100
+        private const val VETERINARY_INDUSTRY = "수의업"
+        private const val NURSE = "간호사"
+        private const val NURSING_ASSISTANT = "간호조무사"
+        private const val MASS_CLOSED_COUNT = 20
+        private const val MASS_CLOSED_RATIO = 0.3
+    }
+
+    /** 고용24는 글에 든 < > & 를 두 번 이스케이프해 보낸다. XML 을 읽은 뒤에도 "&lt;" 같은 글자가 남아 한 번 더 푼다 */
+    private object UnescapedTextDeserializer : StringDeserializer() {
+        private fun readResolve(): Any = UnescapedTextDeserializer
+
+        override fun deserialize(parser: JsonParser, context: DeserializationContext): String? =
+            super.deserialize(parser, context)?.let(HtmlUtils::htmlUnescape)
     }
 
     override fun fetchAll(): JobFetchBatch {
@@ -63,12 +83,18 @@ class Work24JobFetcher(
 
         val results = mutableListOf<JobFetchResult>()
         val confirmedNonTargetIds = mutableSetOf<String>()
+        val closedIds = mutableSetOf<String>()
         var success = 0
         var skipped = 0
 
         targets.forEachIndexed { index, item ->
             val authNo = item.wantedAuthNo
             if (authNo.isNullOrBlank()) {
+                skipped++
+                return@forEachIndexed
+            }
+            if (noticePage.isClosed(authNo)) {
+                closedIds += authNo
                 skipped++
                 return@forEachIndexed
             }
@@ -96,16 +122,38 @@ class Work24JobFetcher(
             }
         }
 
-        logger.info("Work24 수집 완료: list={}, 요청={}, 성공={}, 스킵={}", listItems.size, targets.size, success, skipped)
+        noticePage.forgetExcept(listSnapshot.activeExternalIds)
+        logger.info(
+            "Work24 수집 완료: list={}, 요청={}, 성공={}, 스킵={}, 비공개={}",
+            listItems.size,
+            targets.size,
+            success,
+            skipped,
+            closedIds,
+        )
+        val withdrawnIds = if (isMassClosed(closedIds.size, targets.size)) emptySet() else closedIds
         return JobFetchBatch(
             postings = results,
-            activeExternalIds = listSnapshot.activeExternalIds - confirmedNonTargetIds,
+            activeExternalIds = listSnapshot.activeExternalIds - confirmedNonTargetIds - withdrawnIds,
             isCompleteSnapshot = listSnapshot.isComplete,
         )
     }
 
+    /** 많은 공고가 한꺼번에 비공개로 보이면 공고가 아니라 고용24 화면이 달라진 것이다. 내리지 않는다 */
+    private fun isMassClosed(closed: Int, checked: Int): Boolean {
+        if (closed <= MASS_CLOSED_COUNT || closed <= checked * MASS_CLOSED_RATIO) return false
+        logger.warn("Work24 공고 {}건 중 {}건이 한꺼번에 비공개로 보여 내리지 않음. 공고 화면이 달라졌는지 확인 필요", checked, closed)
+        return true
+    }
+
+    /** 회사가 직종을 간호사로 골랐어도 동물병원이거나 간호조무사만 찾는 공고는 간호사 공고가 아니다 */
     private fun isNurseTarget(result: JobFetchResult): Boolean =
-        result.detail.jobsCd?.let(JobPosting.NURSE_TARGET_JOB_CODES::contains) == true
+        result.detail.jobsCd?.let(JobPosting.NURSE_TARGET_JOB_CODES::contains) == true &&
+            result.company.indTpCdNm != VETERINARY_INDUSTRY &&
+            !(namesOnlyAssistants(result.detail.certificate) && namesOnlyAssistants(result.detail.jobCont))
+
+    private fun namesOnlyAssistants(text: String?): Boolean =
+        text != null && NURSING_ASSISTANT in text && NURSE !in text
 
     private data class Work24ListSnapshot(
         val items: List<Work24ApiResponse.WantedItem>,
@@ -309,7 +357,8 @@ class Work24JobFetcher(
             retirepay = info?.retirepay,
             etcWelfare = info?.etcWelfare,
             disableCvntl = info?.disableCvntl,
-            dtlRecrContUrl = info?.dtlRecrContUrl ?: listItem.wantedInfoUrl,
+            // 상세 API 의 dtlRecrContUrl 은 모집 내용 글자만 나오는 주소라 지원할 수 있는 공고 화면 주소를 쓴다
+            dtlRecrContUrl = Work24NoticePage.url(listItem.wantedAuthNo!!),
             jobsCd = info?.jobsCd ?: listItem.jobsCd,
             minEdubgIcd = info?.minEdubgIcd ?: listItem.minEdubg,
             maxEdubgIcd = info?.maxEdubgIcd ?: listItem.maxEdubg,
@@ -342,7 +391,7 @@ class Work24JobFetcher(
         )
 
         return JobFetchResult(
-            externalId = listItem.wantedAuthNo!!,
+            externalId = listItem.wantedAuthNo,
             isActive = isActive,
             detail = work24Detail,
             company = company,
