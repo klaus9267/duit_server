@@ -61,7 +61,7 @@ class PlusSubscriptionServiceTest : CommittedIntegrationTestSupport() {
 
             val plus = planService.getPlus(userId)
             assertThat(plus.plus).isTrue()
-            assertThat(plus.itemSlots).isEqualTo(20)
+            assertThat(plus.itemSlots).isEqualTo(100)
             assertThat(plus.dailyQuestions).isEqualTo(60)
             assertThat(plus.subscription!!.store).isEqualTo(PlusStore.APPLE)
             assertThat(plus.subscription!!.autoRenews).isTrue()

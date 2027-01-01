@@ -11,7 +11,7 @@ data class PlusResponse(
     @field:Schema(description = "지금 듀잇 플러스를 쓰는지", example = "true")
     val plus: Boolean,
 
-    @field:Schema(description = "내 소품 칸 수. 넘게 만들어 둔 소품은 그대로 두고 새로 만들 때만 칸을 비운다", example = "20")
+    @field:Schema(description = "내 소품 칸 수. 넘게 만들어 둔 소품은 그대로 두고 새로 만들 때만 칸을 비운다", example = "100")
     val itemSlots: Int,
 
     @field:Schema(description = "콩이에게 하루에 물을 수 있는 횟수", example = "60")
