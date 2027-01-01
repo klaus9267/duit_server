@@ -19,7 +19,7 @@ data class PlusPlanResponse(
     @field:Schema(description = "내 소품 칸 수", example = "20")
     val itemSlots: Int,
 
-    @field:Schema(description = "듀잇 AI 에게 하루에 물을 수 있는 횟수", example = "60")
+    @field:Schema(description = "콩이에게 하루에 물을 수 있는 횟수", example = "60")
     val dailyQuestions: Int,
 ) {
     companion object {
