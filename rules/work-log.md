@@ -19,6 +19,28 @@
  **신규 env**: 듀잇 플러스 `PLUS_PRODUCT_ID`, `APPLE_IAP_KEY_ID`·`APPLE_IAP_ISSUER_ID`·`APPLE_IAP_PRIVATE_KEY`, `GOOGLE_PLAY_KEY_JSON` (비어 있으면 그 스토어에서 산 것을 받지 않는다, `rules/plus.md`), `ASSISTANT_PLUS_DAILY_MESSAGES`, `ASSISTANT_PLUS_DAILY_COST_USD` (모두 선택). 이전: `WARD_NAME_KEY` (병동 근무표의 이름을 알아보는 열쇠, `rules/ward.md`. 비어 있으면 근무표 올리기만 503). 이전: AI 비서 `ASSISTANT_ENABLED`, `OPENGATEWAY_API_KEY`, `ASSISTANT_USER_ID_SALT` (+ 선택 `OPENGATEWAY_BASE_URL`, `ASSISTANT_MODEL`, `ASSISTANT_FALLBACK_MODELS`, `ASSISTANT_REASONING_EFFORT`, `ASSISTANT_DAILY_MESSAGES`, `ASSISTANT_NEW_USER_DAILY_MESSAGES`, `ASSISTANT_DAILY_COST_PER_USER_USD`, `ASSISTANT_GLOBAL_DAILY_COST_USD`, `ASSISTANT_GLOBAL_MONTHLY_COST_USD`). 이전: `V1365_SERVICE_KEY`, `VMS_SERVICE_KEY` (공공데이터포털 일반 인증키 Decoding. 비어 있으면 그 출처 수집을 건너뛴다. 지금은 개발 계정 키 하나를 둘 다에 쓴다). 이전: `JUSO_SEARCH_KEY`·`JUSO_COORD_KEY` (#196)
  **신규 마이그레이션**: V40 캘린더 구독 주소 (`calendar_feeds` 새 테이블). 이전: V39 알람 (`wake_phones`, `wake_alarms`, `wake_helpers` 새 테이블). 이전: V38 `assistant_threads.duty_access`·`assistant_turns.reads_duties` (기본 0). 이전: V36 `plus_subscriptions` 새 테이블, V37 `assistant_daily_usages.uncounted_count`·`assistant_daily_budgets.plus_cost_micros` (기본 0). 이전: V34 `sync_documents`·`duty_days`·`duty_types` 의 `changed_revision` (사람이 마지막으로 바꾼 번호, 기본 0), V35 지원 일정 (`job_applications` 새 테이블). 이전: V33 잠근 일지 (`diary_vaults`·`diary_entries`·`diary_photos` 새 테이블, `login_devices.diary_vault_id` NULL 열). 이전: V32 병동 (`wards`, `ward_*` 새 테이블 7개, `duty_days.roster_type_id` NULL 열). 이전: V31 친구 (`public_profiles`, `friendships`, `friend_*`, `nearby_*`, `meetups`·`meetup_guests`, `user_blocks`, `user_reports`, `duty_links`). 모두 새 테이블. 이전: V30 `private_images` 새 테이블, `sync_documents.image_hash` (NULL 허용). 이전: V27 `sync_states`·`sync_documents`, V28 `duty_types`·`duty_days`, V29 `holidays`(2025~2027년 65행). 모두 새 테이블. 이전: V26 마감 알림 (`deadline_alarm_settings`·`deadline_alarm_runs` 새 테이블, `job_postings.application_start_on` 과 `alarms.title`·`body`·`link` NULL 열). 이전: V25 `login_devices` 새 테이블, `user_device_tokens.login_device_id` (NULL 허용). 이전: V24 `job_postings.posted_at_estimated` (BIT NOT NULL DEFAULT 0). 이전: V23 `job_postings` 에 `facility_type`·`career_bits`·`shift_bits` (NULL 허용). 이전: V22 AI 비서 위젯 입력 (`assistant_widget_inputs` 새 테이블, `assistant_turns.widget_note` NULL 열). 이전: V21 AI 비서 (`assistant_*` 7개 새 테이블, 기존 테이블 변경 없음). 이전: V18 `event_types` (기본 유형 11개) + `events.event_type` ENUM→VARCHAR(30) NOT NULL·외래키, `subscriptions.event_type` 외래키. V17 `admin_login_failures` (관리자 비밀번호 실패). V16 봉사 수집 기록 되돌리기(첫 수집 장애분). V15 봉사 피드 (`volunteer_*` 7개, `scheduler_leases`, `external_api_daily_usages`, `alarms.volunteer_program_id`, `subscriptions` 봉사 구독 칸). 운영: V13 `address_locations`·`job_posting_locations`, V14 `location_usage_logs` (#196)
 
+## 2027-01-02 (채용공고 링크·비공개 공고·근무지 바로잡기)
+
+**분류**: fix
+
+### 작업 내용
+- 고용24 공고의 `dtlRecrContUrl` 을 지원할 수 있는 공고 화면 주소로 바꿨다. 활성 공고는 다음 동기화에서 모두 바뀐다
+- 회사가 고용24에서 비공개로 돌린 공고를 비활성으로 내린다 (`Work24NoticePage`)
+- 동물병원 공고와 간호조무사만 찾는 공고를 고용24 수집에서 제외한다
+- 고용24 글에 남던 `&lt;` `&gt;` `&amp;` 를 푼다
+- 병원 공고의 근무지가 병원과 다르면 서퍼가 준 `workplace` 를 근무지로 쓴다
+
+### 기술적 결정
+- **원인은 활성 공고 전수 조사에서 확인했다**: 고용24 공고 445건의 링크가 모두 모집 내용 글자만 나오는 주소였다 (상세 API 의 값을 그대로 썼다). 8844·8645·8227·7748 은 화면이 "비공개로 설정된 정보입니다." 인데 목록 API 가 계속 줘서 열린 공고로 남아 있었다. 8214 는 동물병원, 9013 은 간호조무사만 찾는 공고인데 회사가 직종을 간호사로 골랐다
+- **비공개 공고는 지우지 않고 비활성으로 둔다**: 회사가 다시 공개할 수 있고 북마크가 남는다. 안내문을 확인하지 못하면 열린 공고로 둔다
+- **공고 화면은 앞 4KB 만 읽는다**: 안내문은 1KB 남짓, 공고 화면은 345KB 다. 공고 화면 아래쪽에도 "비공개" 라는 글자가 있어 전체에서 찾으면 안 된다
+- **화면 확인 기록은 메모리에만 둔다**: 다시 시작하면 첫 동기화에서 전체를 한 번 더 본다 (한 건에 약 0.2초, 445건에 1~2분)
+- **병원 근무지는 서퍼 배포와 순서가 상관없다**: `workplace` 가 없으면 전처럼 병원 주소를 쓴다
+
+### 검증
+- 실제 고용24 화면 10건: 비공개 4건과 공개 6건을 모두 맞게 구분했다
+- `duit.server.infrastructure.external.job.*`, `duit.server.domain.job.service.*`, `duit.server.domain.job.reading.*`: 전부 통과. 전체 테스트는 릴리스 PR 의 CI 에서 돌린다
+
 ## 2027-01-02 (비서의 이름을 콩이로 바꾸고 성격 넣기)
 
 **분류**: feat (Linear P-41)
