@@ -7,7 +7,7 @@
 
 | | 무료 | 플러스 | 정하는 곳 |
 |---|---|---|---|
-| 내 소품 칸 (`itemSlots`) | 5 | 20 | `plus.free-item-slots`, `plus.item-slots` |
+| 내 소품 칸 (`itemSlots`) | 10 | 100 | `plus.free-item-slots`, `plus.item-slots` |
 | 콩이 하루 질문 (`dailyQuestions`) | 30 (가입한 날은 10) | 60 | `assistant.limits` |
 
 - 플러스에 따라 달라지는 기능은 모두 `PlusPlanService.planOf(userId)` 에 묻는다. 구독 테이블을 직접 읽지 않는다

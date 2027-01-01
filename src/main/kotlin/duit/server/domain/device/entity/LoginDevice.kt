@@ -9,6 +9,7 @@ import org.hibernate.annotations.OnDeleteAction
 import org.springframework.data.annotation.CreatedDate
 import org.springframework.data.annotation.LastModifiedDate
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -78,6 +79,10 @@ class LoginDevice(
     @Column(length = DiaryVault.ID_LENGTH)
     var diaryVaultId: String? = null
         protected set
+
+    /** 사람이 마지막으로 소셜 로그인을 한 시각 */
+    val signedInAt: LocalDateTime
+        get() = LocalDateTime.ofInstant(Instant.ofEpochSecond(authTime), ZoneId.systemDefault())
 
     val session: DeviceSession
         get() = DeviceSession(deviceId = id!!, sessionNo = sessionNo)

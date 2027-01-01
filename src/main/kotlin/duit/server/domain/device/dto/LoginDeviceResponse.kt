@@ -22,6 +22,9 @@ data class LoginDeviceResponse(
     @field:Schema(description = "마지막으로 앱을 연 시각", example = "2026-12-26T08:10:00")
     val openedAt: LocalDateTime,
 
+    @field:Schema(description = "이 기기에서 로그인한 시각. 앱이 저장해 둔 로그인으로 스스로 다시 들어온 것은 치지 않는다", example = "2026-12-01T21:04:00")
+    val signedInAt: LocalDateTime,
+
     @field:Schema(description = "지금 요청을 보낸 기기인지")
     val current: Boolean,
 
@@ -36,6 +39,7 @@ data class LoginDeviceResponse(
             platform = device.platform,
             appVersion = device.appVersion,
             openedAt = device.openedAt,
+            signedInAt = device.signedInAt,
             current = device.id == currentDeviceId,
             diaryOpen = vaultId != null && device.diaryVaultId == vaultId,
         )

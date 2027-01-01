@@ -36,6 +36,7 @@ import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
+import java.time.LocalDateTime
 import java.util.UUID
 
 /** 로그아웃은 커밋된 뒤에 반영되므로 테스트 트랜잭션에 합류하지 않고 실제로 커밋한다. 만든 회원은 끝날 때 지운다 */
@@ -104,6 +105,18 @@ class LoginDeviceIntegrationTest : IntegrationTestSupport() {
                 .andExpect(jsonPath("$[0].appVersion").value("1.9.0"))
                 .andExpect(jsonPath("$[0].platform").value("IPHONE"))
                 .andExpect(jsonPath("$[0].current").value(true))
+        }
+
+        @Test
+        fun `로그인한 시각은 사람이 새로 로그인할 때만 바뀐다`() {
+            val phone = signIn(PHONE)
+            val first = signedInAt(phone)
+
+            signIn(PHONE)
+            assertThat(signedInAt(phone)).isEqualTo(first)
+
+            signIn(PHONE, authTime = signedInAt + 60)
+            assertThat(signedInAt(phone)).isEqualTo(first.plusMinutes(1))
         }
 
         @Test
@@ -418,6 +431,9 @@ class LoginDeviceIntegrationTest : IntegrationTestSupport() {
 
     private fun openedAt(session: Session): String =
         objectMapper.readTree(devices(session).andReturn().response.contentAsString)[0]["openedAt"].asText()
+
+    private fun signedInAt(session: Session): LocalDateTime =
+        LocalDateTime.parse(objectMapper.readTree(devices(session).andReturn().response.contentAsString)[0]["signedInAt"].asText())
 
     private fun signOut(session: Session, deviceId: Long): ResultActions =
         mockMvc.perform(delete("/api/v1/devices/$deviceId").header("Authorization", session.bearer))

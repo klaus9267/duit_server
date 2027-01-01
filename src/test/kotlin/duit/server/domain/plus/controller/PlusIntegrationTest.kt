@@ -38,7 +38,7 @@ class PlusIntegrationTest : IntegrationTestSupport() {
         call(GET, "/api/v1/plus", user.id)
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.plus").value(false))
-            .andExpect(jsonPath("$.itemSlots").value(5))
+            .andExpect(jsonPath("$.itemSlots").value(10))
             .andExpect(jsonPath("$.dailyQuestions").value(30))
             .andExpect(jsonPath("$.subscription").isEmpty)
         call(GET, "/api/v1/plus", userId = null).andExpect(status().isUnauthorized)
@@ -49,7 +49,7 @@ class PlusIntegrationTest : IntegrationTestSupport() {
         val plans = call(GET, "/api/v1/plus/plans", userId = null).andExpect(status().isOk).json()
 
         assertThat(plans).isEqualTo(
-            objectMapper.readTree("""{"free":{"itemSlots":5,"dailyQuestions":30},"plus":{"itemSlots":20,"dailyQuestions":60},"products":[]}""")
+            objectMapper.readTree("""{"free":{"itemSlots":10,"dailyQuestions":30},"plus":{"itemSlots":100,"dailyQuestions":60},"products":[]}""")
         )
     }
 
@@ -107,7 +107,7 @@ class PlusIntegrationTest : IntegrationTestSupport() {
             callAsAdmin(PUT, "/api/v1/admin/plus/gifts/${user.id}", mapOf("until" to lastDay.plusDays(1))).andExpect(status().isOk)
 
             call(GET, "/api/v1/plus", user.id)
-                .andExpect(jsonPath("$.itemSlots").value(20))
+                .andExpect(jsonPath("$.itemSlots").value(100))
                 .andExpect(jsonPath("$.subscription.store").value("GIFT"))
                 .andExpect(jsonPath("$.subscription.autoRenews").value(false))
                 .andExpect(jsonPath("$.subscription.expiresAt").value("${lastDay.plusDays(2)}T00:00:00"))

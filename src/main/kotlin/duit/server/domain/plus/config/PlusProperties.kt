@@ -6,8 +6,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 @ConfigurationProperties("plus")
 data class PlusProperties(
     /** 내 소품 칸 수 */
-    val freeItemSlots: Int = 5,
-    val itemSlots: Int = 20,
+    val freeItemSlots: Int = 10,
+    val itemSlots: Int = 100,
 
     /** 두 스토어에 같은 이름으로 등록한 구독 상품 */
     val productId: String = "duit_plus_monthly",
