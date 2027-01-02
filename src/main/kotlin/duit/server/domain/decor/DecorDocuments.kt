@@ -99,12 +99,16 @@ data class DDay(
 
     /** 곁들인 사진 */
     override val image: String? = null,
+
+    /** 사진 대신 곁들인 소품. 사진이 있으면 null */
+    val sticker: String? = null,
 ) : SyncImageValue {
 
     override fun requireValid() {
         requireNotNull(date) { "date 가 있어야 합니다" }
         requireText("name", name, MAX_NAME)
         image?.let(PrivateImage::requireValidHash)
+        requireAppName("sticker", sticker)
     }
 
     companion object {

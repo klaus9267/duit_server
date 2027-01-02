@@ -39,7 +39,7 @@ class SyncDocumentTypesTest : IntegrationTestSupport() {
             decorDays         | 2026-12-25 | {"sticker":"my12","tapePattern":null,"tapeDays":null,"tapeText":null}
             decorMonths       | 2026-12    | {"title":"12월의 나","titlePattern":"check"}
             decorSettings     | main       | {"paper":"px_onsen","paperLight":"night","handwriting":false}
-            dDays             | main       | {"date":"2027-01-15","name":"강릉 여행","image":null}
+            dDays             | main       | {"date":"2027-01-15","name":"강릉 여행","image":null,"sticker":"tree"}
             wakeAlarmDays     | 2026-12-27 | {"skipsWake":true,"skipsNap":false,"skipsAfterNight":false,"usesMission":true}
             myItems           | myAb12Cd34 | {"name":"우리 집 고양이","look":"px","image":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1","madeAt":1798300799000}""",
     )
