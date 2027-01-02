@@ -321,7 +321,14 @@ data class EventCreateRequest(
 | `@field:Min` / `@field:Max` | 숫자 범위 | year, month |
 | `@ValidDateRange` | 날짜 교차 검증 (`EventScheduleSource` 구현 클래스에) | EventCreateRequest, EventUpdateRequest |
 
-- 목록에 null 이 섞인 요청은 400 이다 (`JacksonConfig`, 2026-12-27~). 목록이나 맵 안에 든 목록까지는 보지 않으므로 그런 요청은 받는 쪽에서 확인한다 (`SyncService`)
+- 목록에 null 이 섞인 요청은 400 이다 (`JacksonConfig`, 2026-12-27~). 목록이나 맵 안에 든 목록까지는 보지 않으므로 그런 요청은 받는 쪽에서 확인한다 (`SyncService`). 종류를 적지 않은 multipart 파트(`application/octet-stream`)의 JSON 도 같다 (2027-01-02~)
+
+### 엉뚱한 값 (2027-01-02~)
+서버 오류는 운영 알림을 울리므로, 잘못 만든 요청은 모두 4xx 로 답한다 (`MalformedRequestTest`)
+- **날짜**: 주소와 본문에 적는 날짜·달은 1900~2100년만 받는다 (`RequestDates`, 400). DB 는 1000~9999년만 다루고 받은 날에 하루이틀을 더해 찾는 곳도 있다. 주소의 빈 날짜는 적지 않은 것과 같다. 더 좁은 범위가 필요하면 그 도메인에서 확인한다 (`SyncKeys`, `JobApplicationDetail`). 커서에 든 날짜는 저장된 값이라(마감일을 모르는 봉사는 9999-12-31) 1000~9999년을 받는다. 날짜를 담은 커서를 새로 만들면 `RequestDates.cursorModule()` 을 단다
+- **긴 글**: 정규식으로 다듬기 전에 길이부터 본다. 본문은 1MB 까지 오고, 같은 글자를 되짚는 식(`\s*/?\s*`)은 길이의 제곱만큼 걸려 요청 하나가 CPU 하나를 오래 붙잡는다. 되짚지 않는 반복(`*+`)으로 적는다 (`AssistantInputSanitizer`)
+- **목록 파라미터**: `?types=A,B` 와 `?types=A&types=B` 를 모두 받고, 빈 칸과 되풀이한 값은 버린다 (`QueryListConverter`). 그래서 enum 목록은 그 enum 의 개수를 넘지 않는다. 조회 조건을 목록만큼 `or` 로 잇는 곳은 여기에 기대므로, 글자나 숫자 목록을 그렇게 쓰려면 개수 한도를 따로 둔다 (`VolunteerFeedParam.dates`)
+- **쿼리 파라미터 객체**: 생성자에 적은 이름만 읽는다 (`QueryBindingAdvice`). `page.x` 처럼 안쪽을 가리키는 이름은 무시하고, 대괄호는 `types[]` 와 `types[0]`~`types[99]` 만 받는다 (그 밖은 400)
 
 ---
 
@@ -422,6 +429,7 @@ data class EventCursorPaginationParam(
 - 기존 `{id}` 전용 커서는 기본 `CREATED_AT` 정렬에서만 호환한다. `EXPIRES_AT`/`SALARY`에 정렬값이 없는 커서를 보내면 `400 BAD_REQUEST`를 반환한다
 - 행사 목록 API의 `searchKeyword`는 행사 제목 또는 주최자명(여러 주최 중 하나라도)에 부분 일치하면 조회한다
 
+- `PaginationParam` 을 쓰는 목록은 정렬할 수 있는 필드를 `sortableFields` 로 정한다 (기본 `ID`·`CREATED_AT`, 주최는 `ID`·`NAME`). 그 밖의 필드로 정렬하면 400. 정렬을 스스로 만드는 목록은 `toPageableUnsorted()` 를 쓴다. 페이지 크기의 상한은 `maxSize` (기본 100, 주최 1000), 페이지 번호는 1,000,000 에서 멈춘다 (2027-01-02~)
 - 정렬 필드를 받지 않는 목록은 `PaginationParam` 을 상속해 `field` 를 `PaginationField.ID` 로 고정하고 `@get:Parameter(hidden = true)` 로 Swagger 에서 숨긴다 (`AdminPaginationParam`). 엔티티에 없는 필드(`NAME` 등)가 `Sort` 로 흘러 500 이 나는 것을 막는다
 - 소량 테이블 목록은 드라이빙 테이블에서 시작하는 JPQL 생성자 표현식(`SELECT new ...Response(...)`)으로 필요한 컬럼만 조회한다 (엔티티 로딩·N+1 없음, `countQuery` 는 조인 없이)
 
@@ -475,6 +483,7 @@ fun createEvent(
 }
 ```
 - 클래스 단위 검증(`@ValidDateRange` 등) 위반도 `fieldErrors` 에 담는다. 이때 `field` 는 요청 객체 이름(`eventCreateRequest`), `rejectedValue` 는 null (2026-12-05 전에는 빠져서 거절 사유가 응답에 없었다)
+- 값의 형식이 틀리면 `fieldErrors[].message` 는 "값의 형식이 올바르지 않습니다" 다. 스프링의 메시지에는 서버의 클래스 이름이 들어 있어 그대로 내보내지 않는다 (2027-01-02~)
 - 오류 본문은 요청의 `Accept` 와 상관없이 늘 `application/json` 이다 (2026-12-27~). 그림이나 SSE 를 받겠다고 한 요청도 같다. 오류 응답은 `GlobalExceptionHandler.jsonError` 로 만든다
 - 로그와 Discord 알림에 적는 주소에서는 대문자나 숫자가 든 20자 이상의 값(초대 번호, 사진의 해시, 푸시 토큰)을 `***` 로 바꾼다. 응답의 `path` 는 보낸 주소 그대로다. API 이름은 소문자와 `-` 로만 지어 길어도 남는다
 
@@ -483,7 +492,7 @@ fun createEvent(
 | ErrorCode | HTTP Status | 메시지 | 트리거 |
 |-----------|------------|--------|-------|
 | INTERNAL_SERVER_ERROR | 500 | 서버 내부 오류 | Exception (+ Discord 알림) |
-| INVALID_REQUEST | 400 | 잘못된 요청 | IllegalArgumentException |
+| INVALID_REQUEST | 400 | 잘못된 요청 | IllegalArgumentException, 빠뜨린 파라미터·파트, 읽을 수 없는 본문, 스프링이 4xx 로 정한 그 밖의 예외 |
 | UNAUTHORIZED | 401 | 인증 필요 | AuthenticationException |
 | LOGIN_EXPIRED | 401 | "로그인이 끝났어요. 다시 로그인해 주세요." | ApiException (v2 로그인의 만료·잘못된 ID 토큰) |
 | DEVICE_SIGNED_OUT | 401 | "이 기기는 로그아웃되었어요. 다시 로그인해 주세요." | ApiException, 로그아웃한 기기의 토큰 |
@@ -491,11 +500,11 @@ fun createEvent(
 | NOT_FOUND | 404 | 리소스 없음 | EntityNotFoundException |
 | METHOD_NOT_ALLOWED | 405 | 지원하지 않는 HTTP 메서드 | HttpRequestMethodNotSupportedException |
 | NOT_ACCEPTABLE | 406 | `Accept` 의 형식으로 줄 수 없음 | HttpMediaTypeNotAcceptableException |
-| PAYLOAD_TOO_LARGE | 413 | 본문이 주소마다 정한 크기를 넘음. 따로 정하지 않은 주소는 1MB (파일을 올리는 multipart 는 `spring.servlet.multipart`) | `RequestBodyLimitConfig` |
+| PAYLOAD_TOO_LARGE | 413 | 본문이 주소마다 정한 크기를 넘음. 따로 정하지 않은 주소는 1MB (파일을 올리는 multipart 는 `spring.servlet.multipart`) | `RequestBodyLimitConfig`, MaxUploadSizeExceededException |
 | UNSUPPORTED_MEDIA_TYPE | 415 | 보낸 `Content-Type` 을 받지 않음 | HttpMediaTypeNotSupportedException |
-| CONFLICT | 409 | 리소스 충돌 | IllegalStateException |
+| CONFLICT | 409 | 리소스 충돌 | IllegalStateException, EntityExistsException |
 | DIARY_ALREADY_ON · DIARY_VAULT_CHANGED · DIARY_LOCKED · DIARY_KEYS_CHANGED | 409 | 위 "잠근 일지" | ApiException |
-| VALIDATION_FAILED | 400 | 검증 실패 | MethodArgumentNotValidException |
+| VALIDATION_FAILED | 400 | 검증 실패 | MethodArgumentNotValidException, BindException, HandlerMethodValidationException (파라미터에 바로 붙인 검증. 첫 사유가 `message`) |
 | DATA_INTEGRITY_VIOLATION | 409 | 제약 조건 위반 | DataIntegrityViolationException |
 | TOO_MANY_ATTEMPTS | 429 | "여러 번 틀려서 잠시 쉬어요…" (+ `Retry-After`) | ApiException, 짧은 번호나 이름을 잇따라 틀림 (`CodeAttemptLimiter`), 구독을 10분에 20번 넘게 등록함, 행사 제보를 너무 많이 보냄 (`EventSubmissionLimiter`) |
 | PLUS_LINKED_TO_OTHER | 409 | "다른 듀잇 계정에서 쓰고 있는 구독이에요." | ApiException, 구독 등록 |
@@ -660,7 +669,7 @@ fun createEvent(
 ### AI 비서 (2026-12-20~)
 - 상세 계약(SSE 이벤트·위젯·버튼·화면 문맥·오류 코드)은 `rules/assistant.md`
 - `POST /api/v1/assistant/messages` 와 `GET .../turns/{turnId}/stream` 은 `text/event-stream`. **받을 수 없어도 200** 이고 `error` 이벤트 하나(`{code, message, retryAfterSeconds}`)로 알린다 — 앱은 `message` 를 그대로 보여 준다. 응답 헤더 `Cache-Control: no-cache`, `X-Accel-Buffering: no`
-- SSE 의 비동기 디스패치는 `SecurityConfig` 에서 `DispatcherType.ASYNC` 를 열어 둔다 (인증은 첫 요청에서 끝났다)
+- SSE 의 비동기 디스패치는 `SecurityConfig` 에서 `DispatcherType.ASYNC` 를 열어 둔다 (인증은 첫 요청에서 끝났다). 앱이 끊었거나 정해 둔 시간이 지나 닫힌 연결은 오류가 아니다 (`GlobalExceptionHandler.handleClosedStream`, 응답도 알림도 없다)
 - 같은 `clientMessageId` 로 다시 보내면 새로 묻지 않고 그 차례에 붙는다. 남의 차례·기억·버튼은 모두 404 (있는지도 알려 주지 않는다)
 - 버튼 실행 `POST /api/v1/assistant/actions/{actionId}` 는 한 번만 성공한다 (`alreadyHandled`). `resendQuestion: true` 면 그 차례의 질문을 같은 `clientMessageId` 로 다시 보내 답을 잇는다
 - 대화 지우기 `DELETE /api/v1/assistant/messages`(204, 답하는 중이면 409), 근무표 읽기 `PUT /api/v1/assistant/duty-access` `{allowed}`(204, 지금 값은 `status` 의 `dutyAccess`)

@@ -189,11 +189,8 @@ class EventControllerV2IntegrationTest : IntegrationTestSupport() {
                         .andExpect(jsonPath("$.content.length()").value(greaterThanOrEqualTo(0)))
                         .andReturn()
 
-                    // CREATED_AT이 최신순(내림차순)으로 정렬되었는지 확인
-                    val createdDates = extractValuesFromResponse(result, "createdAt")
-                    if (createdDates.isNotEmpty()) {
-                        assertDateDescendingOrder(createdDates, "CREATED_AT")
-                    }
+                    // CREATED_AT이 최신순(내림차순)으로 정렬되었는지 확인. 응답에 등록 시각이 없고, 늦게 만든 행사일수록 ID 가 크다
+                    assertDescendingOrder(extractValuesFromResponse(result, "id"), "CREATED_AT")
                 }
 
                 @Test
@@ -831,7 +828,7 @@ class EventControllerV2IntegrationTest : IntegrationTestSupport() {
                 @Test
                 @DisplayName("정렬 순서 일관성 검증 (CREATED_AT)")
                 fun cursorPaginationSortOrderConsistencyTest() {
-                    val allCreatedDates = mutableListOf<Any>()
+                    val allIds = mutableListOf<Any>()
                     var currentCursor: String? = null
 
                     // 3페이지 반복 조회
@@ -849,14 +846,13 @@ class EventControllerV2IntegrationTest : IntegrationTestSupport() {
                             .andExpect(jsonPath("$.content").isArray)
                             .andReturn()
 
-                        val pageCreatedDates = extractValuesFromResponse(result, "createdAt")
-                        allCreatedDates.addAll(pageCreatedDates)
+                        allIds.addAll(extractValuesFromResponse(result, "id"))
 
                         currentCursor = extractCursorFromResponse(result)
                     }
 
-                    // 전체 정렬 순서 검증 (내림차순)
-                    assertDateDescendingOrder(allCreatedDates, "CREATED_AT (across pages)")
+                    // 전체 정렬 순서 검증 (내림차순). 응답에 등록 시각이 없고, 늦게 만든 행사일수록 ID 가 크다
+                    assertDescendingOrder(allIds, "CREATED_AT (across pages)")
                 }
             }
 

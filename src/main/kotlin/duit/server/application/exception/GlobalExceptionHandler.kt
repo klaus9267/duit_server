@@ -6,6 +6,7 @@ import duit.server.application.common.ErrorCode
 import duit.server.domain.common.dto.ErrorResponse
 import duit.server.domain.common.dto.FieldError
 import duit.server.infrastructure.external.discord.DiscordService
+import jakarta.persistence.EntityExistsException
 import jakarta.persistence.EntityNotFoundException
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.validation.ConstraintViolationException
@@ -25,11 +26,15 @@ import org.springframework.web.HttpMediaTypeNotAcceptableException
 import org.springframework.web.HttpMediaTypeNotSupportedException
 import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
-import org.springframework.web.bind.MissingServletRequestParameterException
+import org.springframework.web.bind.ServletRequestBindingException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException
+import org.springframework.web.context.request.async.AsyncRequestTimeoutException
+import org.springframework.web.method.annotation.HandlerMethodValidationException
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
+import org.springframework.web.multipart.MaxUploadSizeExceededException
+import org.springframework.web.multipart.MultipartException
 import org.springframework.web.servlet.NoHandlerFoundException
 import org.springframework.web.servlet.resource.NoResourceFoundException
 import java.io.FileNotFoundException
@@ -111,9 +116,9 @@ class GlobalExceptionHandler(
         )
     }
 
-    @ExceptionHandler(IllegalStateException::class)
-    fun handleIllegalStateException(
-        ex: IllegalStateException,
+    @ExceptionHandler(IllegalStateException::class, EntityExistsException::class)
+    fun handleConflict(
+        ex: RuntimeException,
         request: HttpServletRequest
     ): ResponseEntity<ErrorResponse> {
         return buildErrorResponse(
@@ -168,13 +173,7 @@ class GlobalExceptionHandler(
         ex: MethodArgumentNotValidException,
         request: HttpServletRequest
     ): ResponseEntity<ErrorResponse> {
-        val fieldErrors = ex.bindingResult.fieldErrors.map { fieldError ->
-            FieldError(
-                field = fieldError.field,
-                rejectedValue = fieldError.rejectedValue,
-                message = fieldError.defaultMessage ?: "Invalid value"
-            )
-        } + ex.bindingResult.globalErrors.map { objectError ->
+        val fieldErrors = ex.bindingResult.fieldErrors.map(::describe) + ex.bindingResult.globalErrors.map { objectError ->
             // 클래스 단위 검증(@ValidDateRange 의 날짜 규칙 등)은 필드가 아니라 객체 오류로 들어온다. 빠뜨리면 거절 사유가 응답에 안 남는다
             FieldError(
                 field = objectError.objectName,
@@ -201,13 +200,7 @@ class GlobalExceptionHandler(
         request: HttpServletRequest
     ): ResponseEntity<ErrorResponse> {
         val fieldErrors = when (ex) {
-            is BindException -> ex.fieldErrors.map { fieldError ->
-                FieldError(
-                    field = fieldError.field,
-                    rejectedValue = fieldError.rejectedValue,
-                    message = fieldError.defaultMessage ?: "Invalid value"
-                )
-            }
+            is BindException -> ex.fieldErrors.map(::describe)
             is ConstraintViolationException -> ex.constraintViolations.map { violation ->
                 FieldError(
                     field = violation.propertyPath.toString(),
@@ -249,7 +242,8 @@ class GlobalExceptionHandler(
         HttpMediaTypeNotSupportedException::class,
         NoHandlerFoundException::class,
         MethodArgumentTypeMismatchException::class,
-        MissingServletRequestParameterException::class
+        ServletRequestBindingException::class,
+        MultipartException::class
     )
     fun handleHttpException(
         ex: Exception,
@@ -260,6 +254,7 @@ class GlobalExceptionHandler(
             is HttpMediaTypeNotAcceptableException -> ErrorCode.NOT_ACCEPTABLE
             is HttpMediaTypeNotSupportedException -> ErrorCode.UNSUPPORTED_MEDIA_TYPE
             is NoHandlerFoundException -> ErrorCode.NOT_FOUND
+            is MaxUploadSizeExceededException -> ErrorCode.PAYLOAD_TOO_LARGE
             else -> ErrorCode.INVALID_REQUEST
         }
         
@@ -271,6 +266,20 @@ class GlobalExceptionHandler(
         )
     }
     
+    /** 파라미터에 바로 붙인 검증에 걸렸다 */
+    @ExceptionHandler(HandlerMethodValidationException::class)
+    fun handleParameterValidation(
+        ex: HandlerMethodValidationException,
+        request: HttpServletRequest
+    ): ResponseEntity<ErrorResponse> {
+        return buildErrorResponse(
+            errorCode = ErrorCode.VALIDATION_FAILED,
+            message = ex.allErrors.firstOrNull()?.defaultMessage,
+            request = request,
+            ex = ex
+        )
+    }
+
     /** 본문을 읽는 동안 낸 정해진 거절 (크기 한도) 은 JSON 오류에 싸여 온다 */
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun handleUnreadableBody(
@@ -300,10 +309,10 @@ class GlobalExceptionHandler(
         )
     }
     
-    /** 앱이 SSE 같은 비동기 응답을 받다가 연결을 끊었다. 서버 오류가 아니고 받을 쪽도 없으니 알림도 응답도 보내지 않는다 */
-    @ExceptionHandler(AsyncRequestNotUsableException::class)
-    fun handleDisconnectedClient(ex: AsyncRequestNotUsableException, request: HttpServletRequest) {
-        log.debug("클라이언트가 연결을 끊었습니다: {} - {}", request.pathForLog, ex.message)
+    /** SSE 를 받던 앱이 연결을 끊었거나, 정해 둔 시간이 지나 닫았다. 서버 오류가 아니고 받을 쪽도 없으니 알림도 응답도 보내지 않는다 */
+    @ExceptionHandler(AsyncRequestNotUsableException::class, AsyncRequestTimeoutException::class)
+    fun handleClosedStream(ex: Exception, request: HttpServletRequest) {
+        log.debug("비동기 응답이 닫혔습니다: {} - {}", request.pathForLog, ex.message)
     }
 
     @ExceptionHandler(Exception::class)
@@ -311,6 +320,9 @@ class GlobalExceptionHandler(
         ex: Exception,
         request: HttpServletRequest
     ): ResponseEntity<ErrorResponse> {
+        // 스프링이 요청이 잘못됐다고 정해 둔 것이다. 서버 오류로 답하면 누구나 잘못된 요청으로 운영 알림을 울릴 수 있다
+        if ((ex as? org.springframework.web.ErrorResponse)?.statusCode?.is4xxClientError == true) return handleHttpException(ex, request)
+
         log.error("Unexpected error occurred: ", ex)
         
         return buildErrorResponse(
@@ -328,6 +340,13 @@ class GlobalExceptionHandler(
     // 주소에 든 긴 값(초대 번호, 사진의 해시, 푸시 토큰)은 로그에 남기지 않는다. 파일 이름은 확장자의 점이 있어 그대로 남는다
     private val HttpServletRequest.pathForLog: String
         get() = requestURI.replace(LONG_PATH_VALUE, "***")
+
+    // 값의 형식을 바꾸다 실패한 까닭에는 서버의 클래스 이름과 보낸 값이 들어 있다
+    private fun describe(error: org.springframework.validation.FieldError) = FieldError(
+        field = error.field,
+        rejectedValue = error.rejectedValue,
+        message = if (error.isBindingFailure) "값의 형식이 올바르지 않습니다" else error.defaultMessage ?: "Invalid value"
+    )
 
     // 거절한 까닭만 로그에 남긴다. 예외 메시지에는 사용자가 보낸 글(메모, 이름)이 섞여 있다
     private fun reasonsOf(fieldErrors: List<FieldError>): String = fieldErrors.joinToString { "${it.field}: ${it.message}" }

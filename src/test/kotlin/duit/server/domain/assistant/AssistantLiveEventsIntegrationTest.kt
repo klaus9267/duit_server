@@ -16,6 +16,7 @@ import duit.server.domain.assistant.support.ScriptedLlmConfig
 import duit.server.domain.user.entity.User
 import duit.server.support.IntegrationTestSupport
 import duit.server.support.fixture.TestFixtures
+import jakarta.servlet.AsyncEvent
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -23,10 +24,15 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpHeaders
+import org.springframework.mock.web.MockAsyncContext
 import org.springframework.test.context.TestPropertySource
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.request
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -43,6 +49,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @TestPropertySource(properties = ["assistant.enabled=true"])
 @Import(ScriptedLlmConfig::class)
+@ExtendWith(OutputCaptureExtension::class)
 @DisplayName("AI 비서 실시간 알림 통합")
 class AssistantLiveEventsIntegrationTest : IntegrationTestSupport() {
 
@@ -142,6 +149,22 @@ class AssistantLiveEventsIntegrationTest : IntegrationTestSupport() {
         assertTrue(body.contains("event:turn\ndata:{\"turnId\":99}"), body)
         assertFalse(body.contains("\"turnId\":100"), "다른 사용자의 알림은 오지 않는다: $body")
         mockMvc.perform(get("/api/v1/assistant/events")).andExpect(status().isUnauthorized)
+    }
+
+    @Test
+    fun `정해 둔 시간이 지나 닫은 연결은 서버 오류가 아니다`(output: CapturedOutput) {
+        val userId = newUser("long")
+        val result = mockMvc.perform(get("/api/v1/assistant/events").header(HttpHeaders.AUTHORIZATION, authHeader(userId)))
+            .andExpect(request().asyncStarted())
+            .andReturn()
+
+        val connection = result.request.asyncContext as MockAsyncContext
+        connection.listeners.forEach { it.onTimeout(AsyncEvent(connection)) }
+        val body = mockMvc.perform(asyncDispatch(result)).andReturn().response.getContentAsString(StandardCharsets.UTF_8)
+
+        assertEquals(0, liveHub.connectionCount(userId))
+        assertFalse(body.contains("INTERNAL_SERVER_ERROR"), body)
+        assertFalse(output.all.contains("Server error"), "운영 알림이 간다")
     }
 
     @Test

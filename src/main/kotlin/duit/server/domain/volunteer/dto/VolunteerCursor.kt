@@ -3,6 +3,7 @@ package duit.server.domain.volunteer.dto
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
+import duit.server.application.common.RequestDates
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.Base64
@@ -17,7 +18,7 @@ sealed interface VolunteerCursor {
         .encodeToString(objectMapper.writeValueAsBytes(this))
 
     companion object {
-        private val objectMapper = ObjectMapper().registerKotlinModule().registerModule(JavaTimeModule())
+        private val objectMapper = ObjectMapper().registerKotlinModule().registerModule(JavaTimeModule()).registerModule(RequestDates.cursorModule())
 
         fun decode(encoded: String, sort: VolunteerSort): VolunteerCursor = try {
             val json = Base64.getUrlDecoder().decode(encoded)
