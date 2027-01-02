@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ArrayNode
 import com.fasterxml.jackson.databind.node.ObjectNode
 import duit.server.domain.assistant.config.AssistantProperties
+import duit.server.domain.assistant.guard.AssistantInputSanitizer
 import duit.server.domain.assistant.service.TokenEstimator
 import duit.server.domain.assistant.ui.EntityRef
 import duit.server.infrastructure.external.llm.ToolDefinition
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Component
  * - 도구 순서는 고정이다 (프롬프트 앞부분이 매번 같아야 공급자 캐시가 맞는다).
  * - 실패는 예외로 차례를 끝내지 않고 `{"error": ...}` 로 모델에게 돌려줘 고쳐 부르게 한다.
  * - 결과가 길면 배열 끝부터 줄여 [AssistantProperties.Context.maxToolResultTokens] 안에 넣는다.
+ * - 공고 본문처럼 남이 쓴 글이 모델을 속이지 못하게, 결과 속의 보이지 않는 글자와 대화 형식 토큰을 지운다.
  */
 @Component
 class AssistantToolRegistry(
@@ -55,8 +57,8 @@ class AssistantToolRegistry(
         return try {
             val args = ToolArgs.of(rawArguments)
             val output = context.scope.run { tool.execute(args, context) }
-            // 스크립트는 결과를 JSON 으로 읽어야 하니 자르지 않는다 (스크립트의 최종 결과가 다시 잘린다)
-            val content = if (context.viaScript) objectMapper.writeValueAsString(output.data) else fit(output.data)
+            // 스크립트는 결과를 JSON 으로 읽어야 하니 자르지 않는다 (스크립트의 최종 결과가 다시 다듬어지고 잘린다)
+            val content = if (context.viaScript) objectMapper.writeValueAsString(output.data) else fit(AssistantInputSanitizer.neutralize(output.data))
             ToolExecution(name, content, isError = false, refs = output.refs, fromDuties = output.fromDuties, elapsedMillis = elapsed(started))
         } catch (e: ToolFailure) {
             failure(name, e.message ?: "실패", started)
@@ -78,7 +80,7 @@ class AssistantToolRegistry(
 
     private fun failure(name: String, message: String, started: Long) = ToolExecution(
         name = name,
-        content = objectMapper.writeValueAsString(objectMapper.createObjectNode().put("error", message)),
+        content = objectMapper.writeValueAsString(objectMapper.createObjectNode().put("error", AssistantInputSanitizer.neutralize(message))),
         isError = true,
         refs = emptySet(),
         elapsedMillis = elapsed(started),

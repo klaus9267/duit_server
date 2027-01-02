@@ -3,6 +3,7 @@ package duit.server.domain.assistant.service
 import duit.server.domain.assistant.entity.AssistantMemory
 import duit.server.domain.assistant.entity.AssistantMemoryCategory
 import duit.server.domain.assistant.entity.AssistantMemorySource
+import duit.server.domain.assistant.guard.AssistantInputSanitizer
 import duit.server.domain.assistant.repository.AssistantMemoryRepository
 import duit.server.domain.assistant.repository.AssistantThreadRepository
 import duit.server.domain.user.repository.UserRepository
@@ -79,7 +80,8 @@ class AssistantMemoryService(
         threadRepository.updateMemoryEnabled(userId, enabled, now)
     }
 
-    private fun normalize(content: String) = content.replace(Regex("\\s+"), " ").trim()
+    /** 기억은 매번 지시문 바로 뒤에 들어간다. 줄을 바꿔 새 규칙처럼 보이거나 보이지 않는 글을 숨기지 못하게 한 줄로 다듬는다 */
+    private fun normalize(content: String) = AssistantInputSanitizer.oneLine(content)
 
     companion object {
         const val MAX_MEMORIES = 40

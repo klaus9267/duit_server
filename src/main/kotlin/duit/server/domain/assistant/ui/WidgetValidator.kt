@@ -1106,7 +1106,7 @@ class WidgetValidator(private val objectMapper: ObjectMapper) {
                 }
                 else -> {
                     val id = out.get("subscriptionId")?.asLong() ?: return null
-                    Triple(ServerActionType.UNSUBSCRIBE, null, mapOf<String, Any?>("subscriptionId" to id))
+                    Triple(ServerActionType.UNSUBSCRIBE, null, mapOf<String, Any?>("subscriptionIds" to listOf(id)))
                 }
             }
             val kind = SERVER_KINDS.getValue(actionType)

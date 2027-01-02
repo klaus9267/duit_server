@@ -153,9 +153,15 @@ class OpenGatewayClientTest {
             )
         }
 
-        val completion = client().complete(request(tools = true))
+        val arguments = StringBuilder()
+        val listener = object : ChatStreamListener {
+            override fun onToolArgumentsDelta(text: String) { arguments.append(text) }
+        }
+
+        val completion = client().complete(request(tools = true), listener)
 
         assertThat(completion.finishReason).isEqualTo(FinishReason.TOOL_CALLS)
+        assertThat(arguments).hasSize(completion.message.toolCalls.sumOf { it.arguments.length })
         assertThat(completion.message.toolCalls).containsExactly(
             ToolCall("call_a", "search_jobs", """{"keyword":"간호"}"""),
             ToolCall("call_b", "get_job", """{"id":7}"""),

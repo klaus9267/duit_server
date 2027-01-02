@@ -344,7 +344,8 @@ class QuickJsScriptSandboxTest {
 
         @Test
         fun `무한 반복은 시간 제한에 멈추고 실행 스레드는 다시 쓸 수 있다`() {
-            val single = QuickJsScriptSandbox(maxConcurrency = 1, queueCapacity = 0)
+            // 대기열이 없으면, 멈춘 결과를 받고 나서 스레드가 다음 일을 기다리기 전까지의 짧은 틈에 거절된다
+            val single = QuickJsScriptSandbox(maxConcurrency = 1, queueCapacity = 1)
             try {
                 val timeout = Duration.ofSeconds(1)
 

@@ -64,7 +64,7 @@ enum class ServerActionType {
     /** 새 글 알림 구독 만들기 (params: SubscriptionCreateRequest 와 같은 키) */
     SUBSCRIBE,
 
-    /** 알림 구독 끊기 (params.subscriptionId) */
+    /** 알림 구독 끊기 (params.subscriptionIds) */
     UNSUBSCRIBE,
 
     /** 비서가 근무표를 읽어도 된다. 모델은 만들 수 없고 get_my_duties 가 물을 때만 만든다 */

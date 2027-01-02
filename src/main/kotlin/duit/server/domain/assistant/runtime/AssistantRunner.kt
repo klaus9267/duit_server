@@ -1,5 +1,6 @@
 package duit.server.domain.assistant.runtime
 
+import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
 import duit.server.domain.assistant.config.AssistantConfig
@@ -11,6 +12,7 @@ import duit.server.domain.assistant.entity.AssistantTurnStatus
 import duit.server.domain.assistant.entity.TurnUsage
 import duit.server.domain.assistant.guard.AssistantOutputGuard
 import duit.server.domain.assistant.guard.AssistantTextSanitizer
+import duit.server.domain.assistant.guard.SaidText
 import duit.server.domain.assistant.prompt.AssistantPrompts
 import duit.server.domain.assistant.repository.AssistantTurnRepository
 import duit.server.domain.assistant.repository.AssistantWidgetInputRepository
@@ -24,6 +26,7 @@ import duit.server.domain.assistant.service.TurnParts
 import duit.server.domain.assistant.tool.AssistantToolRegistry
 import duit.server.domain.assistant.tool.ConfirmAction
 import duit.server.domain.assistant.tool.GetMyDutiesTool
+import duit.server.domain.assistant.tool.RunScriptTool
 import duit.server.domain.assistant.tool.ToolContext
 import duit.server.domain.assistant.tool.ToolFailure
 import duit.server.domain.assistant.tool.ToolTurnOutput
@@ -79,12 +82,12 @@ class TurnJob(
 /**
  * 비서의 한 차례: 모델 호출 → 도구 실행 → 다시 모델 … → 답. 결과를 채널로 흘리고 끝나면 저장한다.
  *
- * - 모델 호출은 한 차례에 [AssistantProperties.Limits.maxModelCallsPerTurn] 번까지. 마지막 호출은 도구 없이 답만 하게 한다.
+ * - 모델 호출은 한 차례에 [AssistantProperties.Limits.maxModelCallsPerTurn] 번까지. 마지막 호출은 도구 없이 답만 하게 한다 ([AssistantPrompts.FINAL_ANSWER_NOTE]).
  * - 호출 전마다 프롬프트가 창([AssistantProperties.Context.promptBudget]) 안에 드는지 본다. 넘치면 이번 차례의 오래된 도구 결과를 줄이고,
  *   그래도 넘치면 지난 대화를 모두 요약으로 접고, 그래도 넘치면 도구를 끊고 답만 받는다 (그래도 넘치면 그대로 보낸다 — 답이 먼저다).
  * - 답 글은 출력 검사(시스템 프롬프트·모델명 유출)를 거쳐 나가고, 이미지·외부 링크는 지운다.
  * - 사용자에게 보일 도구 인자(위젯·기억 등)도 같은 검사를 거친다.
- * - 아무것도 보여 주지 못하고 실패한 차례와, 답을 줄 수 없다고 답한 차례는 하루 한도에서 돌려준다.
+ * - 아무것도 보여 주지 못하고 실패한 차례와, 답을 줄 수 없다고 답한 차례는 하루 한도에서 돌려준다. 든 비용은 멈추거나 실패해도 적는다.
  * - 도구가 사용자에게 먼저 물으면([ToolTurnOutput.askAndWait]) 거기서 멈춘다. 사용자가 좋다고 하면 같은 차례를 처음부터 다시 돌린다.
  * - 근무표를 본 차례는 보기 전까지만 다음 대화에 남긴다 ([withoutDuties]).
  */
@@ -128,8 +131,8 @@ class AssistantRunner(
 
     private fun run(job: TurnJob) {
         active.incrementAndGet()
-        val turn = TurnRun(job)
         try {
+            val turn = TurnRun(job)
             val outcome = try {
                 execute(turn)
             } catch (stop: TurnStopped) {
@@ -138,7 +141,8 @@ class AssistantRunner(
             } catch (e: LlmException) {
                 keepPartial(turn)
                 failureOutcome(turn, e)
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // 스택이 넘친 것 같은 Error 도 여기서 끝낸다. 놓치면 차례가 끝나지 않아 잠금이 풀리지 않는다
                 keepPartial(turn)
                 log.error("AI 비서 차례 실패: turn={}", job.turnId, e)
                 alert("INTERNAL", "차례 처리 중 예외: ${e.javaClass.simpleName}")
@@ -146,9 +150,22 @@ class AssistantRunner(
                 Outcome(AssistantTurnStatus.FAILED, "INTERNAL")
             }
             finish(turn, outcome)
+        } catch (e: Throwable) {
+            log.error("AI 비서 차례를 마무리하지 못했습니다: turn={}", job.turnId, e)
         } finally {
+            // 제대로 끝났으면 아무 일도 하지 않는다. 어디서 실패했든 사용자가 다음 질문을 할 수 있게 한다
+            if (!job.channel.isFinished) abandon(job)
             active.decrementAndGet()
         }
+    }
+
+    private fun abandon(job: TurnJob) {
+        step("release", job) { threadService.release(job.scope.userId, job.channel.runToken) }
+        job.channel.finish(
+            AssistantTurnStatus.FAILED,
+            "error",
+            objectMapper.createObjectNode().put("code", "ASSISTANT_FAILED").put("message", FAILED_TEXT),
+        )
     }
 
     private fun execute(turn: TurnRun): Outcome {
@@ -264,8 +281,9 @@ class AssistantRunner(
     private fun call(turn: TurnRun, toolChoice: ToolChoice): Called {
         turn.channel.closeText()
         turn.streaming = true
-        val stream = outputGuard.stream()
-        val messages = turn.conversation.messages + turn.userMessage + turn.messages
+        val stream = outputGuard.stream(turn::said)
+        val finalNote = if (toolChoice == ToolChoice.NONE) listOf(FINAL_ANSWER) else emptyList()
+        val messages = turn.conversation.messages + turn.userMessage + turn.messages + finalNote
         val estimated = turn.promptTokens()
         val request = ChatRequest(
             messages = messages,
@@ -299,18 +317,19 @@ class AssistantRunner(
                 turn.channel.status("다시 연결하고 있어요")
             }
         }
+        val meter = ModelCallMeter(estimated, usageService, tokenEstimator, listener)
         val completion = try {
-            llmClient.complete(request, listener, LlmCancellation { stream.blocked || stopReason(turn) != null })
+            llmClient.complete(request, meter, LlmCancellation { stream.blocked || stopReason(turn) != null })
         } catch (e: LlmException) {
+            turn.usage += meter.failed(e)
             if (e.kind == LlmErrorKind.CANCELLED) {
                 if (stream.blocked) return Called(null, stream, blocked = true)
                 throw TurnStopped(stopReason(turn) ?: StopReason.USER)
             }
             throw e
         }
-        turn.usage += usageService.usageOf(completion.usage).also {
-            completion.usage?.let { usage -> tokenEstimator.calibrate(estimated, usage.promptTokens) }
-        }
+        turn.usage += meter.completed(completion.usage)
+        completion.usage?.let { tokenEstimator.calibrate(estimated, it.promptTokens) }
         val tail = stream.finish()
         if (tail.isNotEmpty()) turn.channel.appendText(tail)
         turn.streaming = false
@@ -352,7 +371,9 @@ class AssistantRunner(
         )
         if (toolCalls.isEmpty()) {
             if (text.isBlank()) {
-                return if (completion.finishReason == FinishReason.LENGTH) Step.RETRY_SHORT else Step.EMPTY
+                // 길어서 잘렸거나, 도구 없이 답하라는데 도구를 부르느라 답이 없으면 짧게 한 번 더 받는다
+                val calledTool = called.stream.cut || completion.message.toolCalls.isNotEmpty()
+                return if (completion.finishReason == FinishReason.LENGTH || calledTool) Step.RETRY_SHORT else Step.EMPTY
             }
             turn.messages.add(assistant)
             when (completion.finishReason) {
@@ -377,9 +398,9 @@ class AssistantRunner(
                 stopReason(turn) != null -> error("사용자가 멈춰서 실행하지 않았습니다")
                 turn.waiting -> error("사용자에게 먼저 물어보느라 실행하지 않았습니다")
                 index >= MAX_TOOL_CALLS_PER_MESSAGE -> error("도구는 한 번에 ${MAX_TOOL_CALLS_PER_MESSAGE}개까지 부를 수 있습니다. 나머지는 다음에 부르세요")
-                call.name !in registry.readOnlyNames && outputGuard.violates(call.arguments) -> {
+                call.name !in registry.readOnlyNames && outputGuard.violates(writtenText(call.arguments), turn::said) -> {
                     log.warn("AI 비서 도구 인자가 출력 검사에 걸렸습니다: turn={}, tool={}", turn.job.turnId, call.name)
-                    error("허용되지 않는 내용이 있어 실행하지 않았습니다")
+                    error(REFUSED_CONTENT)
                 }
                 else -> {
                     turn.channel.status(registry.status(call.name, call.arguments))
@@ -393,10 +414,24 @@ class AssistantRunner(
         turn.channel.status("생각하고 있어요")
     }
 
+    /**
+     * 도구 인자에서 모델이 쓴 글만 모은다. JSON 을 그대로 보면 위젯을 만드는 데 쓰는 이름들("type", "bind" …)이 지시문의 형식 설명과 겹쳐
+     * 멀쩡한 위젯이 막히고, 글자를 유니코드 이스케이프로 쓰면 지나친다
+     */
+    private fun writtenText(arguments: String): String {
+        val root = runCatching { objectMapper.readTree(arguments) }.getOrNull() ?: return arguments
+        val texts = mutableListOf<String>()
+        fun visit(node: JsonNode) {
+            if (node.isTextual) texts += node.textValue() else node.forEach(::visit)
+        }
+        visit(root)
+        return texts.joinToString("\n")
+    }
+
     private fun emptyAnswer(turn: TurnRun): Outcome {
         val visible = turn.channel.hasVisibleOutput()
         turn.channel.addNotice("error", "ASSISTANT_EMPTY", if (visible) "답을 끝까지 만들지 못했어요." else EMPTY_TEXT)
-        return Outcome(if (visible) AssistantTurnStatus.COMPLETED else AssistantTurnStatus.FAILED, "EMPTY_ANSWER")
+        return Outcome(if (visible) AssistantTurnStatus.COMPLETED else AssistantTurnStatus.FAILED, EMPTY_ANSWER)
     }
 
     private fun stopOutcome(turn: TurnRun, reason: StopReason): Outcome = when (reason) {
@@ -469,7 +504,11 @@ class AssistantRunner(
             val answered = outcome.status == AssistantTurnStatus.COMPLETED && !turn.waiting
             usageService.record(turn.userId, job.usageDate, turn.usage, completedMessages = if (answered) 1 else 0)
         }
-        if (!visible && outcome.status != AssistantTurnStatus.COMPLETED) step("refund", job) { usageService.refund(turn.userId, job.usageDate) }
+        if (!visible && outcome.status != AssistantTurnStatus.COMPLETED) step("refund", job) {
+            // 멈춘 질문과 빈 답은 사용자가 얼마든지 만들 수 있다
+            val byUser = outcome.status == AssistantTurnStatus.CANCELLED || outcome.errorCode == EMPTY_ANSWER
+            if (byUser) usageService.leaveUncounted(turn.userId, job.usageDate) else usageService.refund(turn.userId, job.usageDate)
+        }
         step("release", job) { threadService.release(turn.userId, turn.channel.runToken) }
         val done = objectMapper.createObjectNode().put("turnId", job.turnId).put("status", outcome.status.name)
         step("quota", job) { done.set<ObjectNode>("quota", quotaJson(turn.userId)) }
@@ -618,6 +657,12 @@ class AssistantRunner(
 
             override fun emitWidget(widget: ObjectNode, fallbackText: String) {
                 if (!hasRoomForWidget) throw ToolFailure("한 답에 위젯은 ${MAX_WIDGETS_PER_TURN}개까지입니다. 이미 띄운 위젯으로 답을 마치세요")
+                // 식으로 이어 붙인 글은 인자만 봐서는 모른다. 화면에 보일 글로 한 번 더 본다 (서버가 채운 공고·행사 제목은 모델이 쓴 글이 아니다)
+                val titles = widget.path("entities").map { it.path("title").asText().ifEmpty { it.path("name").asText() } }.filter(String::isNotBlank)
+                if (outputGuard.violates(titles.fold(fallbackText) { text, title -> text.replace(title, " ") }, ::said)) {
+                    log.warn("AI 비서 위젯이 출력 검사에 걸렸습니다: turn={}", job.turnId)
+                    throw ToolFailure(REFUSED_CONTENT)
+                }
                 widgets++
                 channel.addWidget(widget, fallbackText)
             }
@@ -643,6 +688,22 @@ class AssistantRunner(
         }
 
         fun promptTokens(): Int = conversation.tokens + userTokens + tokenEstimator.estimateMessages(messages)
+
+        /**
+         * 지금까지 대화에 나온 글. 모델이 도구에 적은 말은 결과에 되돌아와도 모델이 꺼낸 말이라 따로 표시한다.
+         * 스크립트 결과는 모델이 짠 코드가 만든 글이라 뺀다 (글자 코드로 이름을 조립할 수 있다)
+         */
+        fun said(): Sequence<SaidText> = sequence {
+            var scripts = emptySet<String>()
+            (conversation.messages + userMessage + messages).forEach { message ->
+                if (message.role == ChatRole.ASSISTANT) {
+                    scripts = message.toolCalls.filter { it.name == RunScriptTool.NAME }.map { it.id }.toSet()
+                    message.toolCalls.forEach { yield(SaidText(writtenText(it.arguments), byModel = true)) }
+                } else if (message.toolCallId !in scripts) {
+                    yield(SaidText(message.content.orEmpty()))
+                }
+            }
+        }
     }
 
     private class Called(val completion: ChatCompletion?, val stream: AssistantOutputGuard.Stream, val blocked: Boolean)
@@ -656,6 +717,9 @@ class AssistantRunner(
     private class TurnStopped(val reason: StopReason) : RuntimeException(null, null, false, false)
 
     companion object {
+        private const val EMPTY_ANSWER = "EMPTY_ANSWER"
+        private val FINAL_ANSWER = ChatMessage(ChatRole.SYSTEM, content = AssistantPrompts.FINAL_ANSWER_NOTE)
+        private const val REFUSED_CONTENT = "허용되지 않는 내용이 있어 실행하지 않았습니다"
         private const val MIN_KEEP_TURNS = 2
         private const val KEEP_RECENT_TOOL_RESULTS = 2
         private const val SHRUNK_TOOL_RESULT_CHARS = 600

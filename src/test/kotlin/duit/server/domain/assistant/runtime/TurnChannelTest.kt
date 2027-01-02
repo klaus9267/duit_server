@@ -120,4 +120,17 @@ class TurnChannelTest {
         assertThat(channel.parts()).isEmpty()
         assertThat(channel.finishedStatus).isEqualTo(AssistantTurnStatus.CANCELLED)
     }
+
+    @Test
+    fun `구독이 너무 많으면 가장 오래된 것부터 닫는다 (읽지 않는 연결이 답을 막지 못하게)`() {
+        val channel = channel()
+        val recorders = List(TurnChannel.MAX_SUBSCRIBERS + 2) { Recorder().also(channel::subscribe) }
+
+        channel.appendText("안녕")
+
+        assertThat(channel.subscriberCount()).isEqualTo(TurnChannel.MAX_SUBSCRIBERS)
+        assertThat(recorders.map { it.completed }).startsWith(true, true).endsWith(false).filteredOn { it }.hasSize(2)
+        assertThat(recorders.take(2)).allSatisfy { assertThat(it.events.map(TurnEvent::name)).containsExactly("snapshot") }
+        assertThat(recorders.drop(2)).allSatisfy { assertThat(it.events.map(TurnEvent::name)).containsExactly("snapshot", "text_delta") }
+    }
 }

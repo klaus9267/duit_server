@@ -176,6 +176,7 @@ interface ChatStreamListener {
     fun onReasoningDelta(text: String) {}
     fun onContentDelta(text: String) {}
     fun onToolCallStarted(name: String) {}
+    fun onToolArgumentsDelta(text: String) {}
 
     /** 출력 전에 실패해 다시 보낸다. 받은 생각·도구 시작 알림은 버린다 */
     fun onRetry(attempt: Int) {}

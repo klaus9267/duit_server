@@ -119,14 +119,15 @@ class AssistantUsageService(
         return date
     }
 
-    /** 아무것도 보여 주지 못하고 실패한 질문은 돌려준다 */
+    /** 서버나 모델이 실패해 아무것도 보여 주지 못한 질문은 돌려준다 */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     fun refund(userId: Long, date: LocalDate) {
         transactionTemplate.executeWithoutResult { usageRepository.refundMessage(userId, date) }
     }
 
     /**
-     * 답을 주지 못한 질문을 세지 않는다. 일부러 그런 질문만 보내는 것을 막으려고 하루 [MAX_UNCOUNTED] 번까지만 한다.
+     * 답을 주지 못한 질문이나 답이 나오기 전에 멈춘 질문을 세지 않는다. 모델은 이미 돌았으므로, 일부러 그런 질문만 보내는 것을 막으려고
+     * 하루 [MAX_UNCOUNTED] 번까지만 한다.
      * @return 세지 않았으면 true
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -172,8 +173,7 @@ class AssistantUsageService(
     }
 
     /** 모델 호출 한 번의 비용 (게이트웨이가 알려 주면 그 값, 없으면 단가로 계산) */
-    fun usageOf(usage: LlmUsage?): TurnUsage {
-        if (usage == null) return TurnUsage(modelCalls = 1)
+    fun usageOf(usage: LlmUsage): TurnUsage {
         val prices = properties.llm
         // 백만 토큰당 USD × 토큰 수 = 마이크로 USD
         val costMicros = usage.costUsd?.multiply(MILLION) ?: run {
