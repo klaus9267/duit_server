@@ -2,6 +2,7 @@ package duit.server.domain.duty.entity
 
 import duit.server.domain.sync.entity.SyncValue
 import duit.server.domain.sync.entity.SyncedRow
+import duit.server.domain.sync.entity.requireAppName
 import duit.server.domain.user.entity.User
 import jakarta.persistence.*
 import java.io.Serializable
@@ -92,6 +93,10 @@ data class DutyTypeDetail(
 
     @Column(nullable = false)
     val sortOrder: Int = 0,
+
+    /** 본인이 고른 색의 이름. 근무의 뜻([kind])을 따르는 색이면 null. 남에게는 보여 주지 않는다 */
+    @Column(length = COLOR_LENGTH)
+    val color: String? = null,
 ) : SyncValue {
 
     override fun requireValid() {
@@ -104,6 +109,7 @@ data class DutyTypeDetail(
         require(startMinute == null || startMinute != endMinute) { "시작과 끝이 같을 수 없습니다" }
         require(leaveQuarters in 0..4) { "leaveQuarters 는 0~4여야 합니다" }
         require(sleepLeaveNights == null || sleepLeaveNights in 1..31) { "sleepLeaveNights 는 1~31이어야 합니다" }
+        requireAppName("color", color)
     }
 
     companion object {
@@ -112,5 +118,7 @@ data class DutyTypeDetail(
 
         /** 앱은 12자까지 받는다 */
         const val NAME_LENGTH = 50
+
+        const val COLOR_LENGTH = 32
     }
 }

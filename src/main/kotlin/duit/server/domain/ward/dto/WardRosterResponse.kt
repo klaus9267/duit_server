@@ -36,6 +36,9 @@ data class WardRosterPersonResponse(
 
     @field:Schema(description = "근무마다 묶은 날짜. 들어온 사람은 자기 달력의 근무가, 들어오지 않은 사람은 근무표의 근무가 보인다. 휴가는 이름 없이 휴가로만 보인다")
     val duties: List<SharedDutyResponse>,
+
+    @field:Schema(description = "`duties` 가운데 다른 병동 근무표가 채운 근무의 날 (날짜순). 이 병동에서 일하는 날이 아니다. 이 병동의 근무표가 없는 달에는 비어 있다")
+    val elsewhere: List<LocalDate>,
 )
 
 data class WardRosterDifferenceResponse(

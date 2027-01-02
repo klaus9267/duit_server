@@ -23,6 +23,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpMethod.DELETE
 import org.springframework.http.HttpMethod.GET
+import org.springframework.http.HttpMethod.POST
 import org.springframework.http.HttpMethod.PUT
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.time.Duration
@@ -228,6 +229,47 @@ class WardRosterIntegrationTest : CommittedIntegrationTestSupport() {
         }
 
         @Test
+        fun `달 중간에 병동을 옮기면 전 병동이 채운 날은 남고, 새 병동 근무표에 적힌 날만 바뀐다`() {
+            joinHarin()
+            ward.upload(harin, month, "김하린" to "D D D D").andExpect(status().isOk)
+            call(POST, "/api/v1/ward/leave", harin, emptyMap<String, Any>()).andExpect(status().isNoContent)
+            val yujin = createUser("유진")
+            val newToken = ward.open(yujin, myName = "최유진")
+            ward.upload(yujin, month, "김하린" to "- - N N").andExpect(status().isOk)
+
+            ward.join(newToken, harin, "김하린").andExpect(status().isOk)
+            assertThat(calendar(harin)).isEqualTo(mapOf(1 to "D", 2 to "D", 3 to "N", 4 to "N"))
+
+            ward.upload(yujin, month, "최유진" to "D").andExpect(status().isOk)
+            await().atMost(FILL).untilAsserted { assertThat(calendar(harin)).isEqualTo(mapOf(1 to "D", 2 to "D")) }
+        }
+
+        @Test
+        fun `두 병동의 근무표가 달력에 함께 채워지고, 쉬는 날보다 일하는 날이 먼저다`() {
+            joinHarin()
+            ward.create(harin, name = "71병동", myName = "김하린").andExpect(status().isCreated)
+            val (first, second) = ward.all(harin)["wards"].map { it["me"]["memberId"].longValue() }
+            ward.upload(harin, month, "김하린" to "D O - D", "강예린" to "N", me = first).andExpect(status().isOk)
+
+            ward.upload(harin, month, "김하린" to "O N O -", me = second).andExpect(status().isOk)
+
+            assertThat(calendar(harin)).isEqualTo(mapOf(1 to "D", 2 to "N", 3 to "O", 4 to "D"))
+            // 다른 병동에서 일하는 날은 이 병동에서 일하는 날로 세지 않게 갈라 준다
+            assertThat(elsewhere(ward.roster(yerin, month), "김하린")).containsExactly(2)
+            assertThat(elsewhere(ward.roster(harin, month, me = second), "김하린")).containsExactly(1, 4)
+            write(harin, 1 to "E")
+            assertThat(elsewhere(ward.roster(harin, month, me = second), "김하린")).containsExactly(4)
+            assertThat(differences(ward.roster(harin, month, me = first))).isEqualTo(mapOf(1 to "D"))
+            assertThat(differences(ward.roster(harin, month, me = second))).isEmpty()
+
+            call(DELETE, "/api/v1/ward/rosters/$month?me=$second", harin).andExpect(status().isNoContent)
+            assertThat(calendar(harin)).isEqualTo(mapOf(1 to "E", 2 to "O", 4 to "D"))
+        }
+
+        private fun elsewhere(roster: JsonNode, name: String): List<Int> =
+            person(roster, name)["elsewhere"].map { LocalDate.parse(it.textValue()).dayOfMonth }
+
+        @Test
         fun `근무표는 올린 사람과 병동을 맡은 사람만 지운다`() {
             joinHarin()
             ward.upload(yerin, month, "강예린" to "E").andExpect(status().isOk)
@@ -278,7 +320,23 @@ class WardRosterIntegrationTest : CommittedIntegrationTestSupport() {
             rename(yujin, "없는사람").andExpect(status().isNotFound)
         }
 
-        private fun rename(userId: Long, name: String) = call(PUT, "/api/v1/ward/my-name", userId, mapOf("name" to name))
+        @Test
+        fun `근무표에 없는 이름으로도 고칠 수 있고, 다음 근무표에 그 이름이 있으면 이어진다`() {
+            val yujin = createUser("유진").also { ward.join(token, it, "최유짐").andExpect(status().isOk) }
+            rename(yujin, "최유진").andExpect(status().isNotFound)
+            assertThat(rename(yujin, "최유진", evenIfMissing = true).andExpect(status().isOk).json()["ward"]["me"]["name"].textValue()).isEqualTo("최유진")
+
+            ward.upload(yerin, month, "최유진" to "N").andExpect(status().isOk)
+            await().atMost(FILL).untilAsserted { assertThat(calendar(yujin)).isEqualTo(mapOf(1 to "N")) }
+
+            // 근무표에 있던 이름에서 없는 이름으로 바꾸면 그 이름의 근무는 빠진다
+            val me = rename(yujin, "최유나", evenIfMissing = true).andExpect(status().isOk).json()["ward"]["me"]
+            assertThat(me["inRoster"].booleanValue()).isFalse()
+            assertThat(calendar(yujin)).isEmpty()
+        }
+
+        private fun rename(userId: Long, name: String, evenIfMissing: Boolean = false) =
+            call(PUT, "/api/v1/ward/my-name", userId, mapOf("name" to name, "evenIfMissing" to evenIfMissing))
     }
 
     @Nested

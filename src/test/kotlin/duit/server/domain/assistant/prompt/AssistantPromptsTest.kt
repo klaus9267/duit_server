@@ -9,7 +9,8 @@ import org.junit.jupiter.api.Test
 @DisplayName("AI 비서 지시문")
 class AssistantPromptsTest {
     private val prompts = AssistantPrompts(AssistantProperties())
-    private val persona = prompts.systemPrompt.substringAfter("\n\n# 콩이\n", "").substringBefore("\n\n# 일하는 원칙\n")
+    private val persona = prompts.systemPrompt.substringAfter("\n\n# 콩이\n", "").substringBefore("\n\n# 듀잇 앱에 있는 것\n")
+    private val app = prompts.systemPrompt.substringAfter("\n\n# 듀잇 앱에 있는 것\n", "").substringBefore("\n\n# 일하는 원칙\n")
 
     @Test
     fun `이름은 콩이이고 소개 바로 뒤에 성격이 온다`() {
@@ -32,6 +33,18 @@ class AssistantPromptsTest {
 
         assertThat(guard.violates(persona)).isFalse()
         assertThat(guard.violates("콩이예요. 듀잇에서 공고와 행사를 찾고, 근무를 세고, 공부를 돕는 AI예요.")).isFalse()
+    }
+
+    @Test
+    fun `일지가 있다는 것과 읽을 수 없다는 것을 안다`() {
+        assertThat(app).contains("근무 일지", "실습 일지", "보안을 위해 콩이는 일지를 읽을 수 없다고 답하고")
+        assertThat(app).contains("희망 오프", "본인만 보고")
+    }
+
+    @Test
+    fun `앱 기능을 안내문 그대로 답해도 출력 검사에 걸리지 않는다`() {
+        assertThat(app.lines().filter { it.length > 10 }).hasSizeGreaterThan(10).noneMatch { it in prompts.secretText }
+        assertThat(AssistantOutputGuard(prompts.secretText).violates(app)).isFalse()
     }
 
     @Test

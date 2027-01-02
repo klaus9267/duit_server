@@ -92,7 +92,7 @@
 | 이름 | key | value | 저장 |
 |------|-----|-------|------|
 | `dutyDays` | 날짜 (2000~2099년) | `DutyDayDetail`: `typeId`(근무 종류 ID), `overtimeMinutes`(null = 아직 적지 않음, 0 = 제때 퇴근), `mealSkipped`, `wishedOff`(희망 오프), `callOuts[{startMinute, endMinute}]`(그날 0시부터, 다음 날까지 2,880) | `duty_days` |
-| `dutyTypes` | 근무 종류 ID | `DutyTypeDetail`: `letter`, `name`, `kind`, `startMinute`·`endMinute`(끝이 이르면 다음 날), `leaveQuarters`(연차에서 빠지는 양, 하루 4·반차 2·반반차 1), `sleepLeaveNights`, `emergencyOff`, `countsWholeStandby`(대기 시간을 모두 근무로 셈), `archived`, `sortOrder` | `duty_types` (지운 것까지 200개) |
+| `dutyTypes` | 근무 종류 ID | `DutyTypeDetail`: `letter`, `name`, `kind`, `startMinute`·`endMinute`(끝이 이르면 다음 날), `leaveQuarters`(연차에서 빠지는 양, 하루 4·반차 2·반반차 1), `sleepLeaveNights`, `emergencyOff`, `countsWholeStandby`(대기 시간을 모두 근무로 셈), `archived`, `sortOrder`, `color`(본인이 고른 색의 이름. null = `kind` 를 따르는 색. 친구와 병동에는 주지 않는다) | `duty_types` (지운 것까지 200개) |
 | `dutyMonths` | 달 (`2026-12`) | `DutyMonth`: `wishDeadline`(희망 오프 신청 마감일) | `sync_documents` |
 | `dutySpaceSettings` | `main` | `DutySpaceSettings`: `role`(NURSE·STUDENT·WAITING), `opensFirst` | `sync_documents` |
 | `jobApplications` | 채용공고 ID | `JobApplicationDetail`: `appliedOn`(지원한 날. null = 준비 중), `documentResultOn`, `interviewOn`·`interviewUntil`(며칠에 걸치면 마지막 날), `finalResultOn`, 날짜마다 `documentResultManual`·`interviewManual`·`finalResultManual`(본인이 정함), `alarm`. 아래 "지원 일정" | `job_applications` (지운 것까지 500곳) |
@@ -100,9 +100,9 @@
 | `decorMonths` | 달 | `DecorMonth`: `title`, `titlePattern` | `sync_documents` |
 | `decorSettings` | `main` | `DecorSettings`: `paper`(속지), `paperLight`(낮·밤으로 고정), `handwriting` | `sync_documents` |
 | `myItems` | `my` 로 시작하는 영문·숫자 (`my` 뒤에 8~30자) | `MyItem`: `name`, `look`(만든 모양), `image`(만든 그림, 꼭 있어야 한다), `madeAt`. 아래 "내 소품" | `sync_documents` (개수는 플랜이 정한다) |
-| `dDays` | `main` | `DDay`: `date`, `name`, `image`(곁들인 사진) | `sync_documents` |
-| `wakeAlarmSettings` | `main` | `WakeAlarmSettings`: 준비·이동·일찍 도착, 근무마다 켜고 끄기와 앞뒤로 맞춘 시간, 끄는 방법, 태블릿이 대신 울리기 | `sync_documents` |
-| `wakeAlarmDays` | 근무한 날짜 | `WakeAlarmDay`: 이번 한 번만 끈 알람 `skipsWake`·`skipsNap`·`skipsAfterNight` | `sync_documents` |
+| `dDays` | `main` | `DDay`: `date`, `name`, `image`(곁들인 사진), `sticker`(사진 대신 곁들인 소품) | `sync_documents` |
+| `wakeAlarmSettings` | `main` | `WakeAlarmSettings`: 준비·이동·일찍 도착, 근무마다 켜고 끄기와 앞뒤로 맞춘 시간, 나이트 전 낮잠과 나이트 뒤를 따로 켜고 끄기(`napOn`·`afterNightOn`), 예비 알람의 횟수와 간격(`backupCount`·`backupMinutes`), 끄는 방법, 태블릿이 대신 울리기 | `sync_documents` |
+| `wakeAlarmDays` | 근무한 날짜 | `WakeAlarmDay`: 이번 한 번만 끈 알람 `skipsWake`·`skipsNap`·`skipsAfterNight`, 그날만 미션을 쓰거나 안 쓰기 `usesMission`(정하지 않았으면 null) | `sync_documents` |
 
 - **근무 종류 ID**: 처음부터 있는 종류는 `D E N O V T em hf sl sk` 다 (내용은 `friends.md`). 사용자가 만든 종류는 임의의 영문·숫자 8자로 짓는다. 글자를 ID 로 쓰면 두 기기에서 따로 만든 종류가 하나로 합쳐진다. 대소문자를 구분한다
 - 근무 종류의 글자는 앱에서 3자, 이름은 12자까지 받는다 (서버는 16자·50자까지)

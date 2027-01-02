@@ -40,9 +40,6 @@ enum class ErrorCode(
     DATA_ACCESS_ERROR("데이터베이스 오류가 발생했습니다", HttpStatus.INTERNAL_SERVER_ERROR),
     DATA_INTEGRITY_VIOLATION("데이터 제약 조건 위반입니다", HttpStatus.CONFLICT),
 
-    // 병동
-    WARD_ALREADY_EXISTS("이미 있는 병동이에요. 새로 만드는 대신 들어가기를 요청해 주세요.", HttpStatus.CONFLICT),
-
     // 듀잇 플러스
     PLUS_LINKED_TO_OTHER("다른 듀잇 계정에서 쓰고 있는 구독이에요.", HttpStatus.CONFLICT),
     PLUS_STORE_UNAVAILABLE("스토어에 구독을 확인하지 못했어요. 잠시 뒤에 다시 시도해 주세요.", HttpStatus.SERVICE_UNAVAILABLE),

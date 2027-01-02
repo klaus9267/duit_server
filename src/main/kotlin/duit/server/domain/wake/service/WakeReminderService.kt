@@ -60,7 +60,7 @@ class WakeReminderService(
         val settings = wakeAlarmSettingsReader.read(listOf(userId))[userId] ?: WakeAlarmSettings()
         val duties = dutyReader.read(listOf(userId), date.minusDays(1), date)[userId].orEmpty()
         // 나이트 뒤의 알람은 나이트에 들어간 다음 날 울린다
-        val afterNight = duties[date.minusDays(1)]?.kind == DutyKind.NIGHT && settings.nightOn
+        val afterNight = duties[date.minusDays(1)]?.kind == DutyKind.NIGHT && settings.ringsAfterNight()
         return afterNight || duties[date]?.let { settings.ringsFor(it.kind) } == true
     }
 }

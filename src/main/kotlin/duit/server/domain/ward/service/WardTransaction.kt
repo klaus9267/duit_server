@@ -7,6 +7,7 @@ import duit.server.domain.ward.entity.WardMember
 import duit.server.domain.ward.entity.owner
 import duit.server.domain.ward.repository.WardMemberRepository
 import duit.server.domain.ward.repository.WardRepository
+import duit.server.domain.ward.repository.findMine
 import jakarta.persistence.EntityNotFoundException
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.security.access.AccessDeniedException
@@ -43,10 +44,10 @@ class WardTransaction(
         action(LockedWard(ward, members))
     }
 
-    /** 로그인한 사람이 들어가 있는 병동을 바꾼다 */
-    fun <T> runMine(action: (LockedWard, WardMember) -> T): T {
+    /** 로그인한 사람이 들어가 있는 병동을 바꾼다. @param myId 어느 병동인지 ([findMine]) */
+    fun <T> runMine(myId: Long?, action: (LockedWard, WardMember) -> T): T {
         val userId = securityUtil.getCurrentUserId()
-        val wardId = wardMemberRepository.findByUser(userId)?.ward?.id ?: throw noWard()
+        val wardId = wardMemberRepository.findMine(userId, myId)?.ward?.id ?: throw noWard()
         return run(wardId) { locked -> action(locked, locked.members.find { it.user.id == userId } ?: throw noWard()) }
     }
 

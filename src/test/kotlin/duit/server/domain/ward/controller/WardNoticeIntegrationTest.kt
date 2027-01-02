@@ -37,10 +37,10 @@ class WardNoticeIntegrationTest : CommittedIntegrationTestSupport() {
         ward.join(token, harin, "김하린").andExpect(status().isOk)
         call(DELETE, "/api/v1/ward/request", harin).andExpect(status().isNoContent)
         ward.join(token, harin, "김하린").andExpect(status().isOk)
-        ward.apply(createUser(), myName = "최유진").andExpect(status().isOk)
+        ward.join(token, createUser(), "최유진").andExpect(status().isOk)
 
         assertNotices(
-            yerin, AlarmType.WARD_JOIN_REQUEST, "/ward",
+            yerin, AlarmType.WARD_JOIN_REQUEST, linkOf(yerin),
             "김○린님이 들어오고 싶어 해요" to "72병동 · 근무표에 있는 이름이에요",
             "최○진님이 들어오고 싶어 해요" to "72병동 · 아는 사람인지 확인해 주세요",
         )
@@ -60,8 +60,8 @@ class WardNoticeIntegrationTest : CommittedIntegrationTestSupport() {
         call(DELETE, "/api/v1/ward/requests/${requestIds["임수아"]}", yerin).andExpect(status().isNoContent)
         listOf("김하린", "최유진").forEach { call(POST, "/api/v1/ward/requests/${requestIds[it]}/accept", yerin).andExpect(status().isOk) }
 
-        assertNotices(harin, AlarmType.WARD_JOINED, "/ward", "72병동에 들어왔어요" to "근무 2칸이 달력에 채워졌어요")
-        assertNotices(yujin, AlarmType.WARD_JOINED, "/ward", "72병동에 들어왔어요" to "이제 병동 사람들과 근무표를 함께 봐요")
+        assertNotices(harin, AlarmType.WARD_JOINED, linkOf(harin), "72병동에 들어왔어요" to "근무 2칸이 달력에 채워졌어요")
+        assertNotices(yujin, AlarmType.WARD_JOINED, linkOf(yujin), "72병동에 들어왔어요" to "이제 병동 사람들과 근무표를 함께 봐요")
         assertThat(messagesTo(sua)).isEmpty()
     }
 
@@ -78,11 +78,22 @@ class WardNoticeIntegrationTest : CommittedIntegrationTestSupport() {
         ward.upload(yerin, month, "강예린" to "D", "김하린" to "D E N", "임수아" to "D").andExpect(status().isOk)
         ward.upload(yerin, month, "강예린" to "E", "김하린" to "D N -", "임수아" to "E").andExpect(status().isOk)
 
-        val (link, uploaded, changed) = Triple("/ward/rosters/$month", "${month.monthValue}월 근무표가 올라왔어요", "${month.monthValue}월 근무표가 바뀌었어요")
-        assertNotices(harin, AlarmType.WARD_ROSTER, link, uploaded to "내 근무 3칸을 달력에 채웠어요", changed to "내 근무 2칸이 달라졌어요")
-        assertNotices(yujin, AlarmType.WARD_ROSTER, link, uploaded to "72병동 근무표를 확인해 보세요")
+        val (uploaded, changed) = "72병동 ${month.monthValue}월 근무표가".let { "$it 올라왔어요" to "$it 바뀌었어요" }
+        assertNotices(harin, AlarmType.WARD_ROSTER, linkOf(harin, "/rosters/$month"), uploaded to "내 근무 3칸을 달력에 채웠어요", changed to "내 근무 2칸이 달라졌어요")
+        assertNotices(yujin, AlarmType.WARD_ROSTER, linkOf(yujin, "/rosters/$month"), uploaded to "병동 사람들의 근무를 확인해 보세요")
         // 올린 사람과 새 근무표 알림을 끈 사람
         assertThat(messagesTo(yerin) + messagesTo(sua)).isEmpty()
+    }
+
+    @Test
+    fun `나가지 않고 병동을 맡겨도 맡은 사람에게 한 번 알린다`() {
+        val token = ward.open(yerin)
+        ward.join(token, harin, "김하린").andExpect(status().isOk)
+        val memberId = ward.mine(harin)["ward"]["me"]["memberId"].longValue()
+
+        repeat(2) { call(PUT, "/api/v1/ward/owner", yerin, mapOf("memberId" to memberId)).andExpect(status().isOk) }
+
+        assertNotices(harin, AlarmType.WARD_OWNER, linkOf(harin), "병동을 맡게 됐어요" to "72병동 · 들어올 사람을 확인하고 근무표를 맡길 수 있어요")
     }
 
     @Test
@@ -93,8 +104,10 @@ class WardNoticeIntegrationTest : CommittedIntegrationTestSupport() {
 
         call(POST, "/api/v1/ward/leave", yerin, mapOf("successorId" to successorId)).andExpect(status().isNoContent)
 
-        assertNotices(harin, AlarmType.WARD_OWNER, "/ward", "병동을 맡게 됐어요" to "72병동 · 들어올 사람을 확인하고 근무표를 맡길 수 있어요")
+        assertNotices(harin, AlarmType.WARD_OWNER, linkOf(harin), "병동을 맡게 됐어요" to "72병동 · 들어올 사람을 확인하고 근무표를 맡길 수 있어요")
     }
+
+    private fun linkOf(userId: Long, page: String = "") = "/ward$page?me=${ward.mine(userId)["ward"]["me"]["memberId"]}"
 
     /** [userId] 가 받은 알림이 [expected] (제목과 글) 뿐인지 본다. 커밋된 뒤에 따로 넣으므로 기다린다 */
     private fun assertNotices(userId: Long, type: AlarmType, link: String, vararg expected: Pair<String, String>) =

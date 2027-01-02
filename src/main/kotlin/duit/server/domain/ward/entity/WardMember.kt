@@ -7,11 +7,11 @@ import org.hibernate.annotations.OnDeleteAction
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** 병동에 들어온 사람. 앱은 사람을 회원 번호가 아니라 이 행의 [id] 로 가리킨다 */
+/** 병동에 들어온 사람. 앱은 사람을 회원 번호가 아니라 이 행의 [id] 로 가리키고, 내 병동 여럿도 거기서의 내 [id] 로 가른다 */
 @Entity
 @Table(
     name = "ward_members",
-    uniqueConstraints = [UniqueConstraint(name = "uk_ward_members_user", columnNames = ["user_id"])],
+    uniqueConstraints = [UniqueConstraint(name = "uk_ward_members_user_ward", columnNames = ["user_id", "ward_id"])],
     indexes = [Index(name = "idx_ward_members_ward", columnList = "ward_id")],
 )
 class WardMember(

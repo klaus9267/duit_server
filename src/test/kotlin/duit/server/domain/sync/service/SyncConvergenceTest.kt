@@ -116,7 +116,7 @@ class SyncConvergenceTest : CommittedIntegrationTestSupport() {
 
     /** 병동 근무표를 올려 [dates] 의 근무를 바꾼다. null 은 근무표에서 비어 있는 날이다 */
     private fun uploadRoster(userId: Long, typeIds: List<String?>) = syncLedger.edit(userId) { edit ->
-        rosterCalendar.follow(edit, MONTH, typeIds.map { typeId -> typeId?.let { RosterDuty(it, DefaultDutyTypes[it]!!) } })
+        rosterCalendar.follow(edit, MONTH, typeIds.map { typeId -> typeId?.let { RosterDuty(it, DefaultDutyTypes[it]!!, WARD_ID) } }, setOf(WARD_ID))
     }
 
     /** 폰에 있는 하루. [value] 가 null 이면 지운 날이다. [unsent] 는 고치고 아직 보내지 않은 칸이다 */
@@ -207,6 +207,7 @@ class SyncConvergenceTest : CommittedIntegrationTestSupport() {
     private companion object {
         const val HOUR = 60 * 60 * 1_000L
         const val START = 1_798_300_800_000L
+        const val WARD_ID = 1L
         val MONTH: YearMonth = YearMonth.of(2026, 12)
         val dates = (1..6).map { MONTH.atDay(it).toString() }
         val typeIds = listOf("D", "E", "N", "O", null)
