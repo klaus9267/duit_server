@@ -62,6 +62,7 @@ class MyWardController(
     @Operation(
         summary = "근무표에서 나를 다시 찾기",
         description = "근무표에 없는 이름이면 404, 이미 다른 사람이 들어온 이름이면 409, 잇따라 틀리면 429. " +
+            "`evenIfMissing` 이면 근무표에 없는 이름으로도 바꾼다. " +
             "찾으면 그 이름의 근무가 달력에 채워지고, 앞서 잘못 고른 이름으로 채운 근무는 빠진다",
     )
     @RequireAuth

@@ -278,7 +278,23 @@ class WardRosterIntegrationTest : CommittedIntegrationTestSupport() {
             rename(yujin, "없는사람").andExpect(status().isNotFound)
         }
 
-        private fun rename(userId: Long, name: String) = call(PUT, "/api/v1/ward/my-name", userId, mapOf("name" to name))
+        @Test
+        fun `근무표에 없는 이름으로도 고칠 수 있고, 다음 근무표에 그 이름이 있으면 이어진다`() {
+            val yujin = createUser("유진").also { ward.join(token, it, "최유짐").andExpect(status().isOk) }
+            rename(yujin, "최유진").andExpect(status().isNotFound)
+            assertThat(rename(yujin, "최유진", evenIfMissing = true).andExpect(status().isOk).json()["ward"]["me"]["name"].textValue()).isEqualTo("최유진")
+
+            ward.upload(yerin, month, "최유진" to "N").andExpect(status().isOk)
+            await().atMost(FILL).untilAsserted { assertThat(calendar(yujin)).isEqualTo(mapOf(1 to "N")) }
+
+            // 근무표에 있던 이름에서 없는 이름으로 바꾸면 그 이름의 근무는 빠진다
+            val me = rename(yujin, "최유나", evenIfMissing = true).andExpect(status().isOk).json()["ward"]["me"]
+            assertThat(me["inRoster"].booleanValue()).isFalse()
+            assertThat(calendar(yujin)).isEmpty()
+        }
+
+        private fun rename(userId: Long, name: String, evenIfMissing: Boolean = false) =
+            call(PUT, "/api/v1/ward/my-name", userId, mapOf("name" to name, "evenIfMissing" to evenIfMissing))
     }
 
     @Nested

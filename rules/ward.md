@@ -35,6 +35,7 @@
    - `ward` 가 null 이고 `request` 가 있으면 병동을 맡은 사람(`ownerName`)의 확인을 기다린다. 확인되면 알림이 온다
 
 - 근무표에 없는 이름으로도 들어갈 수 있다. 다음에 올라온 근무표에 그 이름이 있으면 이어진다. 이름을 잘못 적었으면 `PUT /ward/my-name` 으로 다시 찾는다. 잘못 고른 이름으로 채운 근무는 달력에서 빠진다
+- `PUT /ward/my-name` 은 근무표에 없는 이름이면 404 다. 앱은 없는 이름이라고 알려 주고, 그래도 바꾸겠다고 하거나 아직 근무표가 없는 병동이면 `evenIfMissing: true` 로 보낸다
 - 코드나 이름을 다섯 번 틀리면 10분 동안 429 (`TOO_MANY_ATTEMPTS`, `Retry-After`) 다
 - 웹 `/w/{token}` 은 듀잇이 있으면 앱이 열고, 없으면 1번과 같은 것을 보여 주고 설치로 잇는다. `noindex` 와 `Referrer-Policy: no-referrer` 를 붙인다. 설치한 앱은 이어받은 token 으로 1번부터 한다
 

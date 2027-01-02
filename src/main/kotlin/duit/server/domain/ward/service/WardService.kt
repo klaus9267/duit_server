@@ -52,18 +52,24 @@ class WardService(
 
     /**
      * 근무표에서 나를 다시 찾는다. 이름을 잘못 골랐거나, 근무표보다 먼저 들어와 이름이 달랐을 때 쓴다.
-     * 앞서 잘못 고른 이름으로 채운 근무는 달력에서 빠진다
+     * 앞서 잘못 고른 이름으로 채운 근무는 달력에서 빠진다.
+     * [WardNameRequest.evenIfMissing] 이면 근무표에 없는 이름으로도 바꾸고, 다음에 올라온 근무표에 그 이름이 있으면 이어진다
      */
     fun updateName(request: WardNameRequest, clientIp: String, now: LocalDateTime = LocalDateTime.now()): MyWardResponse {
         val userId = securityUtil.getCurrentUserId()
         val wardId = wardMemberRepository.findByUser(userId)?.ward?.id ?: throw WardTransaction.noWard()
         val name = WardNames.tidy(request.name)
-        codeAttemptLimiter.attempt(userId, clientIp) { wardPeople.find(wardId, name) } ?: throw noSuchName()
+        val found = codeAttemptLimiter.attempt(userId, clientIp) { wardPeople.find(wardId, name) }
+        if (found == null && !request.evenIfMissing) throw noSuchName()
 
         wardTransaction.runMine { locked, me ->
-            val person = wardPeople.find(locked.ward.id!!, name) ?: throw noSuchName()
+            val person = wardPeople.find(locked.ward.id!!, name)
             me.name = name
-            wardPeople.link(me, person, now)
+            when {
+                person != null -> wardPeople.link(me, person, now)
+                request.evenIfMissing -> wardPeople.unlink(me, now)
+                else -> throw noSuchName()
+            }
         }
         wardRosterFiller.fill(userId)
         return myWardReader.read(userId, now)

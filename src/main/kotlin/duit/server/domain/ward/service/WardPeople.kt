@@ -2,6 +2,7 @@ package duit.server.domain.ward.service
 
 import duit.server.domain.ward.entity.WardMember
 import duit.server.domain.ward.entity.WardPerson
+import duit.server.domain.ward.entity.WardRosterRow
 import duit.server.domain.ward.repository.WardPersonRepository
 import duit.server.domain.ward.repository.WardRosterRowRepository
 import org.springframework.stereotype.Component
@@ -40,16 +41,15 @@ class WardPeople(
         if (person.member?.id == member.id) return rows.sumOf { it.dutyCount }
 
         check(person.member == null) { "근무표의 그 이름으로 이미 들어온 사람이 있습니다" }
-        val previousRows = wardPersonRepository.findByMember(member.id!!)?.let { previous ->
-            // 한 회원은 근무표의 한 사람이라 앞서 이어 둔 것을 먼저 푼다
-            previous.member = null
-            wardPersonRepository.flush()
-            wardRosterRowRepository.findAllByPerson(previous.id!!)
-        }.orEmpty()
+        // 한 회원은 근무표의 한 사람이라 앞서 이어 둔 것을 먼저 푼다
+        val previousRows = release(member)
         person.member = member
-        wardRosterFiller.request(listOf(member.user.id!!), (rows + previousRows).mapTo(TreeSet()) { it.roster.monthStart }, now)
+        refill(member, rows + previousRows, now)
         return rows.sumOf { it.dutyCount }
     }
+
+    /** [member] 를 근무표의 이름에서 푼다. 그 이름으로 채운 근무는 달력에서 빠진다 */
+    fun unlink(member: WardMember, now: LocalDateTime) = refill(member, release(member), now)
 
     /** 이름마다 근무표의 사람을 찾고, 처음 보는 이름이면 만든다. 근무표보다 먼저 들어온 회원도 이름이 같으면 잇는다 */
     fun resolve(locked: LockedWard, names: List<String>): List<WardPerson> {
@@ -65,4 +65,15 @@ class WardPeople(
         people.filter { it.member == null }.forEach { it.member = unlinked[it.nameHash] }
         return people
     }
+
+    /** @return 풀린 사람의 근무표 줄 */
+    private fun release(member: WardMember): List<WardRosterRow> {
+        val person = wardPersonRepository.findByMember(member.id!!) ?: return emptyList()
+        person.member = null
+        wardPersonRepository.flush()
+        return wardRosterRowRepository.findAllByPerson(person.id!!)
+    }
+
+    private fun refill(member: WardMember, rows: List<WardRosterRow>, now: LocalDateTime) =
+        wardRosterFiller.request(listOf(member.user.id!!), rows.mapTo(TreeSet()) { it.roster.monthStart }, now)
 }

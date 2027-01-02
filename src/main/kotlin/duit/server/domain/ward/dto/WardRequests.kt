@@ -52,6 +52,9 @@ data class WardNameRequest(
     @field:Size(max = WardPerson.NAME_LENGTH, message = "이름이 너무 깁니다")
     @field:Schema(description = "근무표에 적힌 내 이름", example = NAME_EXAMPLE)
     val name: String,
+
+    @field:Schema(description = "근무표에 없는 이름이어도 바꾸기. `PUT /ward/my-name` 에서만 본다")
+    val evenIfMissing: Boolean = false,
 )
 
 data class WardCodeRequest(
