@@ -1,8 +1,10 @@
 package duit.server.domain.ward.repository
 
+import duit.server.domain.ward.dto.AdminWardResponse
 import duit.server.domain.ward.entity.Ward
 import duit.server.domain.ward.entity.WardInvite
 import jakarta.persistence.LockModeType
+import org.springframework.data.domain.Limit
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
@@ -20,6 +22,14 @@ interface WardRepository : JpaRepository<Ward, Long> {
 
     @Query("SELECT w FROM Ward w WHERE w.invite.token = :token")
     fun findByInviteToken(@Param("token") token: String): Ward?
+
+    /** 병원이나 병동 이름에 [keyword] 가 들어간 병동 (운영자가 찾을 때) */
+    @Query(
+        "SELECT new duit.server.domain.ward.dto.AdminWardResponse(" +
+            "w.id, w.hospital, w.name, (SELECT COUNT(m) FROM WardMember m WHERE m.ward = w), w.createdAt) " +
+            "FROM Ward w WHERE LOCATE(:keyword, w.hospital) > 0 OR LOCATE(:keyword, w.name) > 0 ORDER BY w.hospital, w.name, w.id"
+    )
+    fun search(@Param("keyword") keyword: String, limit: Limit): List<AdminWardResponse>
 
     /** 들어온 사람이 모두 탈퇴한 병동 */
     @Query("SELECT w.id FROM Ward w WHERE NOT EXISTS (SELECT 1 FROM WardMember m WHERE m.ward = w)")

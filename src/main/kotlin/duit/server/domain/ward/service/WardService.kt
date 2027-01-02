@@ -14,7 +14,6 @@ import duit.server.domain.ward.entity.WardMember
 import duit.server.domain.ward.entity.WardRules
 import duit.server.domain.ward.repository.WardJoinRequestRepository
 import duit.server.domain.ward.repository.WardMemberRepository
-import duit.server.domain.ward.repository.WardPersonRepository
 import duit.server.domain.ward.repository.WardRepository
 import jakarta.persistence.EntityNotFoundException
 import org.springframework.stereotype.Service
@@ -25,7 +24,6 @@ import java.time.LocalDateTime
 class WardService(
     private val wardRepository: WardRepository,
     private val wardMemberRepository: WardMemberRepository,
-    private val wardPersonRepository: WardPersonRepository,
     private val wardJoinRequestRepository: WardJoinRequestRepository,
     private val userRepository: UserRepository,
     private val wardPeople: WardPeople,
@@ -104,7 +102,7 @@ class WardService(
         val member = locked.members.find { it.id == memberId } ?: return@runMine
 
         // 이 사람의 줄을 남기려면 회원을 지우기 전에 먼저 푼다
-        wardPersonRepository.findByMember(memberId)?.member = null
+        wardPeople.release(member)
         val userId = member.user.id!!
         val request = wardJoinRequestRepository.findAllByUser(userId).find { it.ward.id == locked.ward.id }
             ?: wardJoinRequestRepository.save(

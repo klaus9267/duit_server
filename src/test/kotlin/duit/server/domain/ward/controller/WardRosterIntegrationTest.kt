@@ -298,6 +298,75 @@ class WardRosterIntegrationTest : CommittedIntegrationTestSupport() {
     }
 
     @Nested
+    @DisplayName("들어오지 않은 사람이 왜 쉬는지")
+    inner class Reasons {
+
+        private val types = listOf(
+            mapOf("id" to "yerinSick", "letter" to "입", "name" to "입원", "kind" to "LEAVE"),
+            mapOf("id" to "yerinOff", "letter" to "진", "name" to "진료 오프", "kind" to "OFF"),
+            mapOf("id" to "yerinHalf", "letter" to "½", "name" to "반반차", "kind" to "LEAVE", "leaveQuarters" to 1),
+        )
+
+        @Test
+        fun `오프인지 휴가인지만 저장하고, 들어온 사람의 것은 그대로 저장한다`() {
+            joinHarin()
+            val duties = "D sk V sl yerinSick yerinOff em hf yerinHalf - O"
+
+            ward.upload(yerin, month, "임수아" to duties, "김하린" to duties, types = types).andExpect(status().isOk)
+
+            assertThat(stored("임○아")).isEqualTo("D ~leave ~leave ~leave ~leave O em hf yerinHalf - O")
+            assertThat(stored("김○린")).isEqualTo(duties)
+            val seen = ward.roster(yerin, month)
+            assertThat(duties(seen, "임○아")).isEqualTo(mapOf("DAY" to listOf(1), "LEAVE" to listOf(2, 3, 4, 5, 8, 9), "OFF" to listOf(6, 7, 11)))
+        }
+
+        @Test
+        fun `나중에 들어오면 달력에 휴가로 채워지고, 그 뒤에 올라온 근무표부터 무슨 휴가인지 채워진다`() {
+            ward.upload(yerin, month, "김하린" to "D sk sk").andExpect(status().isOk)
+            ward.upload(yerin, month.plusMonths(1), "김하린" to "sl").andExpect(status().isOk)
+
+            joinHarin()
+
+            val leave = calendar(harin).getValue(2)
+            assertThat(calendar(harin)).isEqualTo(mapOf(1 to "D", 2 to leave, 3 to leave))
+            assertThat(calendar(harin, month.plusMonths(1))).isEqualTo(mapOf(1 to leave))
+            val added = transactionTemplate.execute { dutyTypeRepository.findAllByUserId(harin) }!!.single()
+            assertThat(added.key).isEqualTo(leave).matches("[A-Za-z0-9]{1,16}")
+            assertThat(listOf(added.detail.letter, added.detail.name, added.detail.leaveQuarters)).containsExactly("휴", "휴가", 0)
+
+            ward.upload(harin, month, "김하린" to "D sk sk").andExpect(status().isOk)
+            assertThat(calendar(harin)).isEqualTo(mapOf(1 to "D", 2 to "sk", 3 to "sk"))
+        }
+
+        @Test
+        fun `내보내거나 이름을 바꿔 풀린 사람의 줄에서도 지운다`() {
+            joinHarin()
+            ward.upload(yerin, month, "김하린" to "D sk", "최유진" to "E").andExpect(status().isOk)
+            val memberId = ward.mine(harin)["ward"]["me"]["memberId"]
+
+            call(DELETE, "/api/v1/ward/members/$memberId", yerin).andExpect(status().isNoContent)
+
+            assertThat(stored("김○린")).isEqualTo("D ~leave")
+            assertThat(calendar(harin)).isEqualTo(mapOf(1 to "D", 2 to "sk"))
+
+            val yujin = createUser("유진").also { ward.join(token, it, "최유진").andExpect(status().isOk) }
+            ward.upload(yujin, month, "최유진" to "sk", "강예린" to "D").andExpect(status().isOk)
+            call(PUT, "/api/v1/ward/my-name", yujin, mapOf("name" to "최유나", "evenIfMissing" to true)).andExpect(status().isOk)
+            assertThat(stored("최○진")).isEqualTo("~leave")
+        }
+
+        /** 그 달에 저장된 한 사람의 줄을 [WardClient.upload] 와 같은 모양으로 읽는다 */
+        private fun stored(maskedName: String): String = transactionTemplate.execute {
+            entityManager.createNativeQuery(
+                "SELECT r.duties FROM ward_roster_rows r JOIN ward_people p ON p.id = r.person_id " +
+                    "JOIN ward_rosters ro ON ro.id = r.roster_id JOIN wards w ON w.id = p.ward_id " +
+                    "WHERE w.hospital = :hospital AND p.masked_name = :maskedName AND ro.month_start = :monthStart"
+            ).setParameter("hospital", ward.hospital).setParameter("maskedName", maskedName).setParameter("monthStart", month.atDay(1))
+                .singleResult as String
+        }!!.split(',').joinToString(" ") { it.ifEmpty { "-" } }
+    }
+
+    @Nested
     @DisplayName("언제부터 보일지")
     inner class Visibility {
 

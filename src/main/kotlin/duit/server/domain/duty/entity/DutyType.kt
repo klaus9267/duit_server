@@ -38,8 +38,10 @@ class DutyType(
         const val ID_LENGTH = 16
         private val ID_FORMAT = Regex("[A-Za-z0-9]{1,$ID_LENGTH}")
 
+        fun isValidId(typeId: String): Boolean = ID_FORMAT.matches(typeId)
+
         fun requireValidId(typeId: String) =
-            require(ID_FORMAT.matches(typeId)) { "근무 종류 ID 는 영문·숫자 1~${ID_LENGTH}자여야 합니다" }
+            require(isValidId(typeId)) { "근무 종류 ID 는 영문·숫자 1~${ID_LENGTH}자여야 합니다" }
     }
 }
 

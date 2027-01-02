@@ -58,7 +58,7 @@ class RosterCalendar(
 
         private fun add(duty: RosterDuty): String? {
             if (rows.size >= DutyTypeStore.MAX_TYPES) return null
-            val typeId = duty.typeId.takeIf { it !in rows && DefaultDutyTypes[it] == null } ?: RandomTokens.code(NEW_ID_LENGTH, ID_ALPHABET)
+            val typeId = duty.typeId.takeIf { DutyType.isValidId(it) && it !in rows && DefaultDutyTypes[it] == null } ?: RandomTokens.code(NEW_ID_LENGTH, ID_ALPHABET)
             val detail = duty.detail.copy(sortOrder = (rows.values.maxOfOrNull { it.detail.sortOrder } ?: 0) + 1)
             rows[typeId] = dutyTypeRepository.save(DutyType(DutyTypeId(edit.user.id!!, typeId), edit.user, detail)).also(edit::mark)
             return typeId
@@ -74,5 +74,5 @@ class RosterCalendar(
     }
 }
 
-/** 병동 근무표에 적힌 하루의 근무. [typeId] 는 근무표를 올린 사람이 쓰는 종류의 ID 다 */
+/** 병동 근무표에 적힌 하루의 근무. [typeId] 는 근무표를 올린 사람이 쓰는 종류의 ID 이거나, 무슨 휴가인지 지운 휴가를 뜻하는 값이다 */
 data class RosterDuty(val typeId: String, val detail: DutyTypeDetail)

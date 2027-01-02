@@ -1,12 +1,15 @@
 package duit.server.domain.ward.service
 
 import duit.server.domain.ward.entity.WardMember
+import duit.server.domain.ward.entity.WardOptOut
 import duit.server.domain.ward.entity.WardPerson
 import duit.server.domain.ward.entity.WardRosterRow
+import duit.server.domain.ward.repository.WardOptOutRepository
 import duit.server.domain.ward.repository.WardPersonRepository
 import duit.server.domain.ward.repository.WardRosterRowRepository
 import org.springframework.stereotype.Component
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.util.TreeSet
 
 /** 근무표에 적힌 사람과 들어온 회원을 이름으로 잇는다. 바꾸는 일은 [WardTransaction] 안에서만 부른다 */
@@ -14,6 +17,7 @@ import java.util.TreeSet
 class WardPeople(
     private val wardPersonRepository: WardPersonRepository,
     private val wardRosterRowRepository: WardRosterRowRepository,
+    private val wardOptOutRepository: WardOptOutRepository,
     private val wardRosterFiller: WardRosterFiller,
     private val wardNames: WardNames,
 ) {
@@ -66,12 +70,45 @@ class WardPeople(
         return people
     }
 
-    /** @return 풀린 사람의 근무표 줄 */
-    private fun release(member: WardMember): List<WardRosterRow> {
+    /** [names] 가운데 근무표에서 빼 달라고 한 이름. 그 이름으로 들어온 회원이 있으면 스스로 들어온 것이라 빼지 않는다 */
+    fun optedOut(locked: LockedWard, names: List<String>): Set<String> {
+        val wardId = locked.ward.id!!
+        val hashes = wardOptOutRepository.findNameHashes(wardId)
+        if (hashes.isEmpty()) return emptySet()
+        val joined = locked.members.mapTo(HashSet()) { wardNames.hash(wardId, it.name) }
+        return names.filterTo(HashSet()) { name -> wardNames.hash(wardId, name).let { it in hashes && it !in joined } }
+    }
+
+    /** 근무표에서 [name] 을 빼고 앞으로도 저장하지 않는다. @return 줄을 지운 달 */
+    fun optOut(locked: LockedWard, name: String, now: LocalDateTime): List<YearMonth> {
+        val wardId = locked.ward.id!!
+        val nameHash = wardNames.hash(wardId, name)
+        check(locked.members.none { wardNames.hash(wardId, it.name) == nameHash }) { "그 이름으로 들어온 회원이 있습니다. 앱에서 병동을 나가면 근무표에서 빠집니다" }
+
+        if (nameHash !in wardOptOutRepository.findNameHashes(wardId)) {
+            wardOptOutRepository.save(WardOptOut(ward = locked.ward, nameHash = nameHash, createdAt = now))
+        }
+        val person = find(wardId, name) ?: return emptyList()
+        val months = wardRosterRowRepository.findAllByPerson(person.id!!).map { YearMonth.from(it.roster.monthStart) }
+        wardPersonRepository.deleteAllByIdInBatch(listOf(person.id))
+        return months
+    }
+
+    /** 잘못 뺀 것을 되돌린다. 지운 줄은 근무표를 다시 올려야 생긴다 */
+    fun cancelOptOut(locked: LockedWard, name: String) {
+        val wardId = locked.ward.id!!
+        wardOptOutRepository.deleteByName(wardId, wardNames.hash(wardId, name))
+    }
+
+    /** [member] 가 떠난 자리를 들어오지 않은 사람의 줄로 되돌린다. @return 풀린 사람의 근무표 줄 */
+    fun release(member: WardMember): List<WardRosterRow> {
         val person = wardPersonRepository.findByMember(member.id!!) ?: return emptyList()
+        val rows = wardRosterRowRepository.findAllByPerson(person.id!!)
         person.member = null
+        rows.forEach(WardRosterRow::forgetReasons)
         wardPersonRepository.flush()
-        return wardRosterRowRepository.findAllByPerson(person.id!!)
+        if (person.nameHash in wardOptOutRepository.findNameHashes(person.ward.id!!)) wardPersonRepository.deleteAllByIdInBatch(listOf(person.id))
+        return rows
     }
 
     private fun refill(member: WardMember, rows: List<WardRosterRow>, now: LocalDateTime) =

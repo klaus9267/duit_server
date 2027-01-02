@@ -69,6 +69,7 @@ api/v{version}/{resource}
 | PlusController | `api/v1/plus` | v1 | 3 | `plans` 만 공개 |
 | StoreNotificationController | `api/v1/webhooks/app-store`, `/google-play` | v1 | 2 | 없음 (공개, 앱은 부르지 않는다) |
 | AdminPlusController | `api/v1/admin/plus` | v1 | 3 | 관리자 전용 |
+| AdminWardController | `api/v1/admin/wards` | v1 | 2 | 관리자 전용 |
 | WakeAlarmController | `api/v1/wake/alarms`, `/awake` | v1 | 3 | 전부 |
 | WakeHelperController | `api/v1/wake/helper`, `/requests` | v1 | 6 | 전부 |
 | WakeMateController | `api/v1/wake/mates` | v1 | 2 | 전부 |

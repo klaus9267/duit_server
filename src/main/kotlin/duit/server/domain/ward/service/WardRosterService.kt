@@ -77,8 +77,11 @@ class WardRosterService(
         } ?: wardRosterRepository.save(WardRoster(null, locked.ward, monthStart, types, me.user, now))
         // 근무표에 적힌 순서로 보여 주려고 줄을 모두 새로 넣는다
         if (previousRows.isNotEmpty()) wardRosterRowRepository.deleteAllByIdInBatch(previousRows.map { it.id!! })
-        val people = wardPeople.resolve(locked, request.rows.map { WardNames.tidy(it.name) })
-        val rows = wardRosterRowRepository.saveAll(people.zip(request.rows) { person, row -> WardRosterRow(null, roster, person, row.duties) })
+        val named = request.rows.map { WardNames.tidy(it.name) to it.duties }
+        val optedOut = wardPeople.optedOut(locked, named.map { it.first })
+        val kept = named.filter { (name) -> name !in optedOut }
+        val people = wardPeople.resolve(locked, kept.map { it.first })
+        val rows = wardRosterRowRepository.saveAll(people.zip(kept) { person, (_, duties) -> WardRosterRow(null, roster, person, duties) })
 
         val shifts = shiftsByUser(roster, rows)
         // 새 근무표에서 빠진 사람은 전 근무표를 따르던 날을 비운다
