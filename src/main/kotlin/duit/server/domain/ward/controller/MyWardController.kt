@@ -8,6 +8,7 @@ import duit.server.domain.ward.dto.WardInviteResponse
 import duit.server.domain.ward.dto.WardLeaveRequest
 import duit.server.domain.ward.dto.WardMembershipRequest
 import duit.server.domain.ward.dto.WardNameRequest
+import duit.server.domain.ward.dto.WardOwnerRequest
 import duit.server.domain.ward.dto.WardRulesRequest
 import duit.server.domain.ward.dto.WardUploaderRequest
 import duit.server.domain.ward.service.WardColleagueService
@@ -69,6 +70,15 @@ class MyWardController(
     @ResponseStatus(HttpStatus.OK)
     fun updateMyName(@Valid @RequestBody request: WardNameRequest, httpRequest: HttpServletRequest): MyWardResponse =
         wardService.updateName(request, clientIpResolver.resolve(httpRequest))
+
+    @PutMapping("/owner")
+    @Operation(
+        summary = "나가지 않고 병동 맡기기",
+        description = "병동을 맡은 사람만 한다. 맡긴 사람은 병동에 남고, 맡은 사람에게 알림이 간다. 응답을 받지 못했으면 다시 보내도 된다",
+    )
+    @RequireAuth
+    @ResponseStatus(HttpStatus.OK)
+    fun updateOwner(@Valid @RequestBody request: WardOwnerRequest): MyWardResponse = wardService.updateOwner(request)
 
     @PostMapping("/leave")
     @Operation(

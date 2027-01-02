@@ -86,6 +86,17 @@ class WardNoticeIntegrationTest : CommittedIntegrationTestSupport() {
     }
 
     @Test
+    fun `나가지 않고 병동을 맡겨도 맡은 사람에게 한 번 알린다`() {
+        val token = ward.open(yerin)
+        ward.join(token, harin, "김하린").andExpect(status().isOk)
+        val memberId = ward.mine(harin)["ward"]["me"]["memberId"].longValue()
+
+        repeat(2) { call(PUT, "/api/v1/ward/owner", yerin, mapOf("memberId" to memberId)).andExpect(status().isOk) }
+
+        assertNotices(harin, AlarmType.WARD_OWNER, "/ward", "병동을 맡게 됐어요" to "72병동 · 들어올 사람을 확인하고 근무표를 맡길 수 있어요")
+    }
+
+    @Test
     fun `병동을 맡기고 나가면 맡은 사람에게 알린다`() {
         val token = ward.open(yerin)
         ward.join(token, harin, "김하린").andExpect(status().isOk)

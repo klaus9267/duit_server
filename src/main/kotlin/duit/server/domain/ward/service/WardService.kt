@@ -7,6 +7,7 @@ import duit.server.domain.ward.dto.MyWardResponse
 import duit.server.domain.ward.dto.WardLeaveRequest
 import duit.server.domain.ward.dto.WardMembershipRequest
 import duit.server.domain.ward.dto.WardNameRequest
+import duit.server.domain.ward.dto.WardOwnerRequest
 import duit.server.domain.ward.dto.WardRulesRequest
 import duit.server.domain.ward.dto.WardUploaderRequest
 import duit.server.domain.ward.entity.WardJoinRequest
@@ -79,6 +80,14 @@ class WardService(
     fun updateUploader(memberId: Long, request: WardUploaderRequest): MyWardResponse = change { locked, me ->
         locked.requireOwner(me)
         locked.member(memberId).uploader = request.uploader
+    }
+
+    /** 나가지 않고 병동을 맡긴다. 나는 병동에 남고, 되찾으려면 새로 맡은 사람이 다시 맡겨야 한다. 이미 그 사람이 맡고 있으면 그대로 끝낸다 */
+    fun updateOwner(request: WardOwnerRequest): MyWardResponse = change { locked, me ->
+        if (locked.owner.id == request.memberId && me !== locked.owner) return@change
+        locked.requireOwner(me)
+        handOver(locked, me, request.memberId)
+        me.owner = false
     }
 
     /**

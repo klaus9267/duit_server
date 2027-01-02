@@ -85,6 +85,11 @@ data class WardUploaderRequest(
     val uploader: Boolean,
 )
 
+data class WardOwnerRequest(
+    @field:Schema(description = "병동을 맡길 사람의 번호", example = "13")
+    val memberId: Long,
+)
+
 data class WardLeaveRequest(
     @field:Schema(description = "내가 병동을 맡고 있고 다른 사람이 있으면, 이어서 맡을 사람의 번호", example = "13", nullable = true)
     val successorId: Long? = null,
