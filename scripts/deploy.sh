@@ -35,7 +35,9 @@ save_failure_artifacts() {
   mkdir -p "$LOG_DIR"
 
   docker logs --timestamps "duit-server-$TARGET_ENV" > "$log_file" 2>&1 || true
-  docker inspect "duit-server-$TARGET_ENV" > "$inspect_file" 2>&1 || true
+  # 통째로 남기면 환경 변수의 비밀번호와 키가 파일로 쌓인다
+  docker inspect --format '{"State":{{json .State}},"Image":{{json .Image}},"HostConfig":{{json .HostConfig}},"Mounts":{{json .Mounts}},"NetworkSettings":{{json .NetworkSettings}}}' \
+    "duit-server-$TARGET_ENV" > "$inspect_file" 2>&1 || true
   docker compose --profile "$TARGET_ENV" ps > "$compose_state_file" 2>&1 || true
 
   echo "배포 실패 사유: $reason"
