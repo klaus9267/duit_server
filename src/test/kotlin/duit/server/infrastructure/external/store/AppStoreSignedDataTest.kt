@@ -28,6 +28,12 @@ class AppStoreSignedDataTest {
         assertRefused(FakeAppStore().sign(claims))
     }
 
+    /** 17.0.3 전의 자바는 이 서명을 맞다고 한다 (CVE-2022-21449). 그런 자바로 서버를 돌리면 누구나 App Store 인 척할 수 있다 */
+    @Test
+    fun `루트의 서명을 0으로 채워 지어낸 인증서는 믿지 않는다`() {
+        assertRefused(FakeAppStore(forgedRootSignature = TestCertificates.BLANK_SIGNATURE).sign(claims))
+    }
+
     @Test
     fun `같은 루트에서 나왔어도 App Store 의 인증서가 아니면 믿지 않는다`() {
         val developer = FakeAppStore(leafMarker = FakeAppStore.OTHER_MARKER)

@@ -245,9 +245,10 @@ class AssistantCompactor(
             jsonMode = true,
             purpose = LlmPurpose.COMPACTION,
         )
+        val meter = ModelCallMeter(tokenEstimator.estimateMessages(request.messages), usageService, tokenEstimator)
         return try {
-            val completion = llmClient.complete(request)
-            val usage = usageService.usageOf(completion.usage)
+            val completion = llmClient.complete(request, meter)
+            val usage = meter.completed(completion.usage)
             val parsed = parse(completion.message.content)
             if (parsed == null) {
                 log.warn("AI 비서 압축 응답을 읽지 못했습니다: user={}", userId)
@@ -258,7 +259,7 @@ class AssistantCompactor(
         } catch (e: LlmException) {
             log.warn("AI 비서 압축 모델 호출 실패({}): user={}", e.kind, userId)
             if (e.kind.blocksProvider) usageService.blockProvider(e.kind, e.retryAfter)
-            Outcome(fallbackSummary(previous, transcript), emptyList(), TurnUsage.ZERO, usedModel = false)
+            Outcome(fallbackSummary(previous, transcript), emptyList(), meter.failed(e), usedModel = false)
         }
     }
 

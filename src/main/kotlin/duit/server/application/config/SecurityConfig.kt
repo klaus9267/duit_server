@@ -1,11 +1,13 @@
 package duit.server.application.config
 
+import duit.server.application.security.ClientIpResolver
 import duit.server.application.security.JwtAuthenticationEntryPoint
-import jakarta.servlet.DispatcherType
 import duit.server.application.security.JwtAuthenticationFilter
+import jakarta.servlet.DispatcherType
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
+import org.springframework.security.authorization.AuthorizationDecision
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
@@ -25,7 +27,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 @EnableWebSecurity
 class SecurityConfig(
     private val jwtAuthenticationFilter: JwtAuthenticationFilter,
-    private val jwtAuthenticationEntryPoint: JwtAuthenticationEntryPoint
+    private val jwtAuthenticationEntryPoint: JwtAuthenticationEntryPoint,
+    private val clientIpResolver: ClientIpResolver,
 ) {
 
     @Bean
@@ -58,18 +61,18 @@ class SecurityConfig(
                         "/v3/api-docs/**",
                         "/swagger-resources/**",
                         "/actuator/health/**",
-                        "/actuator/prometheus",
                         "/api/v1/users/check-nickname",
                         "/api/v1/webhooks/**",
                         "/api/v1/dummy/**",
                         "/api/v2/events/count",
-                        "/api/v1/events/migrate-status",
-                        "/api/v1/scheduler/**",
                         "/api/v1/views/**",
                         // 캘린더 앱에 따라 받아 가기 전에 HEAD 로 먼저 확인한다
                         "/api/v1/calendar-feed/{token}/duit.ics",
                         "/uploads/**",
                     ).permitAll()
+                    // 지표는 모니터링이 도커 내부망에서 바로 가져간다. 프록시를 거쳐 들어온(인터넷) 요청에는 주지 않는다
+                    .requestMatchers("/actuator/prometheus")
+                    .access { _, context -> AuthorizationDecision(clientIpResolver.isFromInside(context.request)) }
                     .requestMatchers(
                         HttpMethod.POST,
                         "/api/v1/auth/social",
@@ -79,7 +82,6 @@ class SecurityConfig(
                         "/api/v1/events",
                         "/api/v1/admin/auth/login",
                         "/api/v1/admin/auth/login/verify",
-                        "/api/v1/alarms/test",
                         "/api/v1/friend-links/open/{token}/days-off",
                         "/api/v1/wards/find",
                     ).permitAll()
@@ -153,7 +155,6 @@ class SecurityConfig(
             "https://dutyit.private-apps.tossmini.com",
             "https://dutyit.web.tossmini.com",
             "https://dutyit.private-web.tossmini.com",
-            "https://*.ba3a06dea2.us-east-1-01.gitpot.dev"
         )
         configuration.allowedMethods = listOf("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
         configuration.allowedHeaders = listOf("*")

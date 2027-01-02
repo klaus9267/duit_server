@@ -9,7 +9,7 @@ data class EventPaginationParam(
     @field:Schema(description = "페이지 번호", defaultValue = "0")
     override val page: Int = 0,
 
-    @field:Schema(description = "페이지 크기", defaultValue = "10")
+    @field:Schema(description = "페이지 크기 (1~100)", defaultValue = "10")
     override val size: Int = 10,
 
     @field:Schema(description = "정렬 순서", defaultValue = "DESC")

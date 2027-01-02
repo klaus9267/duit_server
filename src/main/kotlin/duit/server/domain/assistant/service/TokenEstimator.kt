@@ -9,7 +9,8 @@ import kotlin.math.ceil
 
 /**
  * 토큰 수 어림. 공급자 토크나이저를 서버에 두지 않으므로 글자 종류별로 넉넉하게 세고,
- * 실제 응답의 prompt_tokens 로 보정 계수를 맞춰 간다 ([calibrate]). 컨텍스트 상한 판단에만 쓰고 비용 계산에는 쓰지 않는다.
+ * 실제 응답의 prompt_tokens 로 보정 계수를 맞춰 간다 ([calibrate]). 컨텍스트 상한 판단에 쓴다.
+ * 비용은 게이트웨이가 사용량을 알려 주지 않은 호출에만 이것으로 어림한다.
  */
 @Component
 class TokenEstimator(private val objectMapper: ObjectMapper) {

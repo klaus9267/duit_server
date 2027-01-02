@@ -4,8 +4,10 @@ import duit.server.application.security.SecurityUtil
 import duit.server.domain.bookmark.service.BookmarkedEventIdsCache
 import duit.server.domain.common.dto.pagination.PageInfo
 import duit.server.domain.common.dto.pagination.PageResponse
+import duit.server.domain.common.extensions.ellipsize
 import duit.server.domain.common.extensions.executeRetryingDeadlock
 import duit.server.domain.common.extensions.findByIdOrThrow
+import duit.server.domain.common.extensions.tidied
 import duit.server.domain.device.service.LoginDeviceService
 import duit.server.domain.job.repository.CompanyBookmarkRepository
 import duit.server.domain.job.repository.JobBookmarkRepository
@@ -40,10 +42,11 @@ class UserService(
     private val transactionTemplate: TransactionTemplate,
 ) {
 
+    /** [name] 은 소셜 계정의 이름이다. 가입하는 사람이 길이 제한 없이 정할 수 있고 친구와 병동 사람에게 보이므로, 직접 정하는 닉네임만큼만 받는다 */
     @Transactional
     fun createUser(providerType: ProviderType, uid: String, name: String?): User {
         val newUser = User(
-            nickname = generateNickname(name ?: anonymousName()),
+            nickname = generateNickname(name?.tidied()?.ellipsize(User.MAX_NICKNAME_LENGTH)?.ifEmpty { null } ?: anonymousName()),
             providerType = providerType,
             providerId = uid
         )
@@ -103,11 +106,16 @@ class UserService(
         val currentUserId = securityUtil.getCurrentUserId()
         val user = findUserById(currentUserId)
 
-        if (user.nickname != request.nickname && userRepository.existsByNickname(request.nickname)) {
-            throw IllegalArgumentException("이미 사용 중인 닉네임입니다: ${request.nickname}")
+        // 몰래 고쳐 저장하면 앱이 보낸 닉네임과 달라 실패로 본다. 그래서 고치지 않고 거절한다
+        val nickname = request.nickname.tidied()
+        require(nickname == request.nickname.trim()) { "닉네임에 보이지 않는 글자나 이어진 공백은 쓸 수 없습니다" }
+        require(nickname.length >= 2) { "닉네임은 2-20자 사이여야 합니다" }
+
+        if (user.nickname != nickname && userRepository.existsByNickname(nickname)) {
+            throw IllegalArgumentException("이미 사용 중인 닉네임입니다: $nickname")
         }
 
-        user.updateNickname(request.nickname)
+        user.updateNickname(nickname)
         return UserResponse.from(user)
     }
 

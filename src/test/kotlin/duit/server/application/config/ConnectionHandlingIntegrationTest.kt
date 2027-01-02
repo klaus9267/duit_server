@@ -1,6 +1,7 @@
 package duit.server.application.config
 
 import com.zaxxer.hikari.HikariDataSource
+import duit.server.domain.admin.repository.BannedIpRepository
 import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
@@ -30,9 +31,11 @@ import org.springframework.context.annotation.ClassPathScanningCandidateComponen
 import org.springframework.context.annotation.Import
 import org.springframework.core.annotation.AnnotatedElementUtils
 import org.springframework.core.type.classreading.MetadataReader
+import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.transaction.annotation.Isolation
@@ -70,6 +73,9 @@ class ConnectionHandlingIntegrationTest : IntegrationTestSupport() {
 
     @Autowired
     private lateinit var viewRepository: ViewRepository
+
+    @Autowired
+    private lateinit var bannedIpRepository: BannedIpRepository
 
     private val hikari by lazy { dataSource.unwrap(HikariDataSource::class.java) }
 
@@ -162,6 +168,31 @@ class ConnectionHandlingIntegrationTest : IntegrationTestSupport() {
 
             assertEquals(1, transactionTemplate.execute { viewRepository.findByEventId(event.id!!)!!.count })
             assertEquals(1, usage.jdbcCalls["commit"])
+        }
+
+        @Test
+        @DisplayName("관리자 로그인 실패를 기록할 때도 커넥션을 하나만 쓴다 (둘이면 실패가 풀 크기만큼 겹칠 때 서로 기다리다 멈춘다)")
+        fun failedAdminLoginUsesOneConnection() {
+            val ip = "198.51.100.200"
+            val held = mutableListOf<Connection>()
+
+            try {
+                repeat(hikari.maximumPoolSize - 1) { held += dataSource.connection }
+                mockMvc.perform(
+                    post("/api/v1/admin/auth/login")
+                        .header("X-Forwarded-For", ip)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""{"adminId":"nobody","password":"wrong"}""")
+                ).andExpect(status().isBadRequest)
+            } finally {
+                held.forEach { it.close() }
+            }
+
+            transactionTemplate.executeWithoutResult {
+                val recorded = bannedIpRepository.findByIpAddress(ip)
+                assertEquals(1, recorded?.failureCount)
+                recorded?.let(bannedIpRepository::delete)
+            }
         }
 
         @Test

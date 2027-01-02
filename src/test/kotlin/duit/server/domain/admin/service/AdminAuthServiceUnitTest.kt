@@ -5,7 +5,6 @@ import duit.server.domain.admin.entity.Admin
 import duit.server.domain.admin.entity.AdminLoginChallenge
 import duit.server.domain.admin.entity.AdminLoginFailure
 import duit.server.domain.admin.entity.AdminTrustedDevice
-import duit.server.domain.admin.entity.BannedIp
 import duit.server.domain.admin.repository.AdminLoginChallengeRepository
 import duit.server.domain.admin.repository.AdminLoginFailureRepository
 import duit.server.domain.admin.repository.AdminRepository
@@ -73,7 +72,9 @@ class AdminAuthServiceUnitTest {
         user = User(id = 1L, nickname = "관리자", providerId = "admin-p1")
         admin = Admin(id = 1L, user = user, adminId = "testadmin", password = "encoded-pw")
 
-        every { bannedIpRepository.findByIpAddress(ip) } returns null
+        every { bannedIpRepository.existsByIpAddressAndIsBannedTrue(ip) } returns false
+        every { passwordEncoder.encode(any()) } returns "decoy-pw"
+        every { passwordEncoder.matches(any(), "decoy-pw") } returns false
         every { jwtTokenProvider.createAdminAccessToken(1L) } returns "admin-jwt"
     }
 
@@ -255,23 +256,11 @@ class AdminAuthServiceUnitTest {
         @Test
         @DisplayName("차단된 IP에서 로그인하면 IllegalStateException이 발생한다")
         fun throwsOnBannedIp() {
-            every { bannedIpRepository.findByIpAddress(ip) } returns BannedIp(ipAddress = ip, isBanned = true, failureCount = 5)
+            every { bannedIpRepository.existsByIpAddressAndIsBannedTrue(ip) } returns true
 
             assertThrows<IllegalStateException> {
                 adminAuthService.login("testadmin", "password123", null, client)
             }
-        }
-
-        @Test
-        @DisplayName("IP 기록이 있지만 차단되지 않았으면 정상 진행한다")
-        fun proceedsWithUnbannedIp() {
-            every { bannedIpRepository.findByIpAddress(ip) } returns BannedIp(ipAddress = ip, isBanned = false, failureCount = 2)
-            givenPassword("password123", matches = true)
-            givenCodeRequestsInWindow(0)
-
-            val result = adminAuthService.login("testadmin", "password123", null, client)
-
-            assertTrue(result.verificationRequired)
         }
 
         @Test
@@ -283,6 +272,17 @@ class AdminAuthServiceUnitTest {
                 adminAuthService.login("wrongadmin", "password123", null, client)
             }
             verify(exactly = 1) { bannedIpService.handleLoginFailure(ip) }
+        }
+
+        @Test
+        @DisplayName("존재하지 않는 adminId 도 비밀번호를 견주는 시간을 똑같이 쓴다")
+        fun spendsSameTimeOnUnknownAdminId() {
+            every { adminRepository.findAllByAdminId("wrongadmin") } returns emptyList()
+
+            assertThrows<IllegalArgumentException> {
+                adminAuthService.login("wrongadmin", "password123", null, client)
+            }
+            verify(exactly = 1) { passwordEncoder.matches("password123", "decoy-pw") }
         }
 
         @Test
@@ -381,7 +381,8 @@ class AdminAuthServiceUnitTest {
             }
 
             assertEquals("아이디 또는 비밀번호가 일치하지 않습니다", exception.message)
-            verify(exactly = 0) { passwordEncoder.matches(any(), any()) }
+            verify(exactly = 0) { passwordEncoder.matches(any(), "encoded-pw") }
+            verify(exactly = 1) { passwordEncoder.matches("password123", "decoy-pw") }
             verify(exactly = 1) { bannedIpService.handleLoginFailure(ip) }
             verify(exactly = 0) { loginFailureRepository.save(any()) }
             verify(exactly = 0) { loginCodeSender.sendAfterCommit(any()) }
@@ -534,7 +535,7 @@ class AdminAuthServiceUnitTest {
         @Test
         @DisplayName("차단된 IP에서는 코드를 확인하지 않는다")
         fun rejectsBannedIp() {
-            every { bannedIpRepository.findByIpAddress(ip) } returns BannedIp(ipAddress = ip, isBanned = true, failureCount = 5)
+            every { bannedIpRepository.existsByIpAddressAndIsBannedTrue(ip) } returns true
 
             assertThrows<IllegalStateException> {
                 adminAuthService.verifyLoginCode(challengeToken, code, client)

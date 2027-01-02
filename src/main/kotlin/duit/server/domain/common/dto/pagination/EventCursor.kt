@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
+import duit.server.application.common.RequestDates
 import duit.server.domain.event.entity.Event
 import java.time.LocalDateTime
 import java.util.Base64
@@ -47,6 +48,7 @@ sealed interface EventCursor {
         internal val objectMapper = ObjectMapper()
             .registerKotlinModule()
             .registerModule(JavaTimeModule())
+            .registerModule(RequestDates.cursorModule())
 
         /**
          * Base64로 인코딩된 커서 문자열을 디코딩하여 EventCursor 객체로 변환
@@ -69,7 +71,7 @@ sealed interface EventCursor {
                 }
                 objectMapper.readValue(decoded, cursorType)
             } catch (e: Exception) {
-                throw IllegalArgumentException("유효하지 않은 커서입니다: ${e.message}", e)
+                throw IllegalArgumentException("유효하지 않은 커서입니다", e)
             }
         }
 

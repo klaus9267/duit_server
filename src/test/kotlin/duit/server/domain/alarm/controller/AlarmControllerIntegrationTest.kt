@@ -310,6 +310,46 @@ class AlarmControllerIntegrationTest : IntegrationTestSupport() {
     }
 
     @Nested
+    @DisplayName("POST /api/v1/alarms/test/* - 푸시 시험은 관리자만 (행사를 북마크한 모든 사용자에게 푸시가 간다)")
+    inner class PushTestTests {
+
+        private fun sendTest(path: String, token: String?) = mockMvc.perform(
+            post("/api/v1/alarms/test/$path")
+                .param("title", "제목").param("body", "본문")
+                .param("alarmType", AlarmType.EVENT_START.name).param("eventId", event.id.toString())
+                .apply { token?.let { header("Authorization", it) } }
+        )
+
+        @Test
+        fun `로그인하지 않았으면 401, 일반 사용자와 소셜 로그인한 관리자는 403`() {
+            entityManager.persist(TestFixtures.admin(user = otherUser))
+            entityManager.persist(TestFixtures.bookmark(user = otherUser, event = event))
+            entityManager.flush()
+
+            listOf("custom", "custom2").forEach { path ->
+                sendTest(path, null).andExpect(status().isUnauthorized)
+                sendTest(path, authHeader(user.id!!)).andExpect(status().isForbidden)
+                sendTest(path, authHeader(otherUser.id!!)).andExpect(status().isForbidden)
+            }
+
+            val alarms = entityManager.createQuery("SELECT a FROM Alarm a WHERE a.user.id = :id", Alarm::class.java)
+                .setParameter("id", otherUser.id).resultList
+            assertThat(alarms).isEmpty()
+        }
+
+        @Test
+        fun `관리자는 부를 수 있다`() {
+            entityManager.persist(TestFixtures.admin(user = otherUser))
+            entityManager.flush()
+
+            // 권한은 지나갔고, 받을 기기가 없어서 거절된다
+            listOf("custom", "custom2").forEach { path ->
+                sendTest(path, adminAuthHeader(otherUser.id!!)).andExpect(status().isConflict)
+            }
+        }
+    }
+
+    @Nested
     @DisplayName("PATCH /api/v1/alarms/{alarmId}/read - 알림 읽음 처리")
     inner class MarkAsReadTests {
 

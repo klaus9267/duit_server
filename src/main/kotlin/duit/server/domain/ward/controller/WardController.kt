@@ -104,7 +104,8 @@ class WardController(
     @Operation(
         summary = "초대로 들어가기",
         description = "ward 가 있으면 들어간 것이고, 근무표에 적힌 내 근무가 이미 달력에 채워져 있다 (`POST /api/v1/sync` 로 받는다). " +
-            "ward 가 null 이고 request 가 있으면 병동을 맡은 사람의 확인을 기다린다",
+            "ward 가 null 이고 request 가 있으면 병동을 맡은 사람의 확인을 기다린다. " +
+            "근무표에 없는 이름으로 들어갔다 나오기를 되풀이하면 429",
     )
     @RequireAuth
     @ResponseStatus(HttpStatus.OK)

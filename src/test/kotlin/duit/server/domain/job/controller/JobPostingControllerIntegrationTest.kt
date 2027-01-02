@@ -836,6 +836,7 @@ class JobPostingControllerIntegrationTest : IntegrationTestSupport() {
                         .param("cursor", legacyCursor)
                 )
                     .andExpect(status().isBadRequest)
+                    .andExpect(jsonPath("$.message").value("유효하지 않은 커서입니다"))
             }
 
             @Test

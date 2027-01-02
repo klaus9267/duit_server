@@ -1,7 +1,7 @@
 plugins {
     id 'org.jetbrains.kotlin.jvm' version '1.9.25'
     id 'org.jetbrains.kotlin.plugin.spring' version '1.9.25'
-    id 'org.springframework.boot' version '3.5.4'
+    id 'org.springframework.boot' version '3.5.16'
     id 'io.spring.dependency-management' version '1.1.7'
     id 'org.jetbrains.kotlin.plugin.jpa' version '1.9.25'
     id 'org.jetbrains.kotlin.kapt' version '1.9.25'
@@ -21,8 +21,10 @@ repositories {
     mavenCentral()
 }
 
-// Spring Boot 가 관리하는 1.21.3 은 Docker 29(최소 API 1.44)에 API 1.32 로 요청해 Docker 를 못 찾는다
-ext['testcontainers.version'] = '1.21.4'
+// Spring Boot 3.5 는 3.5.16 이 마지막이라, 그 뒤에 나온 보안 수정은 직접 올린다. Boot 를 4.x 로 올리면 지운다
+ext['tomcat.version'] = '10.1.63'
+ext['jackson-bom.version'] = '2.21.10'
+ext['netty.version'] = '4.1.142.Final'
 
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'

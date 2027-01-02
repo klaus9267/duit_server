@@ -51,10 +51,11 @@ class FileStorageService {
             ?: throw IllegalArgumentException("이미지 파일만 업로드 가능합니다. (${ALLOWED_IMAGE_EXTENSIONS.joinToString(", ")}만 가능)")
     }
 
-    fun deleteFile(fileUrl: String) = runCatching {
-        val relativePath = fileUrl.substringAfter("/uploads/")
-        val filePath = Paths.get(uploadDir, relativePath)
-        Files.deleteIfExists(filePath)
+    /** 업로드 폴더 밖을 가리키는 주소는 지우지 않는다 */
+    fun deleteFile(fileUrl: String): Boolean = runCatching {
+        val root = Paths.get(uploadDir).toAbsolutePath().normalize()
+        val file = root.resolve(fileUrl.substringAfter("/uploads/")).normalize()
+        file != root && file.startsWith(root) && Files.deleteIfExists(file)
     }.getOrElse { throw RuntimeException("파일 삭제 실패: ${it.message}", it) }
 }
 

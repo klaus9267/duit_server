@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultHandlers.print
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.time.LocalDateTime
+import java.util.Base64
 
 @DisplayName("Event API v2 통합 테스트")
 class EventControllerV2IntegrationTest : IntegrationTestSupport() {
@@ -188,11 +189,8 @@ class EventControllerV2IntegrationTest : IntegrationTestSupport() {
                         .andExpect(jsonPath("$.content.length()").value(greaterThanOrEqualTo(0)))
                         .andReturn()
 
-                    // CREATED_AT이 최신순(내림차순)으로 정렬되었는지 확인
-                    val createdDates = extractValuesFromResponse(result, "createdAt")
-                    if (createdDates.isNotEmpty()) {
-                        assertDateDescendingOrder(createdDates, "CREATED_AT")
-                    }
+                    // CREATED_AT이 최신순(내림차순)으로 정렬되었는지 확인. 응답에 등록 시각이 없고, 늦게 만든 행사일수록 ID 가 크다
+                    assertDescendingOrder(extractValuesFromResponse(result, "id"), "CREATED_AT")
                 }
 
                 @Test
@@ -830,7 +828,7 @@ class EventControllerV2IntegrationTest : IntegrationTestSupport() {
                 @Test
                 @DisplayName("정렬 순서 일관성 검증 (CREATED_AT)")
                 fun cursorPaginationSortOrderConsistencyTest() {
-                    val allCreatedDates = mutableListOf<Any>()
+                    val allIds = mutableListOf<Any>()
                     var currentCursor: String? = null
 
                     // 3페이지 반복 조회
@@ -848,14 +846,13 @@ class EventControllerV2IntegrationTest : IntegrationTestSupport() {
                             .andExpect(jsonPath("$.content").isArray)
                             .andReturn()
 
-                        val pageCreatedDates = extractValuesFromResponse(result, "createdAt")
-                        allCreatedDates.addAll(pageCreatedDates)
+                        allIds.addAll(extractValuesFromResponse(result, "id"))
 
                         currentCursor = extractCursorFromResponse(result)
                     }
 
-                    // 전체 정렬 순서 검증 (내림차순)
-                    assertDateDescendingOrder(allCreatedDates, "CREATED_AT (across pages)")
+                    // 전체 정렬 순서 검증 (내림차순). 응답에 등록 시각이 없고, 늦게 만든 행사일수록 ID 가 크다
+                    assertDescendingOrder(allIds, "CREATED_AT (across pages)")
                 }
             }
 
@@ -984,13 +981,14 @@ class EventControllerV2IntegrationTest : IntegrationTestSupport() {
             @Test
             @DisplayName("잘못된 커서 형식으로 요청하면 에러를 반환한다")
             fun invalidCursorFormat() {
-                mockMvc.perform(
-                    get("/api/v2/events")
-                        .param("cursor", "invalid-not-base64!!!")
-                        .param("size", "5")
-                )
-                    .andDo(print())
-                    .andExpect(status().isBadRequest)
+                val unknownField = Base64.getUrlEncoder().encodeToString("""{"id":1,"nope":"x"}""".toByteArray())
+
+                // 안에서 난 오류(클래스 이름 등)는 알리지 않는다
+                listOf("invalid-not-base64!!!", unknownField).forEach { cursor ->
+                    mockMvc.perform(get("/api/v2/events").param("cursor", cursor).param("size", "5"))
+                        .andExpect(status().isBadRequest)
+                        .andExpect(jsonPath("$.message").value("유효하지 않은 커서입니다"))
+                }
             }
 
             @Test

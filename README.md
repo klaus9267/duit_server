@@ -96,7 +96,7 @@
 
 **Backend** &nbsp; 
 - `Kotlin 1.9.25` 
-- `Spring Boot 3.5.4` 
+- `Spring Boot 3.5.16` 
 - `Java 17` 
 - `Gradle 8.14.3`
 

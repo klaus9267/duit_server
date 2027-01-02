@@ -24,23 +24,35 @@ class FailureLimiter(
         if (now < until) throw ApiException(ErrorCode.TOO_MANY_ATTEMPTS, message, retryAfterSeconds = Duration.between(now, until).toSeconds() + 1)
     }
 
-    /** 틀렸는지와 상관없이 하는 횟수를 센다. 맞은 것이라도 자꾸 하면 부담이 되는 일에 쓴다 */
+    /** 하기 전에 미리 센다. 맞은 것이라도 자꾸 하면 부담이 되는 일에 쓴다. 한꺼번에 와도 [maxFailures] 번까지만 지나간다 */
     fun count(key: String, now: Instant = Instant.now()) {
         requireAllowed(key, now)
-        recordFailure(key, now)
+        // 확인한 뒤에 다른 요청이 먼저 한도를 채웠을 수 있다
+        if (recordFailure(key, now) > maxFailures) requireAllowed(key, now)
     }
 
-    fun recordFailure(key: String, now: Instant = Instant.now()) {
-        if (failures.size >= MAX_KEYS) failures.values.removeIf { it.until <= now }
-        failures.compute(key) { _, before ->
+    /** [count] 로 미리 센 한 번을 되돌린다 */
+    fun giveBack(key: String) {
+        failures.computeIfPresent(key) { _, counted -> counted.copy(count = counted.count - 1).takeIf { it.count > 0 } }
+    }
+
+    /** @return 이번까지 센 횟수 */
+    fun recordFailure(key: String, now: Instant = Instant.now()): Int {
+        if (failures.size >= MAX_KEYS) makeRoom(now)
+        return failures.compute(key) { _, before ->
             before?.takeIf { now < it.until }?.let { it.copy(count = it.count + 1) } ?: Failures(1, now + window)
-        }
+        }!!.count
+    }
+
+    // 지난 것을 치운다. 그래도 가득하면(주소를 바꿔 가며 쏟아 붓는 요청) 일부를 버려 메모리가 끝없이 늘지 않게 한다
+    private fun makeRoom(now: Instant) {
+        failures.values.removeIf { it.until <= now }
+        if (failures.size >= MAX_KEYS) failures.keys.take(MAX_KEYS / 10).forEach(failures::remove)
     }
 
     private data class Failures(val count: Int, val until: Instant)
 
     companion object {
-        /** 이만큼 쌓이면 지난 것을 치운다 */
-        private const val MAX_KEYS = 10_000
+        internal const val MAX_KEYS = 10_000
     }
 }

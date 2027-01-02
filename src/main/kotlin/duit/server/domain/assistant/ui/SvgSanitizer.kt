@@ -79,8 +79,8 @@ object SvgSanitizer {
     private val HEX_COLOR = Regex("""^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$""")
     private val FUNCTIONAL_COLOR = Regex("""^(?:rgba?|hsla?)\(\s*[-+0-9.%\s,/a-z]*\)$""", RegexOption.IGNORE_CASE)
     private val NAMED_COLOR = Regex("""^[a-zA-Z]{3,24}$""")
-    private val NUMBER = Regex("""^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$""")
-    private val LENGTH = Regex("""^\s*([-+]?(?:\d+\.?\d*|\.\d+))\s*(?:px)?\s*$""")
+    private val NUMBER = Regex("""^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$""")
+    private val LENGTH = Regex("""^\s*+([-+]?(?:\d+(?:\.\d*)?|\.\d+))\s*+(?:px\s*+)?$""")
     private val WHITESPACE = Regex("""\s+""")
 
     fun sanitize(source: String): Result {

@@ -18,7 +18,13 @@ object TestCertificates {
     fun keyPair(): KeyPair =
         KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
 
-    /** @param marker 이 인증서에만 있는 표시의 OID */
+    /** r 과 s 가 모두 0 인 ECDSA 서명. 어떤 열쇠로도 나올 수 없다 */
+    val BLANK_SIGNATURE: ByteArray = sequence(der(0x02, byteArrayOf(0)), der(0x02, byteArrayOf(0)))
+
+    /**
+     * @param marker 이 인증서에만 있는 표시의 OID
+     * @param forgedSignature [issuerKey] 로 서명하는 대신 적을 값
+     */
     fun issue(
         subject: String,
         publicKey: PublicKey,
@@ -27,6 +33,7 @@ object TestCertificates {
         isCa: Boolean,
         marker: String,
         until: Instant,
+        forgedSignature: ByteArray? = null,
     ): X509Certificate {
         val algorithm = sequence(oid("1.2.840.10045.4.3.2")) // ecdsa-with-SHA256
         val extensions = listOfNotNull(
@@ -43,7 +50,7 @@ object TestCertificates {
             publicKey.encoded,
             der(0xA3, sequence(*extensions.toTypedArray())),
         )
-        val signature = Signature.getInstance("SHA256withECDSA").run {
+        val signature = forgedSignature ?: Signature.getInstance("SHA256withECDSA").run {
             initSign(issuerKey)
             update(body)
             sign()

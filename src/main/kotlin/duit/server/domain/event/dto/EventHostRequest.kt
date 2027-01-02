@@ -1,6 +1,7 @@
 package duit.server.domain.event.dto
 
 import io.swagger.v3.oas.annotations.media.Schema
+import jakarta.validation.constraints.Size
 
 @Schema(description = "행사 주최 항목. hostId 와 hostName 중 하나만 입력")
 data class EventHostRequest(
@@ -8,6 +9,7 @@ data class EventHostRequest(
     val hostId: Long? = null,
 
     @field:Schema(description = "주최 기관명. 같은 이름의 기관이 있으면 재사용하고, 없으면 새로 생성", example = "단국대학교 IT 대학")
+    @field:Size(max = MAX_HOST_NAME_LENGTH, message = "주최 기관명은 {max}자까지 입력할 수 있습니다")
     val hostName: String? = null,
 
     @field:Schema(
