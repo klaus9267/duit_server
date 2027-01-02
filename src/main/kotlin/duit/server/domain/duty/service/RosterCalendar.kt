@@ -17,6 +17,7 @@ import java.time.YearMonth
  * 병동 근무표에 적힌 내 근무를 내 달력에 옮긴다.
  *
  * - 비어 있던 날과 지난 근무표 그대로인 날만 바꾼다. 내가 따로 고친 날은 그대로 두고, 근무표에 무엇이 적혀 있는지만 남긴다
+ * - 근무표가 비어 있는 날은 들어가 있는 병동이 채운 것만 비운다. 전 병동이 채운 날을 새 병동 근무표의 빈칸이 지우면 안 된다
  * - 근무표를 올린 사람의 근무 종류를 내가 쓰는 종류로 바꿔 적는다. 나에게 없는 종류는 더해 준다
  */
 @Component
@@ -25,8 +26,11 @@ class RosterCalendar(
     private val dutyTypeRepository: DutyTypeRepository,
 ) {
 
-    /** @param roster 그 달 1일부터의 근무. 근무표가 비어 있는 날은 null */
-    fun follow(edit: SyncEdit, month: YearMonth, roster: List<RosterDuty?>) {
+    /**
+     * @param roster 그 달 1일부터의 근무. 근무표가 비어 있는 날은 null
+     * @param wardIds 들어가 있는 병동
+     */
+    fun follow(edit: SyncEdit, month: YearMonth, roster: List<RosterDuty?>, wardIds: Set<Long>) {
         val userId = edit.user.id!!
         val days = dutyDayRepository.findAllByPeriod(userId, month.atDay(1), month.atEndOfMonth()).associateBy(DutyDay::date)
         val types = MyTypes(edit, dutyTypeRepository.findAllByUserId(userId))
@@ -36,7 +40,8 @@ class RosterCalendar(
             val duty = roster.getOrNull(dayOfMonth - 1)
             val typeId = if (duty == null) null else types.idOf(duty) ?: continue
             val day = days[date] ?: if (typeId == null) continue else dutyDayRepository.save(DutyDay(DutyDayId(userId, date), edit.user))
-            if (day.followRoster(typeId)) edit.mark(day, deleted = day.detail == DutyDayDetail())
+            if (duty == null && day.rosterWardId != null && day.rosterWardId !in wardIds) continue
+            if (day.followRoster(typeId, duty?.wardId)) edit.mark(day, deleted = day.detail == DutyDayDetail())
         }
     }
 
@@ -75,4 +80,4 @@ class RosterCalendar(
 }
 
 /** 병동 근무표에 적힌 하루의 근무. [typeId] 는 근무표를 올린 사람이 쓰는 종류의 ID 다 */
-data class RosterDuty(val typeId: String, val detail: DutyTypeDetail)
+data class RosterDuty(val typeId: String, val detail: DutyTypeDetail, val wardId: Long)

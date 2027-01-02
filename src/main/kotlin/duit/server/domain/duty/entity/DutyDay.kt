@@ -28,6 +28,10 @@ class DutyDay(
     var rosterTypeId: String? = null
         protected set
 
+    /** [rosterTypeId] 를 적은 병동. 나온 병동일 수도 있다 */
+    var rosterWardId: Long? = null
+        protected set
+
     val date: LocalDate
         get() = id.dutyDate
 
@@ -40,9 +44,10 @@ class DutyDay(
     override fun getId(): DutyDayId = id
 
     /** 병동 근무표를 옮긴다. 내가 따로 고친 날은 고친 그대로 둔다. @return 달력의 근무가 바뀌었는지 */
-    fun followRoster(typeId: String?): Boolean {
+    fun followRoster(typeId: String?, wardId: Long?): Boolean {
         val following = detail.typeId == rosterTypeId
         rosterTypeId = typeId
+        rosterWardId = wardId
         if (!following || detail.typeId == typeId) return false
         detail = detail.copy(typeId = typeId)
         return true

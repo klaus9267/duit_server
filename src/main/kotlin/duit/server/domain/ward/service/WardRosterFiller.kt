@@ -5,6 +5,7 @@ import duit.server.domain.common.extensions.runAfterCommit
 import duit.server.domain.duty.service.RosterCalendar
 import duit.server.domain.duty.service.RosterDuty
 import duit.server.domain.sync.service.SyncLedger
+import duit.server.domain.ward.entity.WardMember
 import duit.server.domain.ward.repository.WardMemberRepository
 import duit.server.domain.ward.repository.WardRosterFillRepository
 import duit.server.domain.ward.repository.WardRosterRepository
@@ -55,9 +56,13 @@ class WardRosterFiller(
     /** 한 사람에게 남은 것을 지금 옮긴다. 실패하면 남겨 두고 나중에 다시 한다 */
     fun fill(userId: Long) = try {
         syncLedger.edit(userId) { edit ->
+            val member = wardMemberRepository.findByUser(userId)
             wardRosterFillRepository.findAllByUser(userId).forEach { fill ->
                 val monthStart = fill.id.monthStart
-                rosterOf(userId, monthStart)?.let { rosterCalendar.follow(edit, YearMonth.from(monthStart), it) }
+                // 병동에서 나갔으면 달력을 그대로 둔다
+                if (member != null) {
+                    rosterCalendar.follow(edit, YearMonth.from(monthStart), rosterOf(member, monthStart), wardIds = setOf(member.ward.id!!))
+                }
                 wardRosterFillRepository.deleteDone(userId, monthStart, fill.requestCount)
             }
         }
@@ -71,12 +76,12 @@ class WardRosterFiller(
         wardRosterFillRepository.findUserIdsLeftSince(now - RETRY_AFTER, Limit.of(RETRY_USERS)).forEach(::fill)
     }
 
-    /** 지금 근무표에 적힌 내 근무. 근무표를 지웠거나 그 근무표에 내가 없으면 빈 목록이고, 병동에서 나갔으면 달력을 그대로 두게 null 이다 */
-    private fun rosterOf(userId: Long, monthStart: LocalDate): List<RosterDuty?>? {
-        val member = wardMemberRepository.findByUser(userId) ?: return null
-        val roster = wardRosterRepository.findByMonth(member.ward.id!!, monthStart)
+    /** 지금 근무표에 적힌 [member] 의 근무. 근무표를 지웠거나 그 근무표에 없으면 빈 목록이다 */
+    private fun rosterOf(member: WardMember, monthStart: LocalDate): List<RosterDuty?> {
+        val wardId = member.ward.id!!
+        val roster = wardRosterRepository.findByMonth(wardId, monthStart)
         val row = roster?.let { wardRosterRowRepository.findByMember(it.id!!, member.id!!) } ?: return emptyList()
-        return row.duties.map { typeId -> typeId?.let(roster::typeOf)?.let { RosterDuty(typeId, it) } }
+        return row.duties.map { typeId -> typeId?.let(roster::typeOf)?.let { RosterDuty(typeId, it, wardId) } }
     }
 
     companion object {

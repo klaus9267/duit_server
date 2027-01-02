@@ -382,7 +382,7 @@ class SyncIntegrationTest : CommittedIntegrationTestSupport() {
         private fun fillRoster(typeId: String) = syncLedger.edit(userId) { edit ->
             val id = DutyDayId(userId, LocalDate.of(2026, 12, 26))
             val day = dutyDayRepository.findByIdOrNull(id) ?: dutyDayRepository.save(DutyDay(id, edit.user))
-            if (day.followRoster(typeId)) edit.mark(day)
+            if (day.followRoster(typeId, wardId = null)) edit.mark(day)
         }
     }
 

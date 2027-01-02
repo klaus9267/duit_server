@@ -139,7 +139,7 @@ class Event(...) {
 | SyncState | sync_states | X | nextRevision() | OneToOne(User, `ON DELETE CASCADE`, PK 공유). 회원의 변경에 번호를 매기는 행 (V27). 쓰는 트랜잭션은 이 행을 가장 먼저 잠근다 |
 | SyncDocument | sync_documents | X (바꾼 시각은 `SyncStamp`) | 없음 | `SyncedRow` 상속. PK(user_id, collection, item_key). 서버가 읽지 않고 전해 주기만 하는 값 (V27). `image_hash` = 그 값이 쓰는 그림 (V30) |
 | DutyType | duty_types | X (〃) | 없음 | `SyncedRow` 상속. PK(user_id, type_id), `type_id` 는 대소문자 구분. 내용은 `DutyTypeDetail` (V28) |
-| DutyDay | duty_days | X (〃) | 없음 | `SyncedRow` 상속. PK(user_id, duty_date) = 한 사람의 하루에 한 행. 내용은 `DutyDayDetail`. `roster_type_id` 는 병동 근무표가 넣어 준 근무이고, 지금 근무와 다르면 사람이 고친 날이다 (V32). `type_id` 에 외래키가 없다: 앱이 하루를 종류보다 먼저 보내거나 고치지 않은 기본 종류는 보내지 않는다 (V28) |
+| DutyDay | duty_days | X (〃) | 없음 | `SyncedRow` 상속. PK(user_id, duty_date) = 한 사람의 하루에 한 행. 내용은 `DutyDayDetail`. `roster_type_id` 는 병동 근무표가 넣어 준 근무이고, 지금 근무와 다르면 사람이 고친 날이다 (V32). `roster_ward_id` 는 그날을 채운 병동이고, 나온 병동이거나 없어진 병동일 수 있어 외래키가 없다 (V41). `type_id` 에 외래키가 없다: 앱이 하루를 종류보다 먼저 보내거나 고치지 않은 기본 종류는 보내지 않는다 (V28) |
 | JobApplication | job_applications | X (바꾼 시각은 `SyncStamp`) | isBehind(), follow() | `SyncedRow` 상속. PK(user_id, job_posting_id). 지원 일정 (V35). 내용은 `JobApplicationDetail`. 공고를 내려도 회원의 기록은 남아야 하므로 `job_posting_id` 에 외래키가 없다. `posting_*` = 공고에 적혀 있던 날짜, 서버만 쓴다. 규칙은 `duty-space.md` "지원 일정" |
 | PrivateImage | private_images | X | 없음 | ManyToOne(User, `ON DELETE CASCADE`, PK 의 일부). PK(user_id, image_hash) = 내용의 SHA-256. webp 를 `MEDIUMBLOB` 으로 둔다 (V30). 저장은 `PrivateImageRepository.upsert` 만 쓴다. 어느 `sync_documents.image_hash` 도 가리키지 않으면 마지막으로 쓴 때(`last_used_at`)부터 7일 뒤에 지운다 |
 | DutyLink | duty_links | X | 없음 | OneToOne(User, `ON DELETE CASCADE`, PK 공유). 앱 없이 내 근무를 보는 링크 (V31). 한 사람에 하나이고, 닫으면 행을 지워 옛 주소가 다시 열리지 않는다 |

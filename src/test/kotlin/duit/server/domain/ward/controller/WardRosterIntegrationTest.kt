@@ -23,6 +23,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpMethod.DELETE
 import org.springframework.http.HttpMethod.GET
+import org.springframework.http.HttpMethod.POST
 import org.springframework.http.HttpMethod.PUT
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.time.Duration
@@ -225,6 +226,22 @@ class WardRosterIntegrationTest : CommittedIntegrationTestSupport() {
 
             assertThat(calendar(harin)).isEqualTo(mapOf(2 to "O"))
             assertThat(ward.roster(harin, month)["uploadedAt"].isNull).isTrue()
+        }
+
+        @Test
+        fun `달 중간에 병동을 옮기면 전 병동이 채운 날은 남고, 새 병동 근무표에 적힌 날만 바뀐다`() {
+            joinHarin()
+            ward.upload(harin, month, "김하린" to "D D D D").andExpect(status().isOk)
+            call(POST, "/api/v1/ward/leave", harin, emptyMap<String, Any>()).andExpect(status().isNoContent)
+            val yujin = createUser("유진")
+            val newToken = ward.open(yujin, myName = "최유진")
+            ward.upload(yujin, month, "김하린" to "- - N N").andExpect(status().isOk)
+
+            ward.join(newToken, harin, "김하린").andExpect(status().isOk)
+            assertThat(calendar(harin)).isEqualTo(mapOf(1 to "D", 2 to "D", 3 to "N", 4 to "N"))
+
+            ward.upload(yujin, month, "최유진" to "D").andExpect(status().isOk)
+            await().atMost(FILL).untilAsserted { assertThat(calendar(harin)).isEqualTo(mapOf(1 to "D", 2 to "D")) }
         }
 
         @Test
