@@ -52,7 +52,8 @@ class PlusSubscriptionMySqlTest : MySqlIntegrationTestSupport() {
         service.register(first, PlusStore.GOOGLE, old, move = false)
         google.answers[purchase] = FakeStore.active(nextMonth).copy(replacedKey = old)
 
-        val results = concurrently(8) {
+        // 적게 겹치면 잠그는 순서가 엇갈려도 거의 드러나지 않는다
+        val results = concurrently(16) {
             when (it % 4) {
                 0 -> service.register(first, PlusStore.GOOGLE, purchase, move = false)
                 1 -> service.register(second, PlusStore.GOOGLE, purchase, move = true)

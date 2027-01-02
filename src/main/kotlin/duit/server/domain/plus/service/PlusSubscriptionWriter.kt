@@ -47,7 +47,6 @@ class PlusSubscriptionWriter(
             if (!givesPlus) return
             val linked = PlusSubscription(user = user, store = store, purchaseKey = purchase.key, purchaseToken = purchase.token, createdAt = now)
             write(linked, answer, askedAt, now)
-            plusSubscriptionRepository.saveAndFlush(linked)
             return
         }
         if (subscription.user.id != userId && givesPlus) {
@@ -87,6 +86,8 @@ class PlusSubscriptionWriter(
 
     private fun write(subscription: PlusSubscription, answer: StoreSubscription?, askedAt: LocalDateTime, now: LocalDateTime) {
         subscription.take(answer, askedAt, now, plusPlanService.plus.dailyQuestions)
+        // 처음 잇는 구독은 먼저 넣는다. 전 구매부터 잠그면 이미 이은 구독을 고치는 요청과 잠그는 순서가 엇갈린다
+        if (subscription.id == null) plusSubscriptionRepository.saveAndFlush(subscription)
         // 요금제를 바꾸거나 다시 구독하면 새 구매가 전 구매를 대신한다
         answer?.replacedKey
             ?.let { plusSubscriptionRepository.findId(subscription.store, it) }
