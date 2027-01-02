@@ -101,8 +101,8 @@
 | `decorSettings` | `main` | `DecorSettings`: `paper`(속지), `paperLight`(낮·밤으로 고정), `handwriting` | `sync_documents` |
 | `myItems` | `my` 로 시작하는 영문·숫자 (`my` 뒤에 8~30자) | `MyItem`: `name`, `look`(만든 모양), `image`(만든 그림, 꼭 있어야 한다), `madeAt`. 아래 "내 소품" | `sync_documents` (개수는 플랜이 정한다) |
 | `dDays` | `main` | `DDay`: `date`, `name`, `image`(곁들인 사진) | `sync_documents` |
-| `wakeAlarmSettings` | `main` | `WakeAlarmSettings`: 준비·이동·일찍 도착, 근무마다 켜고 끄기와 앞뒤로 맞춘 시간, 끄는 방법, 태블릿이 대신 울리기 | `sync_documents` |
-| `wakeAlarmDays` | 근무한 날짜 | `WakeAlarmDay`: 이번 한 번만 끈 알람 `skipsWake`·`skipsNap`·`skipsAfterNight` | `sync_documents` |
+| `wakeAlarmSettings` | `main` | `WakeAlarmSettings`: 준비·이동·일찍 도착, 근무마다 켜고 끄기와 앞뒤로 맞춘 시간, 나이트 전 낮잠과 나이트 뒤를 따로 켜고 끄기(`napOn`·`afterNightOn`), 예비 알람의 횟수와 간격(`backupCount`·`backupMinutes`), 끄는 방법, 태블릿이 대신 울리기 | `sync_documents` |
+| `wakeAlarmDays` | 근무한 날짜 | `WakeAlarmDay`: 이번 한 번만 끈 알람 `skipsWake`·`skipsNap`·`skipsAfterNight`, 그날만 미션을 쓰거나 안 쓰기 `usesMission`(정하지 않았으면 null) | `sync_documents` |
 
 - **근무 종류 ID**: 처음부터 있는 종류는 `D E N O V T em hf sl sk` 다 (내용은 `friends.md`). 사용자가 만든 종류는 임의의 영문·숫자 8자로 짓는다. 글자를 ID 로 쓰면 두 기기에서 따로 만든 종류가 하나로 합쳐진다. 대소문자를 구분한다
 - 근무 종류의 글자는 앱에서 3자, 이름은 12자까지 받는다 (서버는 16자·50자까지)
