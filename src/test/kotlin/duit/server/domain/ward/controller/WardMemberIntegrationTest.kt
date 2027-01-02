@@ -16,6 +16,7 @@ import org.springframework.http.HttpMethod.GET
 import org.springframework.http.HttpMethod.POST
 import org.springframework.http.HttpMethod.PUT
 import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -58,6 +59,18 @@ class WardMemberIntegrationTest : CommittedIntegrationTestSupport() {
 
             assertThat(ward.join(token, harin, "김하린").andExpect(status().isOk).json()["ward"]["me"]["inRoster"].booleanValue()).isFalse()
             assertThat(names(yerin)).containsExactly("강예린", "김하린", "임○아")
+        }
+
+        @Test
+        fun `들어갔다 나오기를 되풀이하며 아직 들어오지 않은 사람의 이름을 알아내지 못한다`() {
+            val yujin = createUser("유진")
+            repeat(5) {
+                ward.join(token, yujin, "임${it}아").andExpect(status().isOk)
+                leave(yujin).andExpect(status().isNoContent)
+            }
+
+            ward.join(token, yujin, "임수아").andExpect(status().isTooManyRequests).andExpect(header().exists("Retry-After"))
+            ward.join(token, createUser("수아"), "임수아").andExpect(status().isOk)
         }
 
         @Test
