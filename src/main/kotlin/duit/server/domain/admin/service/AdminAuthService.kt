@@ -48,6 +48,9 @@ class AdminAuthService(
 
     private val logger = LoggerFactory.getLogger(AdminAuthService::class.java)
 
+    /** 확인할 비밀번호가 없을 때 대신 견주는 값. 이때만 응답이 빠르면 없는 ID 이거나 한도에 닿은 계정인 것이 드러난다 */
+    private val decoyPassword by lazy { passwordEncoder.encode(AdminLoginSecrets.newToken()) }
+
     init {
         require(!loginCodeEnabled || loginCodeSender.isConfigured()) {
             "관리자 로그인 인증 코드를 보낼 Discord 웹훅(DISCORD_ADMIN_LOGIN_CODE_WEBHOOK_URL)이 없습니다. 인증 코드를 끄려면 ADMIN_LOGIN_CODE_ENABLED=false"
@@ -105,17 +108,15 @@ class AdminAuthService(
         )
     }
 
-    private fun checkNotBanned(ip: String) {
-        bannedIpRepository.findByIpAddress(ip)
-            ?.takeIf { it.isBanned }
-            ?.let { throw IllegalStateException("IP가 차단되었습니다. 관리자에게 문의하세요.") }
-    }
+    private fun checkNotBanned(ip: String) =
+        check(!bannedIpRepository.existsByIpAddressAndIsBannedTrue(ip)) { "IP가 차단되었습니다. 관리자에게 문의하세요." }
 
     // 아이디/비밀번호 오류는 구분하지 않는다.
     // 여러 주소에서 비밀번호를 계속 틀린 계정은 한동안 신뢰 기기가 아니면 비밀번호를 확인하지 않고 같은 응답을 준다
     private fun authenticate(candidate: Admin?, password: String, trustedDevice: Boolean, ip: String, now: LocalDateTime): Admin {
         val checkable = candidate?.takeIf { trustedDevice || countRecentPasswordFailures(it, now) < MAX_PASSWORD_FAILURES }
-        return checkable?.takeIf { passwordEncoder.matches(password, it.password) }
+        val matches = passwordEncoder.matches(password, checkable?.password ?: decoyPassword)
+        return checkable?.takeIf { matches }
             ?: run {
                 bannedIpService.handleLoginFailure(ip)
                 checkable?.let { recordPasswordFailure(it, ip, now) }

@@ -20,11 +20,7 @@ fun extractValuesFromResponse(result: MvcResult, jsonPath: String): List<Any> {
         var currentNode: JsonNode = item
 
         for (part in pathParts) {
-            if (currentNode.has(part)) {
-                currentNode = currentNode.get(part)
-            } else {
-                break
-            }
+            currentNode = currentNode.get(part) ?: Assertions.fail("응답에 $jsonPath 이 없습니다: $item")
         }
 
         when {

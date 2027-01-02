@@ -28,6 +28,10 @@ class SubscriptionService(
     @Transactional
     fun createSubscription(request: SubscriptionCreateRequest): SubscriptionResponse {
         val user = userService.findUserById(securityUtil.getCurrentUserId())
+        // 새 행사·공고·봉사마다 모든 구독을 메모리에서 맞춰 보므로 한 사람이 끝없이 늘리지 못하게 한다
+        check(subscriptionRepository.countByUserId(user.id!!) < MAX_PER_USER) {
+            "맞춤 알림은 ${MAX_PER_USER}개까지 만들 수 있습니다. 쓰지 않는 알림을 지우고 다시 시도해 주세요"
+        }
         val factory = factoryByType.getValue(request.type)
         val saved = subscriptionRepository.save(factory.create(user, request))
         return factory.toResponse(saved)
@@ -48,5 +52,9 @@ class SubscriptionService(
         val subscription = subscriptionRepository.findByIdAndUserId(subscriptionId, userId)
             ?: throw IllegalArgumentException("구독을 찾을 수 없거나 권한이 없습니다")
         subscriptionRepository.delete(subscription)
+    }
+
+    companion object {
+        const val MAX_PER_USER = 200
     }
 }

@@ -1,5 +1,6 @@
 package duit.server.domain.alarm.controller
 
+import duit.server.application.common.RequireAdmin
 import duit.server.application.common.RequireAuth
 import duit.server.application.security.SecurityUtil
 import duit.server.domain.alarm.dto.AlarmPaginationParam
@@ -82,8 +83,8 @@ class AlarmController(
     }
 
     @PostMapping("/test/custom")
-    @Operation(summary = "커스텀 푸시 알림 테스트", description = "사용자 디바이스로 커스텀 푸시 알림을 전송합니다")
-    @RequireAuth
+    @Operation(summary = "커스텀 푸시 알림 테스트", description = "요청한 관리자의 디바이스로 커스텀 푸시 알림을 전송합니다")
+    @RequireAdmin
     @ResponseStatus(HttpStatus.OK)
     fun sendCustomTestNotification(
         @RequestParam title: String,
@@ -101,8 +102,12 @@ class AlarmController(
     }
 
     @PostMapping("/test/custom2")
-    @Operation(summary = "행사 푸시 알림 테스트", description = "특정 행사의 시작 알림을 전송합니다. alarmType 은 EVENT_START 만 받습니다")
-    @RequireAuth
+    @Operation(
+        summary = "행사 푸시 알림 테스트",
+        description = "특정 행사의 시작 알림을 그 행사를 북마크한 모든 사용자에게 전송합니다. alarmType 은 EVENT_START 만 받습니다. " +
+            "여기서 받은 사용자에게는 행사 전날의 시작 알림이 다시 가지 않습니다"
+    )
+    @RequireAdmin
     @ResponseStatus(HttpStatus.OK)
     fun sendCustomTestNotification2(
         @RequestParam alarmType: AlarmType,

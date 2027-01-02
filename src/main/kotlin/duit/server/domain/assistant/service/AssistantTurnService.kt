@@ -70,9 +70,12 @@ class AssistantTurnService(
         val userId = scope.userId
         val clientMessageId = request.clientMessageId?.trim().orEmpty()
         require(CLIENT_MESSAGE_ID.matches(clientMessageId)) { "clientMessageId 는 영문·숫자·-_:. 로 64자 이하여야 합니다" }
-        val text = AssistantInputSanitizer.sanitize(request.text.orEmpty())
+        val maxChars = properties.limits.maxInputChars
+        val raw = request.text.orEmpty()
+        // 다듬으면 짧아지는 글이 있어 넉넉히 받되, 다듬기 전에도 길이를 본다 (본문은 1MB 까지 올 수 있다)
+        val text = if (raw.length <= maxChars * RAW_TEXT_MARGIN) AssistantInputSanitizer.sanitize(raw) else raw
         require(text.isNotEmpty()) { "메시지를 입력해 주세요" }
-        require(text.length <= properties.limits.maxInputChars) { "메시지는 ${properties.limits.maxInputChars}자까지 보낼 수 있어요" }
+        require(text.length <= maxChars) { "메시지는 ${maxChars}자까지 보낼 수 있어요" }
         val screen = AssistantScreenContext.of(request.screen, request.ref)
 
         // 같은 질문을 다시 보냈다 (연결이 끊겨 다시 보냄): 새로 묻지 않고 그 차례에 붙는다. 멈춰 둔 질문만 이어서 답한다
@@ -285,6 +288,7 @@ class AssistantTurnService(
 
     companion object {
         private val CLIENT_MESSAGE_ID = Regex("^[A-Za-z0-9_:.\\-]{1,64}$")
+        private const val RAW_TEXT_MARGIN = 4
         private const val MAX_HISTORY_PAGE = 50
     }
 }

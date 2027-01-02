@@ -3,6 +3,7 @@ package duit.server.domain.job.dto
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
+import duit.server.application.common.RequestDates
 import duit.server.domain.job.entity.JobPosting
 import java.time.LocalDateTime
 import java.util.Base64
@@ -19,6 +20,7 @@ sealed interface JobPostingCursor {
         internal val objectMapper = ObjectMapper()
             .registerKotlinModule()
             .registerModule(JavaTimeModule())
+            .registerModule(RequestDates.cursorModule())
 
         fun decode(encoded: String, field: JobPostingSortField): JobPostingCursor =
             try {
@@ -38,7 +40,7 @@ sealed interface JobPostingCursor {
                 }
                 objectMapper.treeToValue(cursorNode, cursorType)
             } catch (e: Exception) {
-                throw IllegalArgumentException("유효하지 않은 커서입니다: ${e.message}", e)
+                throw IllegalArgumentException("유효하지 않은 커서입니다", e)
             }
 
         fun fromJobPosting(jobPosting: JobPosting, field: JobPostingSortField, distanceBucket: Long? = null): JobPostingCursor {

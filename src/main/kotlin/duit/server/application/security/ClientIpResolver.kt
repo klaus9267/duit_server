@@ -26,6 +26,10 @@ class ClientIpResolver {
             ?: peer
     }
 
+    /** 내부망에서 프록시 없이 바로 온 요청인지. 인터넷에서 온 요청에는 앞단 프록시가 헤더를 붙인다 */
+    fun isFromInside(request: HttpServletRequest): Boolean =
+        isInternal(request.remoteAddr) && PROXY_HEADERS.none { request.getHeader(it) != null }
+
     // 프록시 체인에서 건너뛸 주소: 루프백·사설망·링크로컬·IPv6 ULA. IP 리터럴이 아니면 외부로 보고 위에서 버린다
     private fun isInternal(value: String): Boolean {
         val address = parseLiteral(value) ?: return false
@@ -43,6 +47,7 @@ class ClientIpResolver {
 
     companion object {
         private const val FORWARDED_FOR = "X-Forwarded-For"
+        private val PROXY_HEADERS = listOf(FORWARDED_FOR, "X-Real-IP", "X-Forwarded-Proto", "X-Forwarded-Host", "Forwarded")
         private const val MAX_LENGTH = 45
         private val IPV4 = Regex("""\d{1,3}(\.\d{1,3}){3}""")
         private val IPV6 = Regex("""[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*""")

@@ -28,8 +28,8 @@ import duit.server.domain.subscription.service.SubscriptionNotificationService
 import duit.server.infrastructure.external.discord.DiscordService
 import duit.server.infrastructure.external.file.FileStorageService
 import jakarta.persistence.EntityNotFoundException
+import org.springframework.cache.annotation.CacheEvict
 import org.springframework.data.domain.Page
-import org.springframework.data.domain.PageRequest
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
@@ -113,7 +113,7 @@ class EventService(
             isBookmarked = isBookmarked ?: false,
             includeFinished = includeFinished ?: false
         )
-        val pageable = PageRequest.of(param.page, param.size)
+        val pageable = param.toPageableUnsorted()
         // 고른 유형이 모두 없는 유형이면(지워진 유형만 고른 옛 앱) 조회할 것 없이 빈 목록
         val events = if (typeCodes?.isEmpty() == true) Page.empty(pageable) else eventRepository.findWithFilter(filter, pageable)
         val types = eventTypeCatalog.snapshotContaining(events.content.mapTo(HashSet()) { it.eventType })
@@ -221,7 +221,9 @@ class EventService(
             .map { it.copy(isBookmarked = it.id in bookmarkedEventIds) }
     }
 
+    /** 승인하면 숨겨 두었던 주최도 목록에 나온다 ([HostService.getHosts]) */
     @Transactional
+    @CacheEvict(cacheNames = [HostService.HOSTS_CACHE], allEntries = true)
     fun updateStatus(eventId: Long) {
         val event = getEvent(eventId)
         val wasPending = event.status == EventStatus.PENDING

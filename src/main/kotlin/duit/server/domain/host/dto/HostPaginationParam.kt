@@ -3,8 +3,6 @@ package duit.server.domain.host.dto
 import duit.server.domain.common.dto.pagination.PaginationField
 import duit.server.domain.common.dto.pagination.PaginationParam
 import io.swagger.v3.oas.annotations.media.Schema
-import org.springframework.data.domain.PageRequest
-import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Sort
 
 data class HostPaginationParam(
@@ -21,17 +19,12 @@ data class HostPaginationParam(
     override val field: PaginationField = PaginationField.NAME
 ) : PaginationParam(page, size, sortDirection, field) {
 
+    override val maxSize: Int
+        get() = 1000
+
+    override val sortableFields: Set<PaginationField>
+        get() = setOf(PaginationField.ID, PaginationField.NAME)
+
     /** 주최기관 목록 캐시 키 (정규화된 페이지 값 기준 — page=null 과 page=0 이 같은 키) */
     fun cacheKey(): String = toPageable().let { "${it.pageNumber}:${it.pageSize}:${it.sort}" }
-
-    override fun toPageable(): Pageable {
-        val safePage = (page ?: 0).coerceAtLeast(0)
-        val safeSize = (size ?: 10).coerceIn(1, 1000)
-        return PageRequest.of(
-            safePage,
-            safeSize,
-            sortDirection ?: Sort.Direction.DESC,
-            field.displayName
-        )
-    }
 }

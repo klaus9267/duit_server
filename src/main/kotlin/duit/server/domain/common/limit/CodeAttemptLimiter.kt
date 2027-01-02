@@ -12,16 +12,21 @@ class CodeAttemptLimiter {
     private val byIp = FailureLimiter(maxFailures = 100, window = WINDOW)
 
     /**
-     * [find] 가 null 을 주면 틀린 것으로 센다.
+     * [find] 가 null 을 주면 틀린 것으로 센다. 찾기 전에 미리 세고 맞으면 되돌린다.
+     * 찾은 뒤에 세면 한꺼번에 보낸 번호가 모두 한도를 지나간다
      *
      * @param userId 로그인하지 않았으면 null 이고, 주소로만 센다
      */
     fun <T : Any> attempt(userId: Long?, clientIp: String, find: () -> T?): T? {
-        userId?.let { byUser.requireAllowed("$it") }
-        byIp.requireAllowed(clientIp)
-        return find() ?: null.also {
-            userId?.let { byUser.recordFailure("$it") }
-            byIp.recordFailure(clientIp)
+        val counted = listOfNotNull(byIp to addressKey(clientIp), userId?.let { byUser to "$it" })
+        counted.forEach { (limiter, key) -> limiter.requireAllowed(key) }
+        counted.forEach { (limiter, key) -> limiter.count(key) }
+
+        var wrong = false
+        try {
+            return find().also { wrong = it == null }
+        } finally {
+            if (!wrong) counted.forEach { (limiter, key) -> limiter.giveBack(key) }
         }
     }
 

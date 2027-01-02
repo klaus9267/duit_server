@@ -4,7 +4,7 @@
 
 ## Project
 
-**DU-IT** — Spring Boot 3.5.4 + Kotlin 1.9.25 backend for a nursing event management platform.
+**DU-IT** — Spring Boot 3.5.16 + Kotlin 1.9.25 backend for a nursing event management platform.
 MySQL 8 (prod/local), H2 (test), QueryDSL 5, JWT auth, Firebase social login, FCM push notifications.
 
 ## Build & Test Commands

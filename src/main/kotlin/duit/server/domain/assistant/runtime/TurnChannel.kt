@@ -57,6 +57,8 @@ class TurnChannel(
     private var statusText: String? = null
     private var terminal: TurnEvent? = null
 
+    val startedAtNanos: Long = System.nanoTime()
+
     /** 사용자가 멈춰 달라고 했다 */
     val cancelRequested = AtomicBoolean(false)
 
@@ -165,19 +167,25 @@ class TurnChannel(
 
     /**
      * 구독한다. 지금까지의 조각을 snapshot 으로 먼저 보내고, 끝난 차례면 마지막 이벤트까지 보내고 닫는다.
+     * 구독은 [MAX_SUBSCRIBERS] 개까지다. 차례를 돌리는 스레드가 구독자마다 차례로 쓰니, 읽지 않는 연결이 쌓이면 답이 멈춘다. 넘으면 가장 오래된 것을 닫는다.
      * @return 구독했으면 true (이미 끊긴 연결이면 false)
      */
-    fun subscribe(subscriber: TurnSubscriber): Boolean = lock.withLock {
-        val snapshot = TurnEvent(seq, "snapshot", snapshotData())
-        if (!subscriber.open(snapshot)) return false
-        val last = terminal
-        if (last != null) {
-            subscriber.send(last)
-            subscriber.complete()
-        } else {
-            subscribers.add(subscriber)
+    fun subscribe(subscriber: TurnSubscriber): Boolean {
+        val evicted = mutableListOf<TurnSubscriber>()
+        lock.withLock {
+            val snapshot = TurnEvent(seq, "snapshot", snapshotData())
+            if (!subscriber.open(snapshot)) return false
+            val last = terminal
+            if (last != null) {
+                subscriber.send(last)
+                subscriber.complete()
+            } else {
+                subscribers.add(subscriber)
+                while (subscribers.size > MAX_SUBSCRIBERS) evicted += subscribers.removeAt(0)
+            }
         }
-        true
+        evicted.forEach { it.complete() }
+        return true
     }
 
     fun unsubscribe(subscriber: TurnSubscriber) {
@@ -238,5 +246,9 @@ class TurnChannel(
     private sealed interface Slot {
         class Text(val builder: StringBuilder) : Slot
         class Fixed(val part: TurnPart) : Slot
+    }
+
+    companion object {
+        const val MAX_SUBSCRIBERS = 6
     }
 }

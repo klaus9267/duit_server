@@ -95,15 +95,16 @@ class ScriptedLlmClient : LlmClient {
 
         fun fail(kind: LlmErrorKind, message: String = "실패") = Step { _, _, _ -> throw LlmException(kind, message, status = 400) }
 
-        /** 글을 조금 흘리고 멈춰 달라고 할 때까지 기다린다 */
-        fun streamUntilCancelled(first: String) = Step { _, listener, cancellation ->
-            listener.onContentDelta(first)
+        /** 글을 조금 흘리고 멈춰 달라고 할 때까지 기다린다. [first] 가 비면 생각만 하고 글은 쓰지 않는다 */
+        fun streamUntilCancelled(first: String, reasoning: String? = null) = Step { _, listener, cancellation ->
+            reasoning?.let(listener::onReasoningDelta)
+            if (first.isNotEmpty()) listener.onContentDelta(first)
             val deadline = System.nanoTime() + 10_000_000_000
             while (!cancellation.isCancelled()) {
                 check(System.nanoTime() < deadline) { "멈춤 요청이 오지 않았다" }
                 Thread.sleep(20)
             }
-            throw LlmException(LlmErrorKind.CANCELLED, "취소", afterVisibleOutput = true)
+            throw LlmException(LlmErrorKind.CANCELLED, "취소", afterVisibleOutput = first.isNotEmpty())
         }
     }
 }

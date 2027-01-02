@@ -2,6 +2,7 @@ package duit.server.domain.ward.service
 
 import duit.server.application.security.SecurityUtil
 import duit.server.domain.common.extensions.tidied
+import duit.server.domain.common.limit.FailureLimiter
 import duit.server.domain.profile.service.PeopleTransaction
 import duit.server.domain.user.repository.UserRepository
 import duit.server.domain.ward.dto.MyWardResponse
@@ -22,6 +23,7 @@ import jakarta.persistence.EntityNotFoundException
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Duration
 import java.time.LocalDateTime
 
 /** 병동을 만들거나 초대를 받아 병동에 들어간다. 이름으로 남의 병동을 찾아가는 길은 없다 */
@@ -40,6 +42,8 @@ class WardEntryService(
     private val transactionTemplate: TransactionTemplate,
     private val securityUtil: SecurityUtil,
 ) {
+    /** 근무표에 없는 이름으로 들어간 횟수. 들어갔다 나오기를 되풀이하며 아직 들어오지 않은 사람의 이름을 알아낼 수 없게 한다 */
+    private val missingNameLimiter = FailureLimiter(maxFailures = 5, window = Duration.ofMinutes(10))
 
     /**
      * 병동을 만들고 맡는다. 같은 이름의 병동이 있어도 알려 주지 않고 따로 만든다. 남의 병동이 듀잇에 있는지 이름으로 떠볼 수 없어야 한다.
@@ -89,11 +93,14 @@ class WardEntryService(
                 return@run false
             }
             requireRoom(locked)
+            missingNameLimiter.requireAllowed("$userId")
             enter(locked.ward, userId, name, request.visibility, owner = false, now = now)
             true
         }
         if (entered) wardRosterFiller.fill(userId)
-        return myWardReader.readIn(userId, wardId, now)
+        return myWardReader.readIn(userId, wardId, now).also {
+            if (entered && it.ward?.run { months.isNotEmpty() && !me.inRoster } == true) missingNameLimiter.recordFailure("$userId")
+        }
     }
 
     /** 들어가고 싶다고 한 것을 거둔다. 고르지 않으면 모두 거둔다. 이미 없으면 그대로 끝낸다 */

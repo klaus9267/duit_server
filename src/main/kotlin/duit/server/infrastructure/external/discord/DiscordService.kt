@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
+import java.net.URLEncoder
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -59,9 +60,14 @@ class DiscordService(
         }
     }
 
-    private fun createEventNotificationMessage(event: Event, eventTypeName: String): DiscordWebhookMessage {
+    // 제보는 누구나 보낼 수 있다. 제목에 적은 글이 "관리자 화면" 같은 이름의 링크로 보이지 않게, 적은 그대로 보여 준다
+    private fun String.asPlainText(): String = replace(MARKDOWN, "\\\\$0").replace(LINE_BREAKS, " ")
+
+    private fun String.asBareUrl(): String = trim().replace(URL_BREAKERS) { URLEncoder.encode(it.value, Charsets.UTF_8).replace("+", "%20") }
+
+    internal fun createEventNotificationMessage(event: Event, eventTypeName: String): DiscordWebhookMessage {
         val description = buildString {
-            append("**${event.title}**\n\n")
+            append("**${event.title.asPlainText()}**\n\n")
             event.startAt
                 ?.let { append("• **시작일:** ${it.format(DateTimeFormatter.ofPattern("yyyy년 MM월 dd일"))}\n") }
                 ?: append("• **행사 기간:** 없음 (모집만 진행)\n")
@@ -70,7 +76,7 @@ class DiscordService(
                 append("• **종료일:** ${it.format(DateTimeFormatter.ofPattern("yyyy년 MM월 dd일"))}\n")
             }
 
-            append("• **주최기관:** ${event.hosts.joinToString { it.name }}\n")
+            append("• **주최기관:** ${event.hosts.joinToString { it.name.asPlainText() }}\n")
             append("• **행사 유형:** $eventTypeName\n")
 
             // 모집 마감만 있는 행사(행사 기간 없는 공모전 등)도 마감일이 보이도록 한쪽만 있어도 적는다
@@ -79,7 +85,7 @@ class DiscordService(
                 ?.joinToString(" ~ ") { it?.format(DateTimeFormatter.ofPattern("MM/dd HH:mm")).orEmpty() }
                 ?.let { append("• **모집 기간:** ${it.trim()}\n") }
 
-            append("• **행사 URL:** ${event.uri}")
+            append("• **행사 URL:** ${event.uri.asBareUrl()}")
         }
 
         val embed = DiscordEmbed(
@@ -351,4 +357,9 @@ class DiscordService(
         )
     }
 
+    companion object {
+        private val MARKDOWN = Regex("""[\\\[\]()<>*_~`|#]""")
+        private val LINE_BREAKS = Regex("""\s*[\r\n]+\s*""")
+        private val URL_BREAKERS = Regex("""[\s\[\]<>`]""")
+    }
 }

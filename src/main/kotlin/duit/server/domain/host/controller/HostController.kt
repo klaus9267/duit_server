@@ -1,6 +1,7 @@
 package duit.server.domain.host.controller
 
 import duit.server.application.common.RequireAdmin
+import duit.server.application.security.AdminAccess
 import duit.server.domain.common.dto.pagination.PageResponse
 import duit.server.domain.host.dto.HostDeleteRequest
 import duit.server.domain.host.dto.HostPaginationParam
@@ -22,16 +23,20 @@ import org.springframework.web.multipart.MultipartFile
 @RequestMapping("api/v1/hosts")
 @Tag(name = "Host", description = "주최측 관련 API")
 class HostController(
-    private val hostService: HostService
+    private val hostService: HostService,
+    private val adminAccess: AdminAccess,
 ) {
 
     @GetMapping
-    @Operation(summary = "주최측 목록 조회", description = "주최 기관 목록을 페이징하여 조회합니다")
+    @Operation(
+        summary = "주최측 목록 조회",
+        description = "주최 기관 목록을 페이징하여 조회합니다. 승인 대기 행사에만 걸린 주최는 관리자와 API 키에게만 나옵니다"
+    )
     @ResponseStatus(HttpStatus.OK)
     fun getHosts(
         @Valid @ParameterObject
         param: HostPaginationParam
-    ): PageResponse<HostResponse> = hostService.getHosts(param)
+    ): PageResponse<HostResponse> = hostService.getHosts(param, includePending = adminAccess.isGranted())
 
     @PostMapping(consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
     @Operation(summary = "주최측 생성 (관리자)", description = "새로운 주최 기관을 생성합니다")

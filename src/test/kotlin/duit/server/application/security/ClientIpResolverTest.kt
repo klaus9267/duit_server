@@ -1,6 +1,8 @@
 package duit.server.application.security
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.mock.web.MockHttpServletRequest
@@ -44,5 +46,15 @@ class ClientIpResolverTest {
         assertEquals("172.18.0.1", resolver.resolve(request("172.18.0.1", "evil.example.com")))
         assertEquals("172.18.0.1", resolver.resolve(request("172.18.0.1", "999.1.1.1")))
         assertEquals("172.18.0.1", resolver.resolve(request("172.18.0.1", "10.0.0.5, 192.168.0.9")))
+    }
+
+    @Test
+    fun `내부망에서 프록시 없이 온 요청만 안에서 온 것으로 본다`() {
+        assertTrue(resolver.isFromInside(request("172.18.0.5")))
+        assertTrue(resolver.isFromInside(request("127.0.0.1")))
+
+        assertFalse(resolver.isFromInside(request("203.0.113.5")))
+        listOf("203.0.113.5", "127.0.0.1", "unknown").forEach { assertFalse(resolver.isFromInside(request("172.18.0.1", it))) }
+        assertFalse(resolver.isFromInside(request("172.18.0.1").apply { addHeader("X-Real-IP", "203.0.113.5") }))
     }
 }

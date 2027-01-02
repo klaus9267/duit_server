@@ -349,7 +349,10 @@ class OpenGatewayClient(
                 builder.name.append(it)
                 listener.onToolCallStarted(it)
             }
-            function.textOrNull("arguments")?.let { builder.arguments.append(it) }
+            function.textOrNull("arguments")?.let {
+                builder.arguments.append(it)
+                listener.onToolArgumentsDelta(it)
+            }
         }
 
         fun toCompletion(attempt: Int): ChatCompletion {

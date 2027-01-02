@@ -1,6 +1,8 @@
 package duit.server.domain.subscription.controller
 
+import duit.server.domain.subscription.entity.Subscription
 import duit.server.domain.subscription.entity.SubscriptionType
+import duit.server.domain.subscription.service.SubscriptionService
 import duit.server.domain.user.entity.User
 import duit.server.support.IntegrationTestSupport
 import duit.server.support.fixture.TestFixtures
@@ -46,6 +48,19 @@ class SubscriptionKeywordIntegrationTest : IntegrationTestSupport() {
         create(SubscriptionType.JOB_KEYWORD, "?!").andExpect(status().isBadRequest)
         create(SubscriptionType.EVENT_KEYWORD, "가".repeat(51)).andExpect(status().isBadRequest)
         create(SubscriptionType.EVENT_KEYWORD, "가".repeat(50)).andExpect(status().isCreated)
+    }
+
+    @Test
+    fun `한 사람이 만들 수 있는 수를 넘으면 409 이고, 하나 지우면 다시 만들 수 있다`() {
+        val subscriptions = List(SubscriptionService.MAX_PER_USER) {
+            Subscription(user = user, type = SubscriptionType.EVENT_KEYWORD, keyword = "단어$it").also(entityManager::persist)
+        }
+        entityManager.flush()
+
+        create(SubscriptionType.JOB_KEYWORD, "서울").andExpect(status().isConflict)
+
+        entityManager.remove(subscriptions.first())
+        create(SubscriptionType.JOB_KEYWORD, "서울").andExpect(status().isCreated)
     }
 
     private fun create(type: SubscriptionType, keyword: String): ResultActions =

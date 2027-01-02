@@ -88,6 +88,40 @@ class FileStorageServiceTest {
     }
 
     @Nested
+    @DisplayName("삭제")
+    inner class DeleteTests {
+
+        @Test
+        @DisplayName("저장한 주소로 지운다")
+        fun deletesStoredFile() {
+            val url = service.uploadFile(TestFixtures.pngFile("f", "logo.png"), "hosts")
+
+            assertThat(service.deleteFile(url)).isTrue()
+            assertThat(storedFiles("hosts")).isEmpty()
+        }
+
+        @Test
+        @DisplayName("업로드 폴더 밖을 가리키는 주소는 지우지 않는다")
+        fun keepsFilesOutside() {
+            val outside = Files.createTempFile(uploadDir.parent, "outside", ".txt")
+            try {
+                listOf(
+                    "https://api.example.com/uploads/../${outside.fileName}",
+                    "https://api.example.com/uploads/hosts/../../${outside.fileName}",
+                    "https://api.example.com/uploads/$outside",
+                    "https://api.example.com/uploads/",
+                    "https://cdn.example.com/logo.png",
+                ).forEach { assertThat(service.deleteFile(it)).describedAs(it).isFalse() }
+
+                assertThat(outside).exists()
+                assertThat(uploadDir).exists()
+            } finally {
+                Files.deleteIfExists(outside)
+            }
+        }
+    }
+
+    @Nested
     @DisplayName("거절")
     inner class RejectTests {
 
