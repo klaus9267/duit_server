@@ -28,7 +28,7 @@ interface WardJoinRequestRepository : JpaRepository<WardJoinRequest, Long> {
     )
     fun countWaiting(@Param("wardId") wardId: Long, @Param("since") since: LocalDateTime): Long
 
-    /** 다른 병동의 요청은 그 병동을 잠그지 않고 거둔다. 그사이 지워졌어도 실패하지 않게 바로 UPDATE 한다 */
+    /** 그 병동을 잠그지 않고 거둔다. 그사이 지워졌어도 실패하지 않게 바로 UPDATE 한다 */
     @Modifying
     @Query("UPDATE WardJoinRequest r SET r.status = duit.server.domain.ward.entity.WardJoinRequestStatus.CANCELLED WHERE r.id IN :ids")
     fun cancelAll(@Param("ids") ids: Collection<Long>)

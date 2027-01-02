@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpMethod.DELETE
 import org.springframework.http.HttpMethod.GET
 import org.springframework.http.HttpMethod.POST
+import org.springframework.http.HttpMethod.PUT
 import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.time.LocalDateTime
@@ -81,6 +82,42 @@ class WardMemberIntegrationTest : CommittedIntegrationTestSupport() {
             call(GET, "/api/v1/wards/open/$token", null).andExpect(status().isNotFound)
             ward.create(harin, myName = "김하린").andExpect(status().isCreated)
         }
+    }
+
+    @Nested
+    @DisplayName("맡기기")
+    inner class HandOver {
+
+        @Test
+        fun `나가지 않고 맡기면 둘 다 병동에 남고, 병동 일은 새로 맡은 사람만 한다`() {
+            val seen = handOver(yerin, memberId(harin)).andExpect(status().isOk).json()["ward"]
+
+            assertThat(seen["me"]["owner"].booleanValue()).isFalse()
+            assertThat(owners(harin)).containsExactly("김하린")
+            val rules = mapOf("approvalRequired" to true, "openUpload" to true)
+            call(PUT, "/api/v1/ward/rules", yerin, rules).andExpect(status().isForbidden)
+            call(PUT, "/api/v1/ward/rules", harin, rules).andExpect(status().isOk)
+
+            // 응답을 받지 못해 다시 보내도 그대로고, 새로 맡은 사람이 되돌려 줄 수 있다
+            handOver(yerin, memberId(harin)).andExpect(status().isOk)
+            handOver(harin, memberId(yerin)).andExpect(status().isOk)
+            assertThat(owners(harin)).containsExactly("강예린")
+        }
+
+        @Test
+        fun `병동을 맡은 사람만 병동에 있는 다른 사람에게 맡긴다`() {
+            val sua = createUser("수아").also { ward.join(token, it, "임수아").andExpect(status().isOk) }
+
+            handOver(harin, memberId(sua)).andExpect(status().isForbidden)
+            handOver(yerin, memberId(yerin)).andExpect(status().isBadRequest)
+            handOver(yerin, Long.MAX_VALUE).andExpect(status().isNotFound)
+            assertThat(owners(yerin)).containsExactly("강예린")
+        }
+
+        private fun handOver(userId: Long, memberId: Long): ResultActions = call(PUT, "/api/v1/ward/owner", userId, mapOf("memberId" to memberId))
+
+        private fun owners(userId: Long): List<String> =
+            ward.mine(userId)["ward"]["members"].filter { it["owner"].booleanValue() }.map { it["name"].textValue() }
     }
 
     @Nested
@@ -163,7 +200,8 @@ class WardMemberIntegrationTest : CommittedIntegrationTestSupport() {
     @Test
     fun `아무도 없는 병동, 1년 넘은 근무표와 거기에만 있던 사람, 답이 없던 요청을 지운다`() {
         val yujin = createUser("유진")
-        ward.apply(yujin, myName = "최유진").andExpect(status().isOk)
+        call(PUT, "/api/v1/ward/rules", yerin, mapOf("approvalRequired" to true, "openUpload" to true)).andExpect(status().isOk)
+        ward.join(token, yujin, "최유진").andExpect(status().isOk)
         val later = LocalDateTime.now().plusMonths(14)
 
         wardCleanupService.deleteUnused(later)

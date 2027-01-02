@@ -46,12 +46,12 @@ data class WardPreviewResponse(
     }
 }
 
-@Schema(description = "그 이름의 병동이 이미 있는지")
+@Schema(description = "내가 들어가 있는 병동인지. 남의 병동은 있어도 없는 병동과 똑같이 답한다")
 data class WardLookupResponse(
-    @field:Schema(description = "이미 있어서 새로 만들 수 없다. 들어가기를 요청할 수 있다")
+    @field:Schema(description = "`joined` 와 같다")
     val exists: Boolean,
 
-    @field:Schema(description = "함께 보고 있는 사람 수. 없는 병동이면 0", example = "14")
+    @field:Schema(description = "내 병동을 함께 보고 있는 사람 수. 아니면 0", example = "14")
     val memberCount: Int,
 
     @field:Schema(description = "내가 이미 들어가 있는 병동인지")

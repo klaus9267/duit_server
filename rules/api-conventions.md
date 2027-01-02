@@ -49,7 +49,7 @@ api/v{version}/{resource}
 | UserReportController | `api/v1/user-reports` | v1 | 1 | 전부 |
 | AdminUserReportController | `api/v1/admin/user-reports` | v1 | 2 | 관리자 전용 |
 | WardController | `api/v1/wards` | v1 | 7 | 전부 (`find` 와 `open` 의 보기만 공개) |
-| MyWardController | `api/v1/ward` | v1 | 13 | 전부 |
+| MyWardController | `api/v1/ward` | v1 | 14 | 전부 |
 | WardRosterController | `api/v1/ward/rosters` | v1 | 3 | 전부 |
 | BookmarkController | `api/v1/bookmarks` | v1 | 2 | 전부 |
 | AlarmController | `api/v1/alarms` | v1 | 7 | 전부 |
@@ -171,7 +171,7 @@ fun publicEndpoint() = ...
 - 짧은 번호를 넣어 보는 주소는 `CodeAttemptLimiter` 로 센다. 10분에 5번 틀리면 429 `TOO_MANY_ATTEMPTS` 와 `Retry-After`
 
 ### 병동 (`/api/v1/wards`, `/api/v1/ward` …, 2026-12-27~)
-- `wards` 는 만들고 들어가는 것, `ward` 는 내가 들어가 있는 하나다. 근무표, 초대, 사람들의 달력을 채우는 규칙은 `rules/ward.md`
+- `wards` 는 만들고 들어가는 것과 내 병동 모두(`mine`), `ward` 는 내가 들어가 있는 병동 하나다. 여러 곳이면 그곳에서의 내 번호를 `?me=` 로 보낸다. 근무표, 초대, 사람들의 달력을 채우는 규칙은 `rules/ward.md`
 - 응답과 오류에 아직 들어오지 않은 사람의 온전한 이름을 넣지 않는다. 근무표를 받지 않은 이유는 몇 번째 줄인지로 알린다
 
 ### 잠근 일지 (`/api/v1/diary`, 2026-12-27~)
@@ -491,7 +491,6 @@ fun createEvent(
 | PLUS_LINKED_TO_OTHER | 409 | "다른 듀잇 계정에서 쓰고 있는 구독이에요." | ApiException, 구독 등록 |
 | PLUS_STORE_UNAVAILABLE | 503 | "스토어에 구독을 확인하지 못했어요…" | ApiException, 구독 등록 (Discord 알림 없음) |
 | FEATURE_NOT_READY | 503 | "아직 준비하고 있어요…" | ApiException, 서버에 그 기능의 키가 아직 없음 (Discord 알림 없음) |
-| WARD_ALREADY_EXISTS | 409 | "이미 있는 병동이에요…" | ApiException, 같은 이름의 병동 만들기 |
 | ASSISTANT_UNAVAILABLE · ASSISTANT_PAUSED · ASSISTANT_OVERLOADED | 503 | "앗.. 지금은 요청을 처리할 수 없어요…" 등 사용자에게 그대로 보일 문구 (+ `Retry-After`) | AssistantException (Discord 알림 없음) |
 | ASSISTANT_DAILY_LIMIT | 429 | 오늘 대화를 모두 씀 | AssistantException |
 | ASSISTANT_BUSY | 409 | 앞 질문에 답하는 중 | AssistantException |

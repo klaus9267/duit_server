@@ -14,6 +14,7 @@ import duit.server.domain.ward.repository.WardMemberRepository
 import duit.server.domain.ward.repository.WardRepository
 import duit.server.domain.ward.repository.WardRosterRepository
 import duit.server.domain.ward.repository.WardRosterRowRepository
+import duit.server.domain.ward.repository.findMine
 import duit.server.domain.ward.repository.newInvite
 import jakarta.persistence.EntityNotFoundException
 import org.springframework.stereotype.Service
@@ -42,14 +43,14 @@ class WardInviteService(
 
     /** 지금 열리는 초대. 7일이 지났으면 새로 만들어 준다 */
     @Transactional(propagation = Propagation.SUPPORTS)
-    fun get(now: LocalDateTime = LocalDateTime.now()): WardInviteResponse {
-        val ward = wardMemberRepository.findByUser(securityUtil.getCurrentUserId())?.ward ?: throw WardTransaction.noWard()
-        return if (ward.invite.isOpen(now)) responseOf(ward) else renew(now) { !it.isOpen(now) }
+    fun get(myId: Long?, now: LocalDateTime = LocalDateTime.now()): WardInviteResponse {
+        val ward = wardMemberRepository.findMine(securityUtil.getCurrentUserId(), myId)?.ward ?: throw WardTransaction.noWard()
+        return if (ward.invite.isOpen(now)) responseOf(ward) else renew(myId, now) { !it.isOpen(now) }
     }
 
     /** 새 코드와 링크로 바꾼다. 전에 보낸 것은 이제 열리지 않는다 */
     @Transactional(propagation = Propagation.SUPPORTS)
-    fun renew(now: LocalDateTime = LocalDateTime.now()): WardInviteResponse = renew(now) { true }
+    fun renew(myId: Long?, now: LocalDateTime = LocalDateTime.now()): WardInviteResponse = renew(myId, now) { true }
 
     /** 불러 준 코드로 병동을 찾는다. 로그인하지 않아도 된다 */
     fun find(request: WardCodeRequest, clientIp: String, now: LocalDateTime = LocalDateTime.now()): WardPreviewResponse {
@@ -74,7 +75,7 @@ class WardInviteService(
         return WardNameResponse.from(person, wardRosterRowRepository.findAllByPerson(person.id!!))
     }
 
-    private fun renew(now: LocalDateTime, isNeeded: (WardInvite) -> Boolean): WardInviteResponse = wardTransaction.runMine { locked, _ ->
+    private fun renew(myId: Long?, now: LocalDateTime, isNeeded: (WardInvite) -> Boolean): WardInviteResponse = wardTransaction.runMine(myId) { locked, _ ->
         val ward = locked.ward
         if (isNeeded(ward.invite)) ward.invite = wardRepository.newInvite(now)
         responseOf(ward)
@@ -86,7 +87,7 @@ class WardInviteService(
     private fun previewOf(ward: Ward, viewerId: Long?): WardPreviewResponse {
         val memberCount = wardMemberRepository.countByWard(ward.id!!)
         if (memberCount == 0L) throw closedInvite()
-        val joined = viewerId?.let(wardMemberRepository::findByUser)?.ward?.id == ward.id
+        val joined = viewerId?.let(wardMemberRepository::findAllByUser).orEmpty().any { it.ward.id == ward.id }
         return WardPreviewResponse.from(ward, memberCount.toInt(), joined)
     }
 

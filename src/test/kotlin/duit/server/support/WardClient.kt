@@ -39,28 +39,36 @@ class WardClient(
         return invite(userId)["url"].textValue().substringAfterLast('/')
     }
 
-    fun invite(userId: Long): JsonNode = call(GET, "/api/v1/ward/invite", userId, null).andExpect(status().isOk).json()
+    /** @param me 병동이 여럿일 때 그곳에서의 번호 */
+    fun invite(userId: Long, me: Long? = null): JsonNode = call(GET, "/api/v1/ward/invite${chosen(me)}", userId, null).andExpect(status().isOk).json()
 
     fun join(token: String, userId: Long, name: String, visibility: String = "JOINED_MONTH"): ResultActions =
         call(POST, "/api/v1/wards/open/$token/join", userId, mapOf("name" to name, "visibility" to visibility))
 
-    fun apply(userId: Long, name: String = "72병동", myName: String = "최유진"): ResultActions =
-        call(POST, "/api/v1/wards/join-requests", userId, mapOf("hospital" to hospital, "name" to name, "myName" to myName))
+    fun mine(userId: Long, me: Long? = null): JsonNode = call(GET, "/api/v1/ward${chosen(me)}", userId, null).andExpect(status().isOk).json()
 
-    fun mine(userId: Long): JsonNode = call(GET, "/api/v1/ward", userId, null).andExpect(status().isOk).json()
+    fun all(userId: Long): JsonNode = call(GET, "/api/v1/wards/mine", userId, null).andExpect(status().isOk).json()
 
     /** @param rows 이름마다 1일부터의 근무 종류 ID. `D E - O` 처럼 띄어 쓰고 빈 날은 `-` 로 적는다 */
-    fun upload(userId: Long, month: YearMonth, vararg rows: Pair<String, String>, types: List<Map<String, Any?>> = emptyList()): ResultActions =
+    fun upload(
+        userId: Long,
+        month: YearMonth,
+        vararg rows: Pair<String, String>,
+        types: List<Map<String, Any?>> = emptyList(),
+        me: Long? = null,
+    ): ResultActions =
         call(
-            PUT, "/api/v1/ward/rosters/$month", userId,
+            PUT, "/api/v1/ward/rosters/$month${chosen(me)}", userId,
             mapOf(
                 "types" to types,
                 "rows" to rows.map { (name, duties) -> mapOf("name" to name, "duties" to duties.split(' ').map { id -> id.takeIf { it != "-" } }) },
             ),
         )
 
-    fun roster(userId: Long, month: YearMonth): JsonNode =
-        call(GET, "/api/v1/ward/rosters/$month", userId, null).andExpect(status().isOk).json()
+    fun roster(userId: Long, month: YearMonth, me: Long? = null): JsonNode =
+        call(GET, "/api/v1/ward/rosters/$month${chosen(me)}", userId, null).andExpect(status().isOk).json()
+
+    private fun chosen(me: Long?) = me?.let { "?me=$it" }.orEmpty()
 
     private fun ResultActions.json(): JsonNode = objectMapper.readTree(andReturn().response.getContentAsString(Charsets.UTF_8))
 }

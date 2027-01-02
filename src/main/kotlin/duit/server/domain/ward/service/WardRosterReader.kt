@@ -14,6 +14,7 @@ import duit.server.domain.ward.entity.WardRosterRow
 import duit.server.domain.ward.repository.WardMemberRepository
 import duit.server.domain.ward.repository.WardRosterRepository
 import duit.server.domain.ward.repository.WardRosterRowRepository
+import duit.server.domain.ward.repository.findMine
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -34,8 +35,8 @@ class WardRosterReader(
     private val sharedDutyReader: SharedDutyReader,
 ) {
 
-    fun read(userId: Long, month: YearMonth, today: LocalDate): WardRosterResponse {
-        val me = wardMemberRepository.findByUser(userId) ?: throw WardTransaction.noWard()
+    fun read(userId: Long, myId: Long?, month: YearMonth, today: LocalDate): WardRosterResponse {
+        val me = wardMemberRepository.findMine(userId, myId) ?: throw WardTransaction.noWard()
         val wardId = me.ward.id!!
         val from = month.atDay(1)
         val to = month.atEndOfMonth()
@@ -49,12 +50,23 @@ class WardRosterReader(
         val accesses = members.map { DutyAccess(it.user.id!!, SHARES, if (it.id == me.id) from else it.visibleFrom(today)) }
         val duties = sharedDutyReader.read(accesses, from, to)
 
-        val joined = members.map {
-            WardRosterPersonResponse(it.id, it.name, it.id in lineByMember, SharedDutyResponse.listOf(duties.getValue(it.user.id!!)))
+        // 근무표가 없는 달에는 누가 이 병동에서 일하는지 알 수 없어 가르지 않는다
+        val elsewhere = if (roster == null) emptyMap() else
+            dutyDayRepository.findDutyDaysOfOtherWards(members.map { it.user.id!! }, wardId, from, to).groupBy({ it.userId }, { it.date })
+        val joined = members.map { member ->
+            val shared = duties.getValue(member.user.id!!)
+            val workDates = shared.duties.filterKeys { !it.kind.isOff }.values.flatten().toSet()
+            WardRosterPersonResponse(
+                memberId = member.id,
+                name = member.name,
+                inRoster = member.id in lineByMember,
+                duties = SharedDutyResponse.listOf(shared),
+                elsewhere = elsewhere[member.user.id].orEmpty().filter { it in workDates }.sorted(),
+            )
         }
         val waiting = rows.filter { it.person.member == null }.map {
             val shared = sharedDutyReader.share(it.dutiesByDate(roster!!), SHARES, from, to)
-            WardRosterPersonResponse(memberId = null, it.person.maskedName, inRoster = true, SharedDutyResponse.listOf(shared))
+            WardRosterPersonResponse(memberId = null, it.person.maskedName, inRoster = true, SharedDutyResponse.listOf(shared), elsewhere = emptyList())
         }
         return WardRosterResponse(
             month = month,
@@ -62,7 +74,7 @@ class WardRosterReader(
             uploaderName = roster?.uploader?.let { uploader -> members.find { it.user.id == uploader.id }?.name },
             people = joined + waiting,
             differences = if (me.id !in lineByMember) emptyList() else
-                dutyDayRepository.findRosterDifferences(userId, from, to).map { WardRosterDifferenceResponse(it.date, it.typeId) },
+                dutyDayRepository.findRosterDifferences(userId, wardId, from, to).map { WardRosterDifferenceResponse(it.date, it.typeId) },
         )
     }
 

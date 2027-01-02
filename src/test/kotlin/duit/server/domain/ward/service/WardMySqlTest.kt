@@ -45,15 +45,14 @@ class WardMySqlTest : MySqlIntegrationTestSupport() {
     private val month = YearMonth.now()
 
     @Test
-    fun `같은 병동을 한꺼번에 만들어도 하나만 생기고, 한 사람이 여러 번 눌러도 그 병동에 있다`() {
+    fun `한 사람이 병동 만들기를 여러 번 눌러도 하나만 생기고, 여럿이 같은 이름으로 만들면 저마다 생긴다`() {
         val people = List(4) { createUser() }
 
-        val statuses = concurrently(8) { ward.create(people[it % 4]).status() to people[it % 4] }.map { it.getOrThrow() }
+        concurrently(8) { ward.create(people[it % 4]).status() }.forEach { assertThat(it.getOrThrow()).isEqualTo(201) }
 
-        val winner = statuses.filter { it.first == 201 }.map { it.second }.toSet().single()
-        assertThat(statuses.filter { it.second != winner }.map { it.first }).containsOnly(409)
-        assertThat(statuses.filter { it.second == winner }.map { it.first }).containsOnly(201)
-        assertThat(ward.mine(winner)["ward"]["members"]).hasSize(1)
+        assertThat(people).allSatisfy { assertThat(ward.mine(it)["ward"]["members"]).hasSize(1) }
+        assertThat(people.map { ward.invite(it)["code"].textValue() }.toSet()).hasSize(4)
+        assertThat(wardCount()).isEqualTo(4)
     }
 
     @Test
@@ -158,7 +157,7 @@ class WardMySqlTest : MySqlIntegrationTestSupport() {
         val token = ward.open(owner)
         val leaving = createUser()
         ward.join(token, leaving, "간호사1").andExpect(status().isOk)
-        val wardId = transactionTemplate.execute { wardMemberRepository.findByUser(owner)!!.ward.id!! }!!
+        val wardId = transactionTemplate.execute { wardMemberRepository.findAllByUser(owner).single().ward.id!! }!!
 
         val attempts = mutableListOf<Int>()
         wardTransaction.run(wardId) { locked ->
@@ -185,6 +184,10 @@ class WardMySqlTest : MySqlIntegrationTestSupport() {
     }
 
     private fun accept(userId: Long, request: JsonNode): ResultActions = call(POST, "/api/v1/ward/requests/${request["id"]}/accept", userId)
+
+    private fun wardCount(): Int = transactionTemplate.execute {
+        entityManager.createNativeQuery("SELECT COUNT(*) FROM wards WHERE hospital = :hospital").setParameter("hospital", ward.hospital).singleResult as Number
+    }!!.toInt()
 
     private fun leftFills(): Int = transactionTemplate.execute {
         entityManager.createNativeQuery("SELECT COUNT(*) FROM ward_roster_fills").singleResult as Number

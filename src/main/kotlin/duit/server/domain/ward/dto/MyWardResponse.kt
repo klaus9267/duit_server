@@ -17,6 +17,15 @@ data class MyWardResponse(
     val request: MyWardRequestResponse?,
 )
 
+@Schema(description = "내 병동 모두와, 들어가고 싶다고 해 둔 병동 모두")
+data class MyWardsResponse(
+    @field:Schema(description = "들어간 순서")
+    val wards: List<WardResponse>,
+
+    @field:Schema(description = "답을 기다리거나 받아들여지지 않은 요청 (최근 것부터)")
+    val requests: List<MyWardRequestResponse>,
+)
+
 data class WardResponse(
     @field:Schema(example = "가나대학교병원")
     val hospital: String,
@@ -112,6 +121,9 @@ data class WardJoinRequestResponse(
 
 @Schema(description = "내가 들어가고 싶다고 해 둔 병동")
 data class MyWardRequestResponse(
+    @field:Schema(description = "요청 번호. 거둘 때 쓴다", example = "5")
+    val id: Long,
+
     @field:Schema(example = "가나대학교병원")
     val hospital: String,
 
@@ -128,6 +140,7 @@ data class MyWardRequestResponse(
 ) {
     companion object {
         fun from(request: WardJoinRequest, owner: WardMember) = MyWardRequestResponse(
+            id = request.id!!,
             hospital = request.ward.hospital,
             name = request.ward.name,
             ownerName = owner.name.takeIf { request.invited },

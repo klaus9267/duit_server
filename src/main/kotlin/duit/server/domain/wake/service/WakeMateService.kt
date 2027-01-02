@@ -92,10 +92,10 @@ class WakeMateService(
     private val WakeAlarm.isQuietPhone: Boolean
         get() = phone.quietSince?.let { it < ringsAt } ?: false
 
-    private fun findColleagueIds(userId: Long): Set<Long> {
-        val ward = wardMemberRepository.findByUser(userId)?.ward ?: return emptySet()
-        return wardMemberRepository.findAllByWard(ward.id!!).mapTo(LinkedHashSet()) { it.user.id!! } - userId
-    }
+    private fun findColleagueIds(userId: Long): Set<Long> =
+        wardMemberRepository.findAllByUser(userId)
+            .flatMap { wardMemberRepository.findAllByWard(it.ward.id!!) }
+            .mapTo(LinkedHashSet()) { it.user.id!! } - userId
 
     private fun findFriendIds(userId: Long): Set<Long> =
         friendshipRepository.findFriends(userId)
