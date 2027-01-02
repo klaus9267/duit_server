@@ -81,7 +81,7 @@ data class WardRosterTypeRequest(
 }
 
 data class WardRosterRowRequest(
-    @field:Schema(description = "근무표에 적힌 이름. 아직 들어오지 않은 사람은 가린 이름만 남기고 버린다", example = "강예린")
+    @field:Schema(description = "근무표에 적힌 이름. 아직 들어오지 않은 사람은 가린 이름만 남기고 버리고, 무슨 휴가인지도 남기지 않는다", example = "강예린")
     val name: String,
 
     @field:Schema(description = "1일부터의 근무 종류 ID. 비어 있는 날은 null", example = "[\"D\", \"E\", null, \"O\"]")

@@ -9,12 +9,14 @@ import duit.server.domain.duty.entity.DutyTypeDetail
  */
 object DefaultDutyTypes {
 
+    const val OFF_ID = "O"
+
     private val TYPES: Map<String, DutyTypeDetail> = mapOf(
         "D" to DutyTypeDetail("D", "데이", DutyKind.DAY, startMinute = 7 * 60, endMinute = 15 * 60),
         "E" to DutyTypeDetail("E", "이브닝", DutyKind.EVENING, startMinute = 15 * 60, endMinute = 23 * 60),
         "N" to DutyTypeDetail("N", "나이트", DutyKind.NIGHT, startMinute = 23 * 60, endMinute = 7 * 60),
         "T" to DutyTypeDetail("교", "교육", DutyKind.EDUCATION, startMinute = 9 * 60, endMinute = 17 * 60),
-        "O" to DutyTypeDetail("O", "오프", DutyKind.OFF),
+        OFF_ID to DutyTypeDetail("O", "오프", DutyKind.OFF),
         "em" to DutyTypeDetail("응", "응급 오프", DutyKind.OFF, emergencyOff = true),
         "V" to DutyTypeDetail("연", "연차", DutyKind.LEAVE, leaveQuarters = 4),
         "hf" to DutyTypeDetail("반", "반차", DutyKind.LEAVE, leaveQuarters = 2),

@@ -3,6 +3,7 @@ package duit.server.domain.ward.entity
 import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
+import duit.server.domain.duty.entity.DutyKind
 import duit.server.domain.duty.entity.DutyTypeDetail
 import duit.server.domain.duty.service.DefaultDutyTypes
 import duit.server.domain.user.entity.User
@@ -49,7 +50,25 @@ class WardRoster(
     var uploadedAt: LocalDateTime,
 ) {
     /** 고치지 않은 기본 종류는 [types] 에 없을 수 있다 */
-    fun typeOf(typeId: String): DutyTypeDetail? = types[typeId] ?: DefaultDutyTypes[typeId]
+    fun typeOf(typeId: String): DutyTypeDetail? = if (typeId == LEAVE_ID) LEAVE else types[typeId] ?: DefaultDutyTypes[typeId]
+
+    fun withoutReasons(duties: List<String?>): List<String?> = duties.map { it?.let(::withoutReason) }
+
+    /** 왜 쉬는지 알 수 없는 종류로 바꾼다. 반차처럼 하루의 일부만 쉬는 것은 연차에서 빠지는 것이라 그대로 둔다 */
+    private fun withoutReason(typeId: String): String {
+        val type = typeOf(typeId) ?: return typeId
+        return when {
+            type.kind == DutyKind.LEAVE && type.leaveQuarters !in 1..3 -> LEAVE_ID
+            type.kind == DutyKind.OFF && typeId !in DefaultDutyTypes.ids -> DefaultDutyTypes.OFF_ID
+            else -> typeId
+        }
+    }
+
+    companion object {
+        /** 무슨 휴가인지 지운 휴가. 사람이 쓰는 종류의 ID 와 겹치지 않게 영문·숫자가 아닌 글자를 넣는다 */
+        const val LEAVE_ID = "~leave"
+        private val LEAVE = DutyTypeDetail("휴", "휴가", DutyKind.LEAVE)
+    }
 }
 
 @Converter
@@ -87,11 +106,19 @@ class WardRosterRow(
     @OnDelete(action = OnDeleteAction.CASCADE)
     val person: WardPerson,
 
-    /** 1일부터의 근무 종류 ID ([WardRoster.types]). 비어 있는 날은 null */
-    @Convert(converter = RosterDutiesConverter::class)
-    @Column(nullable = false, updatable = false, length = RosterDutiesConverter.LENGTH)
-    val duties: List<String?>,
+    duties: List<String?>,
 ) {
+    /** 1일부터의 근무 종류 ID ([WardRoster.typeOf]). 비어 있는 날은 null. 들어오지 않은 사람의 줄에는 왜 쉬는지 남기지 않는다 */
+    @Convert(converter = RosterDutiesConverter::class)
+    @Column(nullable = false, length = RosterDutiesConverter.LENGTH)
+    var duties: List<String?> = if (person.member == null) roster.withoutReasons(duties) else duties
+        protected set
+
+    /** 이 사람으로 들어와 있던 회원이 병동을 떠났다 */
+    fun forgetReasons() {
+        duties = roster.withoutReasons(duties)
+    }
+
     /** 근무가 적힌 날의 수 */
     val dutyCount: Int
         get() = duties.count { it != null }
