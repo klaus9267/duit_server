@@ -2,6 +2,7 @@ package duit.server.domain.ward.service
 
 import duit.server.domain.alarm.service.AlarmMessage
 import duit.server.domain.alarm.service.MessageAlarmService
+import duit.server.domain.ward.entity.WardMember
 import io.mockk.every
 import io.mockk.mockk
 import org.assertj.core.api.Assertions.assertThat
@@ -27,8 +28,10 @@ class WardNoticesTest {
             received += userIds
         }
 
-        wardNotices.rosterChanged(YearMonth.of(2027, 1), mapOf(1L to 3, withdrawnId to 1, 3L to 2))
+        wardNotices.rosterChanged(YearMonth.of(2027, 1), mapOf(memberOf(1L) to 3, memberOf(withdrawnId) to 1, memberOf(3L) to 2))
 
         assertThat(received).containsExactly(1L, 3L)
     }
+
+    private fun memberOf(userId: Long) = mockk<WardMember>(relaxed = true) { every { user.id } returns userId }
 }

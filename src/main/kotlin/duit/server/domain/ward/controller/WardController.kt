@@ -3,6 +3,7 @@ package duit.server.domain.ward.controller
 import duit.server.application.common.RequireAuth
 import duit.server.application.security.ClientIpResolver
 import duit.server.domain.ward.dto.MyWardResponse
+import duit.server.domain.ward.dto.MyWardsResponse
 import duit.server.domain.ward.dto.WardCodeRequest
 import duit.server.domain.ward.dto.WardCreateRequest
 import duit.server.domain.ward.dto.WardJoinRequestBody
@@ -12,6 +13,7 @@ import duit.server.domain.ward.dto.WardNameResponse
 import duit.server.domain.ward.dto.WardPreviewResponse
 import duit.server.domain.ward.service.WardEntryService
 import duit.server.domain.ward.service.WardInviteService
+import duit.server.domain.ward.service.WardService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -29,17 +31,27 @@ import org.springframework.web.bind.annotation.RestController
 
 @RestController
 @RequestMapping("api/v1/wards")
-@Tag(name = "Ward", description = "병동 만들기, 초대로 들어가기")
+@Tag(name = "Ward", description = "병동 만들기, 초대로 들어가기. 한 사람은 병동 5곳까지 들어간다")
 class WardController(
+    private val wardService: WardService,
     private val wardEntryService: WardEntryService,
     private val wardInviteService: WardInviteService,
     private val clientIpResolver: ClientIpResolver,
 ) {
 
+    @GetMapping("/mine")
+    @Operation(
+        summary = "내 병동 모두 보기",
+        description = "들어가 있는 병동과, 들어가고 싶다고 해 둔 병동. 병동마다 `me.memberId` 를 `/api/v1/ward…` 의 `me` 로 보내 고른다",
+    )
+    @RequireAuth
+    @ResponseStatus(HttpStatus.OK)
+    fun getMyWards(): MyWardsResponse = wardService.getAll()
+
     @PostMapping
     @Operation(
         summary = "병동 만들기",
-        description = "만든 사람이 병동을 맡는다. 같은 이름의 병동이 있어도 따로 만들어진다. 다른 병동에 들어가 있으면 409. " +
+        description = "만든 사람이 병동을 맡는다. 같은 이름의 병동이 있어도 따로 만들어진다. 5곳에 들어가 있거나 요청해 두었으면 409. " +
             "이미 만들어 들어가 있는 병동이면 그대로 답하므로, 응답을 받지 못했으면 다시 보내도 된다",
     )
     @RequireAuth

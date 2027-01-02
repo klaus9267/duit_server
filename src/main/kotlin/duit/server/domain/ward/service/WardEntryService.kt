@@ -1,8 +1,8 @@
 package duit.server.domain.ward.service
 
 import duit.server.application.security.SecurityUtil
-import duit.server.domain.common.extensions.executeRetryingDeadlock
 import duit.server.domain.common.extensions.tidied
+import duit.server.domain.profile.service.PeopleTransaction
 import duit.server.domain.user.repository.UserRepository
 import duit.server.domain.ward.dto.MyWardResponse
 import duit.server.domain.ward.dto.WardCreateRequest
@@ -19,7 +19,6 @@ import duit.server.domain.ward.repository.WardMemberRepository
 import duit.server.domain.ward.repository.WardRepository
 import duit.server.domain.ward.repository.newInvite
 import jakarta.persistence.EntityNotFoundException
-import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
@@ -37,6 +36,7 @@ class WardEntryService(
     private val wardNotices: WardNotices,
     private val myWardReader: MyWardReader,
     private val wardTransaction: WardTransaction,
+    private val peopleTransaction: PeopleTransaction,
     private val transactionTemplate: TransactionTemplate,
     private val securityUtil: SecurityUtil,
 ) {
@@ -53,25 +53,22 @@ class WardEntryService(
         require(name.count { !it.isWhitespace() } >= Ward.MIN_NAME_LENGTH) { "병동 이름은 ${Ward.MIN_NAME_LENGTH}자 이상이어야 합니다" }
         val myName = WardNames.tidy(request.myName)
 
-        if (!hasJoined(userId, hospital, name)) {
-            try {
-                transactionTemplate.executeRetryingDeadlock {
-                    val rules = WardRules(request.approvalRequired, request.openUpload)
-                    val ward = wardRepository.save(Ward(null, hospital, name, rules, wardRepository.newInvite(now), createdAt = now))
-                    enter(ward, userId, myName, request.visibility, owner = true, now = now)
-                }
-            } catch (e: DataIntegrityViolationException) {
-                // 내가 두 번 누른 것이 한발 먼저 저장됐다
-                if (!hasJoined(userId, hospital, name)) throw e
+        // 두 번 눌러도 하나만 생기게 나를 잠근다
+        val wardId = peopleTransaction.run(listOf(userId)) {
+            findJoined(userId, hospital, name)?.id ?: run {
+                requireFewWards(userId, now)
+                val rules = WardRules(request.approvalRequired, request.openUpload)
+                val ward = wardRepository.save(Ward(null, hospital, name, rules, wardRepository.newInvite(now), createdAt = now))
+                enter(ward, userId, myName, request.visibility, owner = true, now = now)
+                ward.id!!
             }
         }
-        return myWardReader.read(userId, now)
+        return myWardReader.readIn(userId, wardId, now)
     }
 
     /** 내가 들어가 있는 병동이면 그렇다고 답하고, 아니면 그 병동이 있든 없든 똑같이 없다고 답한다 */
     fun lookUp(hospital: String, name: String): WardLookupResponse {
-        val ward = wardMemberRepository.findByUser(securityUtil.getCurrentUserId())?.ward?.takeIf { it.isCalled(hospital.tidied(), name.tidied()) }
-            ?: return WardLookupResponse.ABSENT
+        val ward = findJoined(securityUtil.getCurrentUserId(), hospital.tidied(), name.tidied()) ?: return WardLookupResponse.ABSENT
         return WardLookupResponse(exists = true, memberCount = wardMemberRepository.countByWard(ward.id!!).toInt(), joined = true)
     }
 
@@ -84,7 +81,7 @@ class WardEntryService(
             if (locked.hasMember(userId)) return@run false
             val invite = locked.ward.invite
             if (invite.token != token || !invite.isOpen(now)) throw WardInviteService.closedInvite()
-            requireNoWard(userId)
+            requireFewWards(userId, now, exceptWardId = wardId)
 
             val guarded = wardJoinRequestRepository.findAllByUser(userId).any { it.ward.id == wardId && it.guarded }
             if (locked.ward.rules.approvalRequired || guarded) {
@@ -96,41 +93,48 @@ class WardEntryService(
             true
         }
         if (entered) wardRosterFiller.fill(userId)
-        return myWardReader.read(userId, now)
+        return myWardReader.readIn(userId, wardId, now)
     }
 
-    /** 들어가고 싶다고 한 것을 거둔다. 이미 없으면 그대로 끝낸다 */
-    fun cancelRequest() {
+    /** 들어가고 싶다고 한 것을 거둔다. 고르지 않으면 모두 거둔다. 이미 없으면 그대로 끝낸다 */
+    fun cancelRequest(requestId: Long?) {
         val userId = securityUtil.getCurrentUserId()
-        transactionTemplate.executeWithoutResult { cancelRequests(userId) }
+        transactionTemplate.executeWithoutResult { cancelRequests(userId) { requestId == null || it.id == requestId } }
     }
 
-    fun accept(requestId: Long, now: LocalDateTime = LocalDateTime.now()): MyWardResponse {
-        wardTransaction.runMine { locked, me ->
+    fun accept(requestId: Long, myId: Long?, now: LocalDateTime = LocalDateTime.now()): MyWardResponse {
+        wardTransaction.runMine(myId) { locked, me ->
             locked.requireOwner(me)
             val request = wardJoinRequestRepository.findByIdOrNull(requestId)
                 ?.takeIf { it.ward.id == locked.ward.id && it.isWaiting(now) }
                 ?: throw EntityNotFoundException("없거나 이미 끝난 요청입니다")
             val userId = request.user.id!!
             requireRoom(locked)
-            check(wardMemberRepository.findByUser(userId) == null) { "그사이 다른 병동에 들어간 사람입니다" }
+            check(wardMemberRepository.findAllByUser(userId).size < MAX_WARDS) { "그사이 다른 병동에 들어가 더 들어올 수 없는 사람입니다" }
 
             wardJoinRequestRepository.deleteAllByIdInBatch(listOf(requestId))
-            val dutyCount = enter(locked.ward, userId, request.name, request.visibility, owner = false, now = now)
+            val (member, dutyCount) = enter(locked.ward, userId, request.name, request.visibility, owner = false, now = now)
             wardRosterFiller.startAfterCommit(listOf(userId))
-            wardNotices.accepted(locked.ward, userId, dutyCount)
+            wardNotices.accepted(member, dutyCount)
         }
-        return myWardReader.read(securityUtil.getCurrentUserId(), now)
+        return myWardReader.read(securityUtil.getCurrentUserId(), myId, now)
     }
 
     /** 들어오고 싶다는 요청을 받지 않는다. 이미 끝난 요청이면 그대로 끝낸다 */
-    fun decline(requestId: Long, now: LocalDateTime = LocalDateTime.now()) = wardTransaction.runMine { locked, me ->
+    fun decline(requestId: Long, myId: Long?, now: LocalDateTime = LocalDateTime.now()) = wardTransaction.runMine(myId) { locked, me ->
         locked.requireOwner(me)
         wardJoinRequestRepository.findByIdOrNull(requestId)?.takeIf { it.ward.id == locked.ward.id && it.isWaiting(now) }?.decline() ?: Unit
     }
 
-    /** @return 근무표에서 찾은 자기 근무의 수. 달력에 채워진다 */
-    private fun enter(ward: Ward, userId: Long, name: String, visibility: WardVisibility, owner: Boolean, now: LocalDateTime): Int {
+    /** @return 들어온 사람과, 근무표에서 찾아 달력에 채워질 자기 근무의 수 */
+    private fun enter(
+        ward: Ward,
+        userId: Long,
+        name: String,
+        visibility: WardVisibility,
+        owner: Boolean,
+        now: LocalDateTime,
+    ): Pair<WardMember, Int> {
         val member = wardMemberRepository.save(
             WardMember(
                 ward = ward,
@@ -141,8 +145,8 @@ class WardEntryService(
                 joinedAt = now,
             )
         )
-        cancelRequests(userId)
-        return wardPeople.find(ward.id!!, name)?.let { wardPeople.link(member, it, now) } ?: 0
+        cancelRequests(userId) { it.ward.id == ward.id }
+        return member to (wardPeople.find(ward.id!!, name)?.let { wardPeople.link(member, it, now) } ?: 0)
     }
 
     private fun ask(locked: LockedWard, userId: Long, name: String, visibility: WardVisibility, now: LocalDateTime) {
@@ -153,8 +157,6 @@ class WardEntryService(
                 "답을 기다리는 사람이 많아 지금은 요청할 수 없습니다"
             }
         }
-        cancelRequests(userId, exceptWardId = ward.id)
-
         val request = previous?.apply { requestAgain(name, visibility, now) } ?: wardJoinRequestRepository.save(
             WardJoinRequest(
                 ward = ward,
@@ -166,26 +168,28 @@ class WardEntryService(
             )
         )
         if (request.takeNotice(now)) {
-            wardNotices.joinRequested(ward, locked.owner.user.id!!, name, inRoster = wardPeople.find(ward.id!!, name) != null)
+            wardNotices.joinRequested(locked.owner, name, inRoster = wardPeople.find(ward.id!!, name) != null)
         }
     }
 
-    /** 한 사람은 한 병동에만 들어가므로, 한 곳에 들어가거나 새로 요청하면 다른 곳에 해 둔 요청은 거둔다 */
-    private fun cancelRequests(userId: Long, exceptWardId: Long? = null) {
+    private fun cancelRequests(userId: Long, isMeant: (WardJoinRequest) -> Boolean) {
         val ids = wardJoinRequestRepository.findAllByUser(userId)
-            .filter { it.status != WardJoinRequestStatus.CANCELLED && it.ward.id != exceptWardId }
+            .filter { it.status != WardJoinRequestStatus.CANCELLED && isMeant(it) }
             .map { it.id!! }
         if (ids.isNotEmpty()) wardJoinRequestRepository.cancelAll(ids)
     }
 
-    /** 이미 그 이름의 병동에 들어가 있는지. 다른 병동에 들어가 있으면 409 */
-    private fun hasJoined(userId: Long, hospital: String, name: String): Boolean {
-        val ward = wardMemberRepository.findByUser(userId)?.ward ?: return false
-        check(ward.isCalled(hospital, name)) { ALREADY_IN_OTHER_WARD }
-        return true
-    }
+    /** 내가 들어가 있는, 그 이름의 병동 */
+    private fun findJoined(userId: Long, hospital: String, name: String): Ward? =
+        wardMemberRepository.findAllByUser(userId).map { it.ward }.find { it.isCalled(hospital, name) }
 
-    private fun requireNoWard(userId: Long) = check(wardMemberRepository.findByUser(userId) == null) { ALREADY_IN_OTHER_WARD }
+    /** 답을 기다리는 병동도 센다. 확인되면 들어가기 때문이다 */
+    private fun requireFewWards(userId: Long, now: LocalDateTime, exceptWardId: Long? = null) {
+        val waiting = wardJoinRequestRepository.findAllByUser(userId).count { it.isWaiting(now) && it.ward.id != exceptWardId }
+        check(wardMemberRepository.findAllByUser(userId).size + waiting < MAX_WARDS) {
+            "병동은 ${MAX_WARDS}곳까지 들어갈 수 있습니다. 먼저 다른 병동에서 나오거나 요청을 거둬 주세요"
+        }
+    }
 
     private fun requireRoom(locked: LockedWard) = check(locked.members.size < MAX_MEMBERS) { "병동에 들어올 수 있는 사람이 가득 찼습니다 (${MAX_MEMBERS}명)" }
 
@@ -193,6 +197,7 @@ class WardEntryService(
         const val MAX_MEMBERS = 200
         const val MAX_WAITING = 100
 
-        private const val ALREADY_IN_OTHER_WARD = "이미 다른 병동에 들어가 있습니다. 먼저 그 병동에서 나와 주세요"
+        /** 한 사람이 들어가는 병동. 두세 곳의 근무표를 챙기는 사람과, 옮긴 뒤에도 전 병동에 남는 사람이 있다 */
+        const val MAX_WARDS = 5
     }
 }

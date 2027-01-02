@@ -31,28 +31,28 @@ class WardRosterService(
     private val securityUtil: SecurityUtil,
 ) {
 
-    fun get(month: YearMonth, now: LocalDateTime = LocalDateTime.now()): WardRosterResponse {
+    fun get(month: YearMonth, myId: Long?, now: LocalDateTime = LocalDateTime.now()): WardRosterResponse {
         requireKept(month, now)
-        return wardRosterReader.read(securityUtil.getCurrentUserId(), month, now.toLocalDate())
+        return wardRosterReader.read(securityUtil.getCurrentUserId(), myId, month, now.toLocalDate())
     }
 
     /** 한 달 근무표를 올린다. 이미 있으면 통째로 바꾼다. 내 달력은 바로, 다른 사람의 달력은 곧이어 맞춘다 */
-    fun upload(month: YearMonth, request: WardRosterRequest, now: LocalDateTime = LocalDateTime.now()): WardRosterResponse {
+    fun upload(month: YearMonth, request: WardRosterRequest, myId: Long?, now: LocalDateTime = LocalDateTime.now()): WardRosterResponse {
         requireKept(month, now)
         request.requireValid(month)
         if (!wardNames.available) throw ApiException(ErrorCode.FEATURE_NOT_READY)
 
-        wardTransaction.runMine { locked, me ->
+        wardTransaction.runMine(myId) { locked, me ->
             locked.requireUploader(me)
             replace(locked, me, month.atDay(1), request, now)
         }
         wardRosterFiller.fill(securityUtil.getCurrentUserId())
-        return get(month, now)
+        return get(month, myId, now)
     }
 
     /** 잘못 올린 근무표를 지운다. 사람들의 달력에서도 근무표를 따르던 날이 비고, 따로 고친 날은 그대로 남는다. 이미 없으면 그대로 끝낸다 */
-    fun delete(month: YearMonth, now: LocalDateTime = LocalDateTime.now()) {
-        wardTransaction.runMine { locked, me ->
+    fun delete(month: YearMonth, myId: Long?, now: LocalDateTime = LocalDateTime.now()) {
+        wardTransaction.runMine(myId) { locked, me ->
             val roster = wardRosterRepository.findByMonth(locked.ward.id!!, month.atDay(1)) ?: return@runMine
             if (me !== locked.owner && roster.uploader?.id != me.user.id) {
                 throw AccessDeniedException("근무표는 올린 사람과 병동을 맡은 사람만 지울 수 있습니다")
@@ -100,11 +100,13 @@ class WardRosterService(
         before: Map<Long, List<Shift?>>?,
         after: Map<Long, List<Shift?>>,
     ) {
-        val listeners = locked.members.filter { it !== me && it.rosterAlarm }.map { it.user.id!! }
+        val listeners = locked.members.filter { it !== me && it.rosterAlarm }
         if (before == null) {
-            wardNotices.rosterUploaded(locked.ward, month, listeners.associateWith { after[it].orEmpty().count { shift -> shift != null } })
+            wardNotices.rosterUploaded(month, listeners.associateWith { after[it.user.id!!].orEmpty().count { shift -> shift != null } })
         } else {
-            val changedDays = listeners.associateWith { countChanged(before[it].orEmpty(), after[it] ?: return@associateWith 0) }
+            val changedDays = listeners.associateWith {
+                countChanged(before[it.user.id!!].orEmpty(), after[it.user.id!!] ?: return@associateWith 0)
+            }
             wardNotices.rosterChanged(month, changedDays.filterValues { it > 0 })
         }
     }

@@ -32,14 +32,29 @@ interface DutyDayRepository : SyncedRowRepository<DutyDay, DutyDayId> {
     @Query("SELECT COUNT(d) FROM DutyDay d WHERE d.id.userId = :userId AND d.stamp.deleted = FALSE AND d.detail.typeId IS NOT NULL")
     fun countDutyDays(@Param("userId") userId: Long): Long
 
-    /** 병동 근무표와 다르게 적어 둔 날과 근무표에 적힌 근무 (날짜순) */
+    /** [wardId] 가 아닌 병동의 근무표가 채웠고 사람이 고치지 않은 날 */
+    @Query(
+        "SELECT new duit.server.domain.duty.repository.DutyDayRow(d.id.userId, d.id.dutyDate, d.detail.typeId) FROM DutyDay d " +
+            "WHERE d.id.userId IN :userIds AND d.id.dutyDate BETWEEN :from AND :to " +
+            "AND d.stamp.deleted = FALSE AND d.detail.typeId = d.rosterTypeId AND d.rosterWardId <> :wardId"
+    )
+    fun findDutyDaysOfOtherWards(
+        @Param("userIds") userIds: Collection<Long>,
+        @Param("wardId") wardId: Long,
+        @Param("from") from: LocalDate,
+        @Param("to") to: LocalDate,
+    ): List<DutyDayRow>
+
+    /** [wardId] 의 근무표와 다르게 적어 둔 날과 근무표에 적힌 근무 (날짜순) */
     @Query(
         "SELECT new duit.server.domain.duty.repository.RosterDifferenceRow(d.id.dutyDate, d.rosterTypeId) FROM DutyDay d " +
             "WHERE d.id.userId = :userId AND d.id.dutyDate BETWEEN :from AND :to " +
+            "AND (d.rosterWardId IS NULL OR d.rosterWardId = :wardId) " +
             "AND d.rosterTypeId IS NOT NULL AND (d.detail.typeId IS NULL OR d.detail.typeId <> d.rosterTypeId) ORDER BY d.id.dutyDate"
     )
     fun findRosterDifferences(
         @Param("userId") userId: Long,
+        @Param("wardId") wardId: Long,
         @Param("from") from: LocalDate,
         @Param("to") to: LocalDate,
     ): List<RosterDifferenceRow>

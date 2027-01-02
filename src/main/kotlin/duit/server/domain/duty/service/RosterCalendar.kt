@@ -48,10 +48,10 @@ class RosterCalendar(
     /** 내가 쓰는 근무 종류. 고치지 않은 기본 종류는 행이 없다 */
     private inner class MyTypes(private val edit: SyncEdit, rows: List<DutyType>) {
         private val rows = rows.associateByTo(LinkedHashMap()) { it.key }
-        private val idByRosterId = HashMap<String, String?>()
+        private val idByDuty = HashMap<RosterDuty, String?>()
 
         /** @return 내 달력에 적을 종류. 종류가 너무 많아 더할 수 없으면 null */
-        fun idOf(duty: RosterDuty): String? = idByRosterId.getOrPut(duty.typeId) { find(duty) ?: add(duty) }
+        fun idOf(duty: RosterDuty): String? = idByDuty.getOrPut(duty) { find(duty) ?: add(duty) }
 
         private fun find(duty: RosterDuty): String? {
             // 기본 종류는 글자를 바꿔 써도 같은 근무다. 직접 만든 종류의 ID 는 사람마다 따로 붙이므로 글자까지 같아야 한다

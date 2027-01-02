@@ -48,8 +48,8 @@ api/v{version}/{resource}
 | CalendarFeedController | `api/v1/calendar-feed` | v1 | 4 | `{token}/duit.ics` 만 공개 |
 | UserReportController | `api/v1/user-reports` | v1 | 1 | 전부 |
 | AdminUserReportController | `api/v1/admin/user-reports` | v1 | 2 | 관리자 전용 |
-| WardController | `api/v1/wards` | v1 | 6 | 전부 (`find` 와 `open` 의 보기만 공개) |
-| MyWardController | `api/v1/ward` | v1 | 13 | 전부 |
+| WardController | `api/v1/wards` | v1 | 7 | 전부 (`find` 와 `open` 의 보기만 공개) |
+| MyWardController | `api/v1/ward` | v1 | 14 | 전부 |
 | WardRosterController | `api/v1/ward/rosters` | v1 | 3 | 전부 |
 | BookmarkController | `api/v1/bookmarks` | v1 | 2 | 전부 |
 | AlarmController | `api/v1/alarms` | v1 | 7 | 전부 |
@@ -171,7 +171,7 @@ fun publicEndpoint() = ...
 - 짧은 번호를 넣어 보는 주소는 `CodeAttemptLimiter` 로 센다. 10분에 5번 틀리면 429 `TOO_MANY_ATTEMPTS` 와 `Retry-After`
 
 ### 병동 (`/api/v1/wards`, `/api/v1/ward` …, 2026-12-27~)
-- `wards` 는 만들고 들어가는 것, `ward` 는 내가 들어가 있는 하나다. 근무표, 초대, 사람들의 달력을 채우는 규칙은 `rules/ward.md`
+- `wards` 는 만들고 들어가는 것과 내 병동 모두(`mine`), `ward` 는 내가 들어가 있는 병동 하나다. 여러 곳이면 그곳에서의 내 번호를 `?me=` 로 보낸다. 근무표, 초대, 사람들의 달력을 채우는 규칙은 `rules/ward.md`
 - 응답과 오류에 아직 들어오지 않은 사람의 온전한 이름을 넣지 않는다. 근무표를 받지 않은 이유는 몇 번째 줄인지로 알린다
 
 ### 잠근 일지 (`/api/v1/diary`, 2026-12-27~)

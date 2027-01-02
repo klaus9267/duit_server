@@ -77,10 +77,17 @@ class WardEntryIntegrationTest : CommittedIntegrationTestSupport() {
         }
 
         @Test
-        fun `다른 병동에 들어가 있으면 만들지 못한다`() {
-            ward.open(yerin)
+        fun `병동은 답을 기다리는 곳까지 다섯 곳이다`() {
+            val token = ward.open(harin, approvalRequired = true)
+            repeat(4) { ward.create(yerin, name = "7${it}병동").andExpect(status().isCreated) }
+            ward.join(token, yerin, "강예린").andExpect(status().isOk)
 
-            ward.create(yerin, name = "71병동").andExpect(status().isConflict).andExpect(jsonPath("$.code").value("CONFLICT"))
+            ward.create(yerin, name = "80병동").andExpect(status().isConflict).andExpect(jsonPath("$.code").value("CONFLICT"))
+
+            ward.create(yerin, name = "70병동").andExpect(status().isCreated)
+            ward.join(token, yerin, "강예린").andExpect(status().isOk)
+            call(DELETE, "/api/v1/ward/request", yerin).andExpect(status().isNoContent)
+            ward.create(yerin, name = "80병동").andExpect(status().isCreated)
         }
 
         @ParameterizedTest(name = "병원 ‘{0}’, 병동 ‘{1}’, 이름 ‘{2}’")
@@ -257,29 +264,45 @@ class WardEntryIntegrationTest : CommittedIntegrationTestSupport() {
         }
 
         @Test
-        fun `다른 병동에 요청하면 앞의 요청은 거두고, 스스로 거둘 수도 있다`() {
+        fun `여러 병동에 요청해 두고 하나씩, 또는 한꺼번에 거둔다`() {
             val token = ward.open(yerin, approvalRequired = true)
             val yujin = createUser("유진")
             val otherToken = ward.open(yujin, myName = "최유진", approvalRequired = true)
 
-            ward.join(token, harin, "김하린").andExpect(status().isOk)
+            val first = ward.join(token, harin, "김하린").andExpect(status().isOk).json()["request"]
             ward.join(otherToken, harin, "김하린").andExpect(status().isOk)
+            assertThat(ward.all(harin)["requests"].map { it["ownerName"].textValue() }).containsExactly("최유진", "강예린")
+
+            call(DELETE, "/api/v1/ward/request?id=${first["id"]}", harin).andExpect(status().isNoContent)
             assertThat(ward.mine(yerin)["ward"]["requests"]).isEmpty()
             assertThat(ward.mine(yujin)["ward"]["requests"]).hasSize(1)
 
             repeat(2) { call(DELETE, "/api/v1/ward/request", harin).andExpect(status().isNoContent) }
             assertThat(ward.mine(yujin)["ward"]["requests"]).isEmpty()
-            assertThat(ward.mine(harin)["request"].isNull).isTrue()
+            assertThat(ward.all(harin)["requests"]).isEmpty()
         }
 
         @Test
-        fun `한 사람은 한 병동에만 들어간다`() {
+        fun `여러 병동에 들어가 어느 곳인지 골라 보고, 고르지 않으면 먼저 들어간 곳이다`() {
             val token = ward.open(yerin)
-            val yujin = createUser("유진")
-            ward.create(yujin, name = "71병동", myName = "최유진").andExpect(status().isCreated)
+            ward.create(harin, name = "71병동", myName = "김하린").andExpect(status().isCreated)
 
-            ward.join(token, yujin, "최유진").andExpect(status().isConflict)
+            val joined = ward.join(token, harin, "김하린").andExpect(status().isOk).json()["ward"]
+
+            assertThat(joined["name"].textValue()).isEqualTo("72병동")
+            val wards = ward.all(harin)["wards"]
+            assertThat(wards.map { it["name"].textValue() to it["me"]["owner"].booleanValue() }).containsExactly("71병동" to true, "72병동" to false)
+            assertThat(wards.map { ward.mine(harin, numberIn(it))["ward"] }).isEqualTo(wards.toList())
+            assertThat(ward.mine(harin)["ward"]).isEqualTo(wards[0])
+            // 남의 번호로는 아무 병동도 열리지 않는다
+            assertThat(ward.mine(harin, numberIn(ward.mine(yerin)["ward"]))["ward"].isNull).isTrue()
+
+            call(POST, "/api/v1/ward/leave?me=${numberIn(joined)}", harin, emptyMap<String, Any>()).andExpect(status().isNoContent)
+            assertThat(ward.all(harin)["wards"].map { it["name"].textValue() }).containsExactly("71병동")
+            assertThat(ward.mine(yerin)["ward"]["members"]).hasSize(1)
         }
+
+        private fun numberIn(ward: JsonNode): Long = ward["me"]["memberId"].longValue()
 
         @Test
         fun `근무표의 한 이름으로 두 사람이 들어오지 못한다`() {

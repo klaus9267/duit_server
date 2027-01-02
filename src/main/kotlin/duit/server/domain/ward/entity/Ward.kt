@@ -7,7 +7,7 @@ import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
 /**
- * 같은 근무표를 보는 병동. 한 사람은 한 병동에만 들어간다.
+ * 같은 근무표를 보는 병동. 한 사람이 여러 곳에 들어갈 수 있다.
  *
  * 병동의 사람, 규칙, 근무표를 바꾸는 요청은 이 행을 먼저 잠근다 ([duit.server.domain.ward.service.WardTransaction])
  */

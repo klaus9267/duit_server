@@ -5,6 +5,7 @@ import duit.server.domain.friend.repository.FriendRequestRepository
 import duit.server.domain.friend.repository.FriendshipRepository
 import duit.server.domain.ward.dto.MyWardRequestResponse
 import duit.server.domain.ward.dto.MyWardResponse
+import duit.server.domain.ward.dto.MyWardsResponse
 import duit.server.domain.ward.dto.WardJoinRequestResponse
 import duit.server.domain.ward.dto.WardMemberResponse
 import duit.server.domain.ward.dto.WardMembershipResponse
@@ -17,6 +18,7 @@ import duit.server.domain.ward.repository.WardJoinRequestRepository
 import duit.server.domain.ward.repository.WardMemberRepository
 import duit.server.domain.ward.repository.WardPersonRepository
 import duit.server.domain.ward.repository.WardRosterRepository
+import duit.server.domain.ward.repository.findMine
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
@@ -35,13 +37,28 @@ class MyWardReader(
     private val wardPeople: WardPeople,
 ) {
 
-    fun read(userId: Long, now: LocalDateTime): MyWardResponse {
-        val me = wardMemberRepository.findByUser(userId)
+    /** 내가 [myId] 인 병동. 고르지 않았는데 들어가 있는 곳이 없으면 마지막에 한 요청을 준다 */
+    fun read(userId: Long, myId: Long?, now: LocalDateTime): MyWardResponse {
+        val me = wardMemberRepository.findMine(userId, myId)
         return MyWardResponse(
             ward = me?.let { describe(it, now) },
-            request = if (me == null) describeRequest(userId, now) else null,
+            request = if (me == null && myId == null) findRequests(userId, now).firstNotNullOfOrNull(::describeRequest) else null,
         )
     }
+
+    /** 방금 만들었거나 들어가려 한 병동 */
+    fun readIn(userId: Long, wardId: Long, now: LocalDateTime): MyWardResponse {
+        val me = wardMemberRepository.findAllByUser(userId).find { it.ward.id == wardId }
+        return MyWardResponse(
+            ward = me?.let { describe(it, now) },
+            request = if (me == null) findRequests(userId, now).find { it.ward.id == wardId }?.let(::describeRequest) else null,
+        )
+    }
+
+    fun readAll(userId: Long, now: LocalDateTime) = MyWardsResponse(
+        wards = wardMemberRepository.findAllByUser(userId).map { describe(it, now) },
+        requests = findRequests(userId, now).mapNotNull(::describeRequest),
+    )
 
     private fun describe(me: WardMember, now: LocalDateTime): WardResponse {
         val ward = me.ward
@@ -95,10 +112,11 @@ class MyWardReader(
         return waiting.map { WardJoinRequestResponse.from(it, inRoster = it.name in names) }
     }
 
-    private fun describeRequest(userId: Long, now: LocalDateTime): MyWardRequestResponse? {
-        val request = wardJoinRequestRepository.findAllByUser(userId)
-            .firstOrNull { it.status != WardJoinRequestStatus.CANCELLED && it.requestedAt > now - WardJoinRequest.OPEN_FOR }
-            ?: return null
+    /** 답을 기다리거나 거절된 요청 (최근 것부터) */
+    private fun findRequests(userId: Long, now: LocalDateTime): List<WardJoinRequest> = wardJoinRequestRepository.findAllByUser(userId)
+        .filter { it.status != WardJoinRequestStatus.CANCELLED && it.requestedAt > now - WardJoinRequest.OPEN_FOR }
+
+    private fun describeRequest(request: WardJoinRequest): MyWardRequestResponse? {
         // 모두 탈퇴해 확인해 줄 사람이 없는 병동이면 요청도 없던 일이 된다
         val members = wardMemberRepository.findAllByWard(request.ward.id!!)
         return if (members.isEmpty()) null else MyWardRequestResponse.from(request, members.owner())

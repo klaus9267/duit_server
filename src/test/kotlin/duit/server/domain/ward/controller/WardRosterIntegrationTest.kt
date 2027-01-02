@@ -245,6 +245,31 @@ class WardRosterIntegrationTest : CommittedIntegrationTestSupport() {
         }
 
         @Test
+        fun `두 병동의 근무표가 달력에 함께 채워지고, 쉬는 날보다 일하는 날이 먼저다`() {
+            joinHarin()
+            ward.create(harin, name = "71병동", myName = "김하린").andExpect(status().isCreated)
+            val (first, second) = ward.all(harin)["wards"].map { it["me"]["memberId"].longValue() }
+            ward.upload(harin, month, "김하린" to "D O - D", "강예린" to "N", me = first).andExpect(status().isOk)
+
+            ward.upload(harin, month, "김하린" to "O N O -", me = second).andExpect(status().isOk)
+
+            assertThat(calendar(harin)).isEqualTo(mapOf(1 to "D", 2 to "N", 3 to "O", 4 to "D"))
+            // 다른 병동에서 일하는 날은 이 병동에서 일하는 날로 세지 않게 갈라 준다
+            assertThat(elsewhere(ward.roster(yerin, month), "김하린")).containsExactly(2)
+            assertThat(elsewhere(ward.roster(harin, month, me = second), "김하린")).containsExactly(1, 4)
+            write(harin, 1 to "E")
+            assertThat(elsewhere(ward.roster(harin, month, me = second), "김하린")).containsExactly(4)
+            assertThat(differences(ward.roster(harin, month, me = first))).isEqualTo(mapOf(1 to "D"))
+            assertThat(differences(ward.roster(harin, month, me = second))).isEmpty()
+
+            call(DELETE, "/api/v1/ward/rosters/$month?me=$second", harin).andExpect(status().isNoContent)
+            assertThat(calendar(harin)).isEqualTo(mapOf(1 to "E", 2 to "O", 4 to "D"))
+        }
+
+        private fun elsewhere(roster: JsonNode, name: String): List<Int> =
+            person(roster, name)["elsewhere"].map { LocalDate.parse(it.textValue()).dayOfMonth }
+
+        @Test
         fun `근무표는 올린 사람과 병동을 맡은 사람만 지운다`() {
             joinHarin()
             ward.upload(yerin, month, "강예린" to "E").andExpect(status().isOk)

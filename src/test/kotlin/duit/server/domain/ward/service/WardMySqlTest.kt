@@ -157,7 +157,7 @@ class WardMySqlTest : MySqlIntegrationTestSupport() {
         val token = ward.open(owner)
         val leaving = createUser()
         ward.join(token, leaving, "간호사1").andExpect(status().isOk)
-        val wardId = transactionTemplate.execute { wardMemberRepository.findByUser(owner)!!.ward.id!! }!!
+        val wardId = transactionTemplate.execute { wardMemberRepository.findAllByUser(owner).single().ward.id!! }!!
 
         val attempts = mutableListOf<Int>()
         wardTransaction.run(wardId) { locked ->
