@@ -22,12 +22,15 @@ object AssistantInputSanitizer {
     private val INVISIBLE = Regex("([\\p{So}\\p{Sk}\\uFE0F]\\u200D(?=\\p{So}))|[\\p{Cf}\\u034F\\uFE00-\\uFE0E\\x{E0100}-\\x{E01EF}]")
     private val CONTROL = Regex("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F]")
 
-    /** `<｜User｜>`, `<|im_start|>`, `<think>`, `<｜DSML｜invoke name="…">` 같은 대화 형식 토큰 */
+    /**
+     * `<｜User｜>`, `<|im_start|>`, `<think>`, `<｜DSML｜invoke name="…">` 같은 대화 형식 토큰.
+     * 공백을 되짚지 않는다 (`*+`). 되짚으면 `<` 뒤에 공백만 길게 이어 쓴 글 하나에 몇 초씩 걸린다
+     */
     private val SPECIAL_TOKENS = Regex(
-        "<\\s*/?\\s*｜(?:[^<>\\n]{0,200}>)?|" +
-            "<\\s*/?\\s*\\|(?:[^<>|\\n]{0,40}\\|\\s*>|\\s*dsml\\s*\\|[^<>\\n]{0,200}>)|" +
+        "<\\s*+(?:/\\s*+)?｜(?:[^<>\\n]{0,200}>)?|" +
+            "<\\s*+(?:/\\s*+)?\\|(?:[^<>|\\n]{0,40}\\|\\s*>|\\s*dsml\\s*\\|[^<>\\n]{0,200}>)|" +
             "</?\\s*(?:think|thinking|reasoning|system|tool_calls?|tool_response|tool_results?|function_calls?|function_results?|invoke|parameter)" +
-            "(?:\\s[^<>\\n]{0,200})?\\s*/?>",
+            "(?:\\s[^<>\\n]{0,200}+)?\\s*+/?>",
         RegexOption.IGNORE_CASE,
     )
     private val MANY_NEWLINES = Regex("\\n{4,}")

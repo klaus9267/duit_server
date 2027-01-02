@@ -2,10 +2,12 @@ package duit.server.domain.assistant.guard
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import java.time.Duration
 
 @DisplayName("AI 비서 입력 다듬기")
 class AssistantInputSanitizerTest {
@@ -36,6 +38,14 @@ class AssistantInputSanitizerTest {
         val cleaned = AssistantInputSanitizer.sanitize("앞 $token 뒤")
 
         assertThat(cleaned).startsWith("앞").endsWith("뒤").doesNotContain("｜User", "DSML", "im_start", "think", "tool_", "invoke", "<｜")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["<", "</", "<|", "< /", "<think", "<invoke ", "\n", "<| dsml |"])
+    fun `공백이나 줄바꿈만 길게 이어 쓴 글도 금방 다듬는다`(start: String) {
+        listOf(" ", "\n").forEach { blank ->
+            assertTimeoutPreemptively(Duration.ofSeconds(5)) { AssistantInputSanitizer.sanitize(start + blank.repeat(1_000_000) + "끝") }
+        }
     }
 
     @Test

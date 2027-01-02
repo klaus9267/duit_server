@@ -52,6 +52,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -74,6 +75,7 @@ import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 import java.nio.charset.StandardCharsets
+import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -403,6 +405,18 @@ class AssistantConversationIntegrationTest : IntegrationTestSupport() {
             assertTrue(body.contains("event:error"), body)
             assertTrue(body.contains("ASSISTANT_PAUSED"), body)
             assertTrue(body.contains("AI 비서를 손보고 있어요"), body)
+        }
+
+        @Test
+        fun `한도보다 긴 글은 아무리 길어도 바로 돌려보낸다`() {
+            val userId = newUser("long")
+            listOf("가".repeat(2_001), "<" + " ".repeat(900_000) + "끝", "가" + "\n".repeat(900_000) + "끝").forEach { text ->
+                assertTimeoutPreemptively(Duration.ofSeconds(10)) {
+                    val error = assertThrows<IllegalArgumentException> { start(userId, text) }
+                    assertEquals("메시지는 2000자까지 보낼 수 있어요", error.message)
+                }
+            }
+            assertTrue(llm.requests.isEmpty())
         }
 
         @Test

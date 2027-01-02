@@ -136,7 +136,7 @@ class AssistantOutputGuard(secretText: String) {
 
         /** 도구 호출 표기 (`<｜DSML｜ calls>`, `<tool_call>`, `<|im_end|>`) */
         private val TOOL_MARKUP = Regex(
-            "<\\s*/?\\s*(?:｜|\\|\\s*(?:dsml|[a-z_]{2,20}\\|))|</?(?:tool_calls?|tool_response|function_calls?|invoke)\\b",
+            "<\\s*+(?:/\\s*+)?(?:｜|\\|\\s*+(?:dsml|[a-z_]{2,20}\\|))|</?(?:tool_calls?|tool_response|function_calls?|invoke)\\b",
             RegexOption.IGNORE_CASE,
         )
         private val CANARY = lettersOf(AssistantPrompts.CANARY)
