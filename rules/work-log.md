@@ -37,7 +37,7 @@
 - 새 앱보다 먼저 나가야 한다. 서버가 모르는 칸은 버려서, 새 앱에서 바꾼 알람 설정이 다른 기기로 가지 않는다
 
 ### 검증
-- `WardEntryIntegrationTest`, `WardRosterIntegrationTest`, `WardMemberIntegrationTest`, `WardNoticeIntegrationTest`, `WardMySqlTest`, `SyncDocumentTypesTest`. PR 의 CI 에서 돌린다
+- `WardEntryIntegrationTest`, `WardRosterIntegrationTest`, `WardMemberIntegrationTest`, `WardNoticeIntegrationTest`, `WardMySqlTest`, `SyncDocumentTypesTest`. 릴리스 PR 의 CI 에서 돌린다
 
 ## 2027-01-02 (소품 칸 늘리기, 기기 목록에 로그인한 시각)
 
