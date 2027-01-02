@@ -60,11 +60,24 @@ class ActuatorExposureTest : IntegrationTestSupport() {
     }
 
     @Test
-    @DisplayName("Prometheus 수집 경로는 인증 없이 접근할 수 있다")
-    fun prometheusIsPublic() {
-        mockMvc.perform(get("/actuator/prometheus"))
+    @DisplayName("Prometheus 는 내부망에서 인증 없이 지표를 가져간다")
+    fun prometheusIsOpenInside() {
+        mockMvc.perform(get("/actuator/prometheus").with { it.apply { remoteAddr = "172.18.0.5" } })
             .andExpect(status().isOk)
             .andExpect(content().string(containsString("jvm_memory_used_bytes")))
+    }
+
+    @Test
+    @DisplayName("프록시를 거쳐 인터넷에서 온 요청에는 지표를 주지 않는다")
+    fun prometheusIsClosedOutside() {
+        val user = TestFixtures.user().also(entityManager::persist)
+        entityManager.flush()
+
+        mockMvc.perform(get("/actuator/prometheus").header("X-Forwarded-For", "203.0.113.5")).andExpect(status().isUnauthorized)
+        mockMvc.perform(get("/actuator/prometheus").with { it.apply { remoteAddr = "203.0.113.5" } }).andExpect(status().isUnauthorized)
+        mockMvc.perform(
+            get("/actuator/prometheus").header("X-Forwarded-For", "203.0.113.5").header("Authorization", authHeader(user.id!!))
+        ).andExpect(status().isForbidden)
     }
 
     @Test

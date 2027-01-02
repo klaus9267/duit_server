@@ -101,5 +101,8 @@ class User(
 
     companion object {
         const val MAX_DEVICE_TOKENS = 10
+
+        /** 직접 정할 수 있는 길이. 가입할 때는 겹치지 않게 뒤에 숫자가 붙어 조금 더 길 수 있다 */
+        const val MAX_NICKNAME_LENGTH = 20
     }
 }

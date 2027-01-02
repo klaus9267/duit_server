@@ -52,7 +52,7 @@ api/v{version}/{resource}
 | MyWardController | `api/v1/ward` | v1 | 14 | 전부 |
 | WardRosterController | `api/v1/ward/rosters` | v1 | 3 | 전부 |
 | BookmarkController | `api/v1/bookmarks` | v1 | 2 | 전부 |
-| AlarmController | `api/v1/alarms` | v1 | 7 | 전부 |
+| AlarmController | `api/v1/alarms` | v1 | 7 | 전부 (푸시 시험 `test/*` 은 관리자 전용) |
 | AlarmControllerV2 | `api/v2/alarms` | v2 | 1 | 전부 |
 | DeadlineAlarmController | `api/v1/deadline-alarms` | v1 | 3 | 전부 |
 | JobApplicationController | `api/v1/job-applications` | v1 | 1 | 전부 |
@@ -139,8 +139,9 @@ fun publicEndpoint() = ...
 - 방식은 사용자를 찾기 전에 정한다. 가입한 사용자(`users.provider_id` = 토큰 uid)는 가입할 때 방식(`users.provider_type`)과 같아야 하고, 다르면 400. 같은 Firebase 계정에 다른 로그인 방식을 이어도 가입한 방식으로만 들어온다
 - 로그인 방식을 새로 열 때는 `AuthService.SIGN_IN_PROVIDERS` 에 넣고, 그 방식으로 가입한 사용자의 `provider_type` 을 정한다 (`ProviderType` 은 ORDINAL 로 저장되므로 값 순서를 바꾸지 않는다)
 - 토큰의 이메일은 읽지도 저장하지도 않는다 (2026-12-25~). 사용자 응답(`UserResponse`)의 `email` 은 항상 빈 문자열이다. 필드를 빼거나 null 로 주면 배포된 앱이 "?" 로 보여 주므로 그 앱들이 사라질 때까지 남긴다
-- 처음 가입한 사용자의 닉네임은 토큰의 `name`, 없으면 `사용자` 뒤에 임의의 여섯 자리 숫자다. 이미 쓰는 닉네임이면 뒤에 1부터 붙인다
-- 운영 밖 `POST /api/v1/auth/id-token`(`DevAuthController`)이 주는 ID 토큰은 커스텀 토큰으로 만든 것이라 `/auth/social` 에서 400 이다
+- 처음 가입한 사용자의 닉네임은 토큰의 `name`, 없으면 `사용자` 뒤에 임의의 여섯 자리 숫자다. 이미 쓰는 닉네임이면 뒤에 1부터 붙인다. `name` 은 가입하는 사람이 마음대로 정할 수 있는 값이고 닉네임은 친구와 병동 사람에게 보이므로, 보이지 않는 글자를 지우고 20자로 줄인다 (2027-01-02~)
+- 닉네임 바꾸기(`PATCH /api/v1/users/nickname`)는 보이지 않는 글자나 이어진 공백이 들어 있으면 400 이다. 고쳐서 저장하면 앱이 보낸 값과 달라 실패로 본다. 앞뒤 공백만 지운다
+- `POST /api/v1/auth/token`·`/id-token`(`DevAuthController`)은 아무 사용자의 토큰이나 주므로 `local` 프로필에서만 켠다. 프로필 이름이 틀리거나 비어도 켜지지 않게 `!prod` 가 아니라 `local` 로 적는다. 여기서 주는 ID 토큰은 커스텀 토큰으로 만든 것이라 `/auth/social` 에서 400 이다
 - 운영 도구(듀잇 서퍼)는 관리자 계정 대신 API 키로 부른다. `Authorization: Bearer <키>` 로 보내고, JWT 로 읽히지 않는 값이면 `ApiKeyAuthenticator` 가 `api-keys`(env `SERVICE_API_KEYS`, `이름:SHA-256 hex` 를 쉼표로 이음)와 비교해 `ServiceClient` 로 인증한다. 서버에는 키 원문을 두지 않는다. 키는 `openssl rand -hex 32`, 해시는 `printf %s <키> | sha256sum`
 - API 키로 열리는 관리자 기능은 `@RequireAdmin(allowApiKey = true)` 를 붙인 것뿐이다. 지금은 행사 등록(`POST /api/v1/events/admin`)·승인·수정·일괄 삭제. 회원 목록, 관리자 목록·해제, 주최 관리는 관리자 로그인만 받는다 (403). 사용자 본인 정보가 필요한 API(`SecurityUtil.getCurrentUserId`)도 API 키면 403
 - 승인 대기 행사(`PENDING`)는 관리자나 API 키로만 본다. v2 목록에서 `status=PENDING` 이나 `statusGroup=PENDING` 을 비로그인으로 부르면 401, 일반 사용자는 403. v2 상세는 그 밖의 사용자에게 404 (없는 행사와 같게). 판단은 `AdminAccess`
@@ -168,7 +169,7 @@ fun publicEndpoint() = ...
 ### 친구 (`/api/v1/friends` …, 2026-12-27~)
 - 보여 주는 것, 친구가 되는 길, 약속, 신고, 앱 없이 보는 링크의 약속은 `rules/friends.md`
 - 응답에 회원 번호(`users.id`)를 넣지 않는다. 사람은 그 자리에서만 쓰는 번호(친구 행, 요청 행, 방의 구성원 행)로 가리킨다
-- 짧은 번호를 넣어 보는 주소는 `CodeAttemptLimiter` 로 센다. 10분에 5번 틀리면 429 `TOO_MANY_ATTEMPTS` 와 `Retry-After`
+- 짧은 번호를 넣어 보는 주소는 `CodeAttemptLimiter` 로 센다. 10분에 5번 틀리면 429 `TOO_MANY_ATTEMPTS` 와 `Retry-After`. 찾아보기 전에 미리 세고 맞으면 되돌린다 (찾은 뒤에 세면 한꺼번에 보낸 번호가 모두 지나간다). 접속 주소로도 세며, IPv6 는 앞 64비트로 센다 (`addressKey`)
 
 ### 병동 (`/api/v1/wards`, `/api/v1/ward` …, 2026-12-27~)
 - `wards` 는 만들고 들어가는 것과 내 병동 모두(`mine`), `ward` 는 내가 들어가 있는 병동 하나다. 여러 곳이면 그곳에서의 내 번호를 `?me=` 로 보낸다. 근무표, 초대, 사람들의 달력을 채우는 규칙은 `rules/ward.md`
@@ -209,6 +210,7 @@ fun publicEndpoint() = ...
 - `POST /api/v1/admin/auth/login/verify` `{challengeToken, code}` — 맞으면 `{accessToken, deviceToken}`. 기기 토큰이 있으면 확인한 때부터 30일 동안 인증 코드를 건너뛴다 (쓸 때마다 늘리지 않는다)
   - 코드는 5분 안에, 요청 하나에 5번까지 입력한다. 확인한 요청은 다시 쓸 수 없다. 시간이 지났거나 다 쓴 요청은 400 이고 처음부터 다시 로그인한다
   - 틀린 코드는 400 과 남은 횟수를 알리고, 비밀번호 실패처럼 IP 로그인 실패로 센다 (`banned_ips`, 마지막 실패 뒤 24시간 안에 이어진 실패 5번이면 차단). 시도 횟수는 400 이어도 커밋한다 (`noRollbackFor`)
+  - IP 실패는 로그인 트랜잭션 안에서 센다 (`BannedIpService`, 행을 `INSERT … ON DUPLICATE KEY` 로 만들고 `FOR UPDATE` 로 읽어 더한다). `REQUIRES_NEW` 로 세면 요청 하나가 커넥션을 둘 쓰게 되어, 로그인하지 않은 사람이 틀린 로그인을 풀 크기(10)만큼 겹쳐 보내는 것만으로 모든 API 가 멈춘다
   - 같은 요청을 동시에 여러 번 확인하지 못하도록 요청 행을 `FOR UPDATE` 로 잠근다
 - 인증 코드 채널은 관리자만 볼 수 있어야 한다. 요청하지 않은 코드가 오면 비밀번호가 샌 것이다 (메시지에 접속 주소·User-Agent 가 있다). 비밀번호를 바꾸는 API 는 없어 `admins.password` 를 BCrypt 해시로 직접 바꾼다
 - DB 에는 확인 토큰·기기 토큰의 SHA-256 만, 인증 코드는 확인 토큰을 키로 한 HMAC-SHA256 만 둔다 (`AdminLoginSecrets`). 인증 코드는 트랜잭션 커밋 뒤에 비동기로 보낸다 (`AdminLoginCodeSender`)
@@ -216,6 +218,7 @@ fun publicEndpoint() = ...
 - 관리자 토큰을 발급하면(비밀번호만·신뢰 기기·인증 코드 확인) Discord(`DISCORD_ADMIN_LOGIN_WEBHOOK_URL`)로 방식과 접속 정보를 알린다 (`AdminLoginAlert`). 웹훅이 비어 있으면 보내지 않는다. 소셜 로그인은 관리자 권한이 없어 알리지 않는다
 - 비밀번호 실패는 IP 별(`banned_ips`)과 관리자 계정별(`admin_login_failures`, 2026-12-20~)로 센다. 계정 실패가 최근 1시간에 10번(`AdminAuthService.MAX_PASSWORD_FAILURES`·`PASSWORD_FAILURE_WINDOW`)이면, 신뢰 기기 토큰 없이 온 로그인은 비밀번호를 확인하지 않고 틀린 비밀번호와 같은 400 을 준다. 신뢰 기기에서는 비밀번호를 확인해 그대로 로그인한다
   - 한도 동안 거절한 요청은 IP 실패로만 세고 계정 실패로는 세지 않는다. 실패가 1시간 창에서 빠지면 다시 비밀번호를 확인한다. 없는 관리자 ID 의 실패는 계정 기록을 남기지 않는다
+  - 비밀번호를 확인하지 않는 요청(없는 관리자 ID, 한도)도 가짜 해시로 BCrypt 를 한 번 돌린다. 응답 시간으로 있는 관리자 ID 를 알아낼 수 없게 한다
   - 한도에 닿는 순간(10번째 실패) Discord 관리자 로그인 채널로 마지막 접속 주소와 함께 알린다 (`AdminLoginAlert.onPasswordFailureLimit`). 계정 실패 기록은 400 이어도 커밋한다 (`login` 의 `noRollbackFor`)
 - 운영 도구(듀잇 서퍼)는 관리자 로그인을 쓰지 않는다. 인증 코드를 입력할 사람이 없으므로 API 키를 쓴다
 - 관리자 웹(duit-admin)은 기기 토큰을 브라우저 localStorage 에 두고 로그인 요청 본문에 함께 보낸다. 관리자 웹과 API 가 다른 사이트라 쿠키를 쓰지 않는다
@@ -235,7 +238,7 @@ fun publicEndpoint() = ...
 
 ### Actuator 노출 범위
 - 웹으로 노출하는 엔드포인트는 `health`(배포 스크립트·compose 헬스체크)와 `prometheus`(Prometheus 수집)뿐이다. `management.endpoints.web.exposure.include` 에 `*` 를 쓰지 않고, 늘릴 때는 사용처를 함께 적는다
-- `SecurityConfig` 의 permitAll 도 `/actuator/health/**`, `/actuator/prometheus` 두 경로만 연다. 새 엔드포인트를 열 때는 `application.yml` 과 `SecurityConfig` 를 함께 바꾸고 `ActuatorExposureTest` 를 갱신한다
+- `SecurityConfig` 도 `/actuator/health/**` 는 누구에게나, `/actuator/prometheus` 는 내부망에서 프록시 없이 바로 온 요청(`ClientIpResolver.isFromInside`)에만 연다. nginx 를 거친 인터넷 요청은 `X-Forwarded-For` 가 있어 401 이다 (2027-01-02~, 전에는 누구나 볼 수 있었다). 새 엔드포인트를 열 때는 `application.yml` 과 `SecurityConfig` 를 함께 바꾸고 `ActuatorExposureTest` 를 갱신한다
 - `health` 상세(`show-details`)는 `never` 로 둔다
 - Prometheus 는 docker 네트워크 안(`duit-server-*:8080`)에서 인증 없이 수집한다. 앞단 nginx 설정은 저장소 밖에 있다
 
@@ -363,6 +366,12 @@ data class EventResponseV2(
 - 행사 일괄 삭제나 행사 수정으로 주최가 빠졌을 때 그 주최에 남은 행사가 없으면 주최도 지운다 (로고 파일 포함, `HostService.deleteHostsWithoutEvents`). 구독자가 있는 주최는 남긴다. 주최 API 로 따로 만든 주최는 아직 행사가 없어도 지우지 않는다
 - 컬렉션(`hosts`)을 페이지 쿼리에서 fetch join 하지 말 것 — `default_batch_fetch_size` 로 로딩 (메모리 페이징 방지)
 
+### 행사 제보 (`POST /api/v1/events`, 로그인 없음)
+- 누구나 보낼 수 있으므로 승인 전에는 아무것도 공개하지 않는다. 행사는 `PENDING` 이고, 제보에 적힌 새 주최는 승인된 행사가 생길 때까지 `GET /api/v1/hosts` 에 나오지 않는다. 관리자와 API 키에게는 나온다 (2027-01-02~)
+- 행사 `uri` 는 `http://`·`https://` 로 시작해야 한다 (400). 앱·웹·관리자 화면이 링크로 열기 때문에 `javascript:` 같은 주소를 받지 않는다. 수정(`PUT`)과 관리자 등록도 같다
+- 횟수: 한 주소에서 한 시간에 20번, 모두 합쳐 하루 200번 (`EventSubmissionLimiter`, 넘으면 429). 웹의 제보 화면은 웹 서버가 대신 보내 여러 사람이 한 주소로 들어온다. 관리자와 API 키(서퍼)는 세지 않는다
+- Discord 알림에는 제목과 주최를 서식 없이 적은 그대로 보여 준다. 제목에 적은 글이 다른 주소로 가는 링크로 보이지 않게 한다
+
 ---
 
 ## 페이지네이션 규칙
@@ -443,6 +452,7 @@ fun createEvent(
 - 파일: `@RequestPart("name", required = false)` + `@Parameter`
 - 이미지 파일은 `FileStorageService.uploadFile` 로 저장한다 (행사 썸네일 `events`, 주최 로고 `hosts`). 10MB 이하, 이름 확장자 jpg·jpeg·png·gif·webp, Content-Type `image/*` 에 더해 파일 앞부분 서명이 JPEG·PNG·GIF·WEBP 여야 한다. 어긋나면 400 (2026-12-20~, 전에는 500)
   - 저장 이름은 `{epoch ms}_{UUID}.{확장자}` 로 서버가 정하고, 확장자는 서명으로 확인한 형식을 따른다 (JPEG 는 `.jpg`). 올린 파일 이름은 쓰지 않는다
+  - 지울 때(`deleteFile`)는 업로드 폴더 안의 파일만 지운다
   - `/uploads/**` 는 정적 리소스로 내보내고, 응답에 `Content-Security-Policy: default-src 'none'; sandbox` 를 붙인다 (`SecurityConfig`)
 
 ---
@@ -481,13 +491,13 @@ fun createEvent(
 | NOT_FOUND | 404 | 리소스 없음 | EntityNotFoundException |
 | METHOD_NOT_ALLOWED | 405 | 지원하지 않는 HTTP 메서드 | HttpRequestMethodNotSupportedException |
 | NOT_ACCEPTABLE | 406 | `Accept` 의 형식으로 줄 수 없음 | HttpMediaTypeNotAcceptableException |
-| PAYLOAD_TOO_LARGE | 413 | 본문이 주소마다 정한 크기를 넘음 | `RequestBodyLimitConfig` |
+| PAYLOAD_TOO_LARGE | 413 | 본문이 주소마다 정한 크기를 넘음. 따로 정하지 않은 주소는 1MB (파일을 올리는 multipart 는 `spring.servlet.multipart`) | `RequestBodyLimitConfig` |
 | UNSUPPORTED_MEDIA_TYPE | 415 | 보낸 `Content-Type` 을 받지 않음 | HttpMediaTypeNotSupportedException |
 | CONFLICT | 409 | 리소스 충돌 | IllegalStateException |
 | DIARY_ALREADY_ON · DIARY_VAULT_CHANGED · DIARY_LOCKED · DIARY_KEYS_CHANGED | 409 | 위 "잠근 일지" | ApiException |
 | VALIDATION_FAILED | 400 | 검증 실패 | MethodArgumentNotValidException |
 | DATA_INTEGRITY_VIOLATION | 409 | 제약 조건 위반 | DataIntegrityViolationException |
-| TOO_MANY_ATTEMPTS | 429 | "여러 번 틀려서 잠시 쉬어요…" (+ `Retry-After`) | ApiException, 짧은 번호나 이름을 잇따라 틀림 (`CodeAttemptLimiter`), 구독을 10분에 20번 넘게 등록함 |
+| TOO_MANY_ATTEMPTS | 429 | "여러 번 틀려서 잠시 쉬어요…" (+ `Retry-After`) | ApiException, 짧은 번호나 이름을 잇따라 틀림 (`CodeAttemptLimiter`), 구독을 10분에 20번 넘게 등록함, 행사 제보를 너무 많이 보냄 (`EventSubmissionLimiter`) |
 | PLUS_LINKED_TO_OTHER | 409 | "다른 듀잇 계정에서 쓰고 있는 구독이에요." | ApiException, 구독 등록 |
 | PLUS_STORE_UNAVAILABLE | 503 | "스토어에 구독을 확인하지 못했어요…" | ApiException, 구독 등록 (Discord 알림 없음) |
 | FEATURE_NOT_READY | 503 | "아직 준비하고 있어요…" | ApiException, 서버에 그 기능의 키가 아직 없음 (Discord 알림 없음) |
@@ -583,6 +593,7 @@ fun createEvent(
 ### 구독 알림 (2026-12-12~)
 - 키워드 매칭(`KeywordMatcher`): 대소문자·띄어쓰기·문장부호를 보지 않고(NFKC 정규화 후 글자·숫자만 비교), 띄어 쓴 단어가 모두 대상 필드 어딘가에 있으면 일치한다. 단어 하나는 필드 하나 안에서 찾는다. 대상 필드 — 채용: 제목·회사명·모집직종·근무지역·고용24 검색 키워드 (상세 본문 제외), 행사: 제목·주최명
 - 키워드 구독 생성: 앞뒤 공백 제거·연속 공백 하나로 저장, 50자 초과·글자/숫자 없음은 400, 같은 단어 묶음("간호사 서울" = "서울 간호사")은 중복 400
+- 한 사람이 만들 수 있는 구독은 종류를 합쳐 200개다 (`SubscriptionService.MAX_PER_USER`, 넘으면 409). 키워드와 봉사 구독은 새 글마다 전부 읽어 메모리에서 맞춰 본다
 - 한 사용자에게 같은 행사·공고 알람은 한 건이다. 여러 구독에 걸리면 사유 하나를 고른다: 주최 > 키워드 > 유형, 회사 > 키워드. 이미 받은 대상은 사유가 달라도 다시 만들지 않는다
 - 푸시는 사용자당 한 번: 채용 수집 한 번에 공고 여러 건이 걸리면 묶음 푸시 1건 (`type=subscription_digest`, `count`, `tab=job|event|all`). 본문의 대표 공고는 회사 구독으로 걸린 공고 중 최신(없으면 키워드로 걸린 공고 중 최신)이다. 한 건이면 그 알람의 푸시 (`type`=알람 종류 소문자, `eventId`|`jobPostingId`, `alarmId`, 바로 보낸 푸시만 `subscriptionId`)
 - `alarmSettings.push` 가 true 가 아닌 사용자(false·null)는 알림함에만 쌓이고 푸시를 받지 않는다. null 을 꺼짐으로 보는 것은 북마크 알림(`BookmarkRepository` 의 `push = true`)과 앱 설정 화면이 그렇게 보여 주기 때문이다. 알림 설정 네 칸이 모두 비어 설정 자체가 null 인 예전 사용자(`User.allowsPush()`)도 꺼짐이고, `GET /api/v1/users/me` 는 이때 `alarmSettings` 의 네 값을 null 로 준다

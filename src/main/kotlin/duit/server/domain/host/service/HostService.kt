@@ -3,6 +3,7 @@ package duit.server.domain.host.service
 import duit.server.domain.common.dto.pagination.PageInfo
 import duit.server.domain.common.dto.pagination.PageResponse
 import duit.server.domain.common.extensions.findByIdOrThrow
+import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.repository.EventRepository
 import duit.server.domain.event.service.EventCacheEvictService
 import duit.server.domain.host.dto.HostPaginationParam
@@ -56,10 +57,15 @@ class HostService(
         hostRepository.findByName(name)
             ?: hostRepository.save(Host(name = name, thumbnail = thumbnailUrl()))
 
-    /** 주최기관 전체 목록 (앱이 page 0~3 × size 100 을 매번 통째로 받는다). 주최기관이 바뀌면 비운다 — performance D-026 */
-    @Cacheable(cacheNames = [HOSTS_CACHE], key = "#param.cacheKey()")
-    fun getHosts(param: HostPaginationParam): PageResponse<HostResponse> {
-        val hostPage = hostRepository.findAll(param.toPageable())
+    /**
+     * 주최기관 전체 목록 (앱이 page 0~3 × size 100 을 매번 통째로 받는다). 주최기관이 바뀌면 비운다 — performance D-026
+     *
+     * 행사 제보는 로그인 없이 받으므로, 제보에 적힌 새 주최의 이름과 로고는 승인된 행사가 생길 때까지 [includePending] 일 때만 준다
+     */
+    @Cacheable(cacheNames = [HOSTS_CACHE], key = "#param.cacheKey() + (#includePending ? ':pending' : '')")
+    fun getHosts(param: HostPaginationParam, includePending: Boolean = false): PageResponse<HostResponse> {
+        val pageable = param.toPageable()
+        val hostPage = (if (includePending) hostRepository.findAll(pageable) else hostRepository.findAllApproved(EventStatus.PENDING, pageable))
             .map { HostResponse.from(it) }
 
         return PageResponse(

@@ -38,7 +38,7 @@ sealed interface JobPostingCursor {
                 }
                 objectMapper.treeToValue(cursorNode, cursorType)
             } catch (e: Exception) {
-                throw IllegalArgumentException("유효하지 않은 커서입니다: ${e.message}", e)
+                throw IllegalArgumentException("유효하지 않은 커서입니다", e)
             }
 
         fun fromJobPosting(jobPosting: JobPosting, field: JobPostingSortField, distanceBucket: Long? = null): JobPostingCursor {

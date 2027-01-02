@@ -13,6 +13,7 @@ interface SubscriptionRepository : JpaRepository<Subscription, Long> {
 
     // 사용자 본인 구독 목록
     fun findAllByUserIdOrderByIdDesc(userId: Long): List<Subscription>
+    fun countByUserId(userId: Long): Long
     fun findAllByUserIdAndTypeOrderByIdDesc(userId: Long, type: SubscriptionType): List<Subscription>
 
     // 본인 소유 구독인지 확인 (DELETE 권한 체크용)

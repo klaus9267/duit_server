@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultHandlers.print
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.time.LocalDateTime
+import java.util.Base64
 
 @DisplayName("Event API v2 통합 테스트")
 class EventControllerV2IntegrationTest : IntegrationTestSupport() {
@@ -984,13 +985,14 @@ class EventControllerV2IntegrationTest : IntegrationTestSupport() {
             @Test
             @DisplayName("잘못된 커서 형식으로 요청하면 에러를 반환한다")
             fun invalidCursorFormat() {
-                mockMvc.perform(
-                    get("/api/v2/events")
-                        .param("cursor", "invalid-not-base64!!!")
-                        .param("size", "5")
-                )
-                    .andDo(print())
-                    .andExpect(status().isBadRequest)
+                val unknownField = Base64.getUrlEncoder().encodeToString("""{"id":1,"nope":"x"}""".toByteArray())
+
+                // 안에서 난 오류(클래스 이름 등)는 알리지 않는다
+                listOf("invalid-not-base64!!!", unknownField).forEach { cursor ->
+                    mockMvc.perform(get("/api/v2/events").param("cursor", cursor).param("size", "5"))
+                        .andExpect(status().isBadRequest)
+                        .andExpect(jsonPath("$.message").value("유효하지 않은 커서입니다"))
+                }
             }
 
             @Test

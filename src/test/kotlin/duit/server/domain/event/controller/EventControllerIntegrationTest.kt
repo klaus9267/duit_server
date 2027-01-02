@@ -3,6 +3,7 @@ package duit.server.domain.event.controller
 import duit.server.domain.event.entity.Event
 import duit.server.domain.event.entity.EventStatus
 import duit.server.domain.event.entity.EventStatusGroup
+import duit.server.domain.event.service.EventSubmissionLimiter
 import duit.server.domain.host.entity.Host
 import duit.server.domain.subscription.entity.Subscription
 import duit.server.domain.subscription.entity.SubscriptionType
@@ -23,8 +24,10 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockMultipartFile
+import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers.print
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.time.LocalDateTime
@@ -156,6 +159,63 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
                     .andExpect(status().isCreated)
                     .andExpect(jsonPath("$.title").value("새 행사"))
                     .andExpect(jsonPath("$.eventStatus").value("PENDING"))
+            }
+        }
+
+        @Nested
+        @DisplayName("실패")
+        inner class Failure {
+
+            private fun submit(changes: Map<String, Any?> = emptyMap(), ip: String = "203.0.113.70"): ResultActions {
+                val event = mapOf(
+                    "title" to "새 행사",
+                    "startAt" to "2026-06-01T09:00:00",
+                    "uri" to "https://example.com/new-event",
+                    "eventTypeCode" to "CONFERENCE",
+                    "hostId" to host.id!!,
+                ) + changes
+                return mockMvc.perform(
+                    multipart("/api/v1/events")
+                        .file(MockMultipartFile("data", "", "application/json", objectMapper.writeValueAsBytes(event)))
+                        .header("X-Forwarded-For", ip)
+                )
+            }
+
+            @Test
+            @DisplayName("링크로 열 수 없거나 위험한 주소는 400")
+            fun rejectsUnsafeUri() {
+                listOf("javascript:alert(document.cookie)", " JavaScript:alert(1)", "data:text/html,<script>1</script>", "//evil.example", "example.com", "https://")
+                    .forEach { uri ->
+                        submit(mapOf("uri" to uri))
+                            .andExpect(status().isBadRequest)
+                            .andExpect(jsonPath("$.fieldErrors[0].field").value("uri"))
+                    }
+                submit(mapOf("uri" to " HTTPS://example.com/행사 안내.pdf ")).andExpect(status().isCreated)
+            }
+
+            @Test
+            @DisplayName("컬럼보다 긴 제목·주최 이름·주소는 400")
+            fun rejectsTooLongText() {
+                mapOf(
+                    "title" to mapOf("title" to "가".repeat(256)),
+                    "uri" to mapOf("uri" to "https://example.com/" + "a".repeat(4_000)),
+                    "hostName" to mapOf("hostId" to null, "hostName" to "가".repeat(256)),
+                    "hosts[0].hostName" to mapOf("hostId" to null, "hosts" to listOf(mapOf("hostName" to "가".repeat(256)))),
+                ).forEach { (field, changes) ->
+                    submit(changes)
+                        .andExpect(status().isBadRequest)
+                        .andExpect(jsonPath("$.fieldErrors[0].field").value(field))
+                }
+            }
+
+            @Test
+            @DisplayName("한 주소에서 너무 많이 보내면 429")
+            fun limitsSubmissions() {
+                val ip = "203.0.113.71"
+                repeat(EventSubmissionLimiter.MAX_PER_IP) { submit(mapOf("hostId" to 999_999), ip).andExpect(status().isNotFound) }
+
+                submit(ip = ip).andExpect(status().isTooManyRequests).andExpect(header().exists("Retry-After"))
+                submit(ip = "203.0.113.72").andExpect(status().isCreated)
             }
         }
     }
@@ -767,7 +827,8 @@ class EventControllerIntegrationTest : IntegrationTestSupport() {
             @DisplayName("주최의 마지막 행사를 지우면 주최도 삭제되고 주최 목록 캐시도 비워진다")
             fun deletesHostWithoutEvents() {
                 val soloHost = persistHost("이 행사만 연 주최")
-                val soloEvent = persistEventOf(soloHost, "단독 주최 행사")
+                // 승인된 행사가 있어야 주최 목록에 나온다
+                val soloEvent = persistEventOf(soloHost, "단독 주최 행사").apply { status = EventStatus.ACTIVE }
                 entityManager.flush()
                 entityManager.clear()
 

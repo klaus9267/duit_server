@@ -1,11 +1,14 @@
 package duit.server.domain.event.controller
 
 import duit.server.application.common.RequireAdmin
+import duit.server.application.security.ClientIpResolver
 import duit.server.domain.event.dto.*
 import duit.server.domain.event.service.EventService
+import duit.server.domain.event.service.EventSubmissionLimiter
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
+import jakarta.servlet.http.HttpServletRequest
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.http.HttpStatus
@@ -17,10 +20,12 @@ import org.springframework.web.multipart.MultipartFile
 @RequestMapping("api/v1/events")
 @Tag(name = "Event", description = "행사 관련 API")
 class EventController(
-    private val eventService: EventService
+    private val eventService: EventService,
+    private val eventSubmissionLimiter: EventSubmissionLimiter,
+    private val clientIpResolver: ClientIpResolver,
 ) {
     @PostMapping(consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
-    @Operation(summary = "행사 생성", description = "행사를 생성합니다 (관리자 승인 필요). 주최는 data.hosts 로 여러 개 지정 가능(순서 유지, 응답 host = 첫 번째). 신규 주최 로고는 hostThumbnails 파트 + hosts[].thumbnailIndex 로 매핑")
+    @Operation(summary = "행사 생성", description = "행사를 생성합니다 (관리자 승인 필요). 주최는 data.hosts 로 여러 개 지정 가능(순서 유지, 응답 host = 첫 번째). 신규 주최 로고는 hostThumbnails 파트 + hosts[].thumbnailIndex 로 매핑. 로그인 없이 받으므로 짧은 시간에 너무 많이 보내면 429")
     @ResponseStatus(HttpStatus.CREATED)
     fun createEventByUser(
         @Valid @RequestPart("data") eventRequest: EventCreateRequest,
@@ -32,8 +37,12 @@ class EventController(
         hostThumbnail: MultipartFile?,
         @RequestPart("hostThumbnails", required = false)
         @Parameter(description = "주최 기관 로고 이미지 목록. data.hosts[].thumbnailIndex 로 매핑")
-        hostThumbnails: List<MultipartFile>?
-    ) = eventService.createEvent(eventRequest, eventThumbnail, hostThumbnail, autoApprove = false, hostThumbnails.orEmpty())
+        hostThumbnails: List<MultipartFile>?,
+        httpRequest: HttpServletRequest,
+    ): EventResponseV2 {
+        eventSubmissionLimiter.count(clientIpResolver.resolve(httpRequest))
+        return eventService.createEvent(eventRequest, eventThumbnail, hostThumbnail, autoApprove = false, hostThumbnails.orEmpty())
+    }
 
     @PostMapping("/admin", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
     @Operation(summary = "관리자 행사 생성", description = "관리자가 행사를 생성합니다 (자동 승인). 주최는 data.hosts 로 여러 개 지정 가능(순서 유지, 응답 host = 첫 번째). 신규 주최 로고는 hostThumbnails 파트 + hosts[].thumbnailIndex 로 매핑")

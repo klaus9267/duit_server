@@ -22,9 +22,6 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.security.crypto.password.PasswordEncoder
-import org.springframework.transaction.PlatformTransactionManager
-import org.springframework.transaction.TransactionDefinition
-import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
@@ -84,6 +81,22 @@ class AdminAuthControllerIntegrationTest : IntegrationTestSupport() {
                     .andExpect(jsonPath("$.challengeToken").isString)
                     .andExpect(jsonPath("$.expiresInSeconds").value(300))
                     .andExpect(jsonPath("$.accessToken").doesNotExist())
+            }
+
+            @Test
+            @DisplayName("실패한 적이 있어도 차단되지 않은 IP에서는 로그인한다")
+            fun loginFromIpWithFailures() {
+                entityManager.persist(TestFixtures.bannedIp(ipAddress = "127.0.0.1", failureCount = 4, isBanned = false))
+                entityManager.flush()
+                entityManager.clear()
+
+                mockMvc.perform(
+                    post("/api/v1/admin/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(mapOf("adminId" to "testadmin", "password" to "password1234")))
+                )
+                    .andExpect(status().isOk)
+                    .andExpect(jsonPath("$.verificationRequired").value(true))
             }
         }
 
@@ -189,21 +202,6 @@ class AdminAuthControllerIntegrationTest : IntegrationTestSupport() {
         @Autowired
         private lateinit var bannedIpRepository: BannedIpRepository
 
-        @Autowired
-        private lateinit var transactionManager: PlatformTransactionManager
-
-        private val addresses = listOf("203.0.113.50", "198.51.100.20", "203.0.113.99", "8.8.8.8")
-
-        // 실패 기록은 REQUIRES_NEW 로 커밋되어 테스트 트랜잭션과 함께 롤백되지 않는다
-        @AfterEach
-        fun cleanUp() {
-            TransactionTemplate(transactionManager).apply {
-                propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW
-            }.executeWithoutResult {
-                addresses.forEach { ip -> bannedIpRepository.findByIpAddress(ip)?.let(bannedIpRepository::delete) }
-            }
-        }
-
         private fun failLogin(forwardedFor: String?, peer: String = "127.0.0.1") =
             mockMvc.perform(
                 post("/api/v1/admin/auth/login")
@@ -213,6 +211,7 @@ class AdminAuthControllerIntegrationTest : IntegrationTestSupport() {
                     .content(objectMapper.writeValueAsString(mapOf("adminId" to "testadmin", "password" to "wrong")))
             ).also {
                 // 운영에서는 요청마다 트랜잭션이 따로라 매번 새로 읽는다. 테스트 트랜잭션에 남은 엔티티를 비워 같게 맞춘다
+                entityManager.flush()
                 entityManager.clear()
             }
 
@@ -239,23 +238,7 @@ class AdminAuthControllerIntegrationTest : IntegrationTestSupport() {
     @DisplayName("관리자 계정별 비밀번호 실패 한도")
     inner class PasswordFailureLimitTests {
 
-        @Autowired
-        private lateinit var bannedIpRepository: BannedIpRepository
-
-        @Autowired
-        private lateinit var transactionManager: PlatformTransactionManager
-
         private val addresses = (1..AdminAuthService.MAX_PASSWORD_FAILURES + 2).map { "198.51.100.${100 + it}" }
-
-        // 접속 주소별 실패 기록은 REQUIRES_NEW 로 커밋되어 테스트 트랜잭션과 함께 롤백되지 않는다
-        @AfterEach
-        fun cleanUp() {
-            TransactionTemplate(transactionManager).apply {
-                propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW
-            }.executeWithoutResult {
-                addresses.forEach { ip -> bannedIpRepository.findByIpAddress(ip)?.let(bannedIpRepository::delete) }
-            }
-        }
 
         private fun login(ip: String, password: String, deviceToken: String? = null) =
             mockMvc.perform(
@@ -320,10 +303,6 @@ class AdminAuthControllerIntegrationTest : IntegrationTestSupport() {
         @Autowired
         private lateinit var challengeRepository: AdminLoginChallengeRepository
 
-        @Autowired
-        private lateinit var transactionManager: PlatformTransactionManager
-
-        // 다른 테스트의 로그인 실패 기록(127.0.0.1)과 섞이지 않도록 프록시가 붙인 주소를 따로 쓴다
         private val clientIp = "198.51.100.77"
         private val code = "123456"
 
@@ -334,16 +313,8 @@ class AdminAuthControllerIntegrationTest : IntegrationTestSupport() {
             every { AdminLoginSecrets.newCode() } returns code
         }
 
-        // 실패 기록은 REQUIRES_NEW 로 커밋되어 테스트 트랜잭션과 함께 롤백되지 않는다
         @AfterEach
-        fun cleanUp() {
-            unmockkObject(AdminLoginSecrets)
-            TransactionTemplate(transactionManager).apply {
-                propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW
-            }.executeWithoutResult {
-                bannedIpRepository.findByIpAddress(clientIp)?.let(bannedIpRepository::delete)
-            }
-        }
+        fun cleanUp() = unmockkObject(AdminLoginSecrets)
 
         // 운영에서는 요청마다 트랜잭션이 따로라 매번 새로 읽는다. 테스트 트랜잭션에 남은 엔티티를 비워 같게 맞춘다
         private fun ResultActions.endOfRequest(): ResultActions = also {

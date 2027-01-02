@@ -63,6 +63,7 @@ type 이 사용하지 않는 다른 필드는 무시된다 — 클라이언트�
 **예외:**
 - 400 INVALID_REQUEST: 자기 type 의 필수 필드 누락 / 50자 초과 또는 글자·숫자 없는 keyword / 없는 행사 유형 / 동일 (사용자, type, 대상) 중복 구독
 - 404 NOT_FOUND: hostId / companyId / volunteerOrganizationId 가 존재하지 않는 경우
+- 409 CONFLICT: 구독이 이미 200개
 - 401 UNAUTHORIZED: 인증 없음
         """,
     )

@@ -5,12 +5,14 @@ import duit.server.domain.host.entity.Host
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import java.time.LocalDateTime
 
 @ValidDateRange
 data class EventCreateRequest(
     @field:NotBlank(message = "행사 제목은 필수입니다")
+    @field:Size(max = MAX_EVENT_TITLE_LENGTH, message = "행사 제목은 {max}자까지 입력할 수 있습니다")
     @field:Schema(description = "행사 제목", example = "2025 AI 컨퍼런스")
     val title: String,
 
@@ -30,6 +32,8 @@ data class EventCreateRequest(
     override val recruitmentEndAt: LocalDateTime?,
 
     @field:NotBlank(message = "행사 URL은 필수입니다")
+    @field:Size(max = MAX_EVENT_URI_LENGTH, message = "행사 URL은 {max}자까지 입력할 수 있습니다")
+    @field:Pattern(regexp = EVENT_URI_PATTERN, message = "행사 URL은 http:// 나 https:// 로 시작해야 합니다")
     @field:Schema(description = "행사 상세 정보 URL", example = "https://example.com/event/123")
     val uri: String,
 
@@ -56,6 +60,7 @@ data class EventCreateRequest(
     override val hostId: Long? = null,
 
     @field:Schema(description = "[Deprecated: hosts 사용] 주최 기관명 (신규 기관 생성 시). hostId 와 함께 보내면 hostId 의 기관이 없을 때 이 이름으로 찾거나 만든다", example = "단국대학교 IT 대학", deprecated = true)
+    @field:Size(max = MAX_HOST_NAME_LENGTH, message = "주최 기관명은 {max}자까지 입력할 수 있습니다")
     override val hostName: String? = null
 ) : EventHostSource, EventScheduleSource {
     /** [eventType] 은 [eventTypeCode]·[EventCreateRequest.eventType] 을 EventTypeResolver 로 확인한 코드 */

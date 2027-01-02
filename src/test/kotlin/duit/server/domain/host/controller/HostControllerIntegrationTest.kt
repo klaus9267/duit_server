@@ -1,10 +1,13 @@
 package duit.server.domain.host.controller
 
 import duit.server.domain.event.entity.Event
+import duit.server.domain.event.entity.EventStatus
+import duit.server.domain.event.entity.EventStatusGroup
 import duit.server.domain.host.entity.Host
 import duit.server.domain.user.entity.User
 import duit.server.support.IntegrationTestSupport
 import duit.server.support.fixture.TestFixtures
+import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.greaterThanOrEqualTo
 import org.hamcrest.Matchers.hasSize
@@ -86,6 +89,57 @@ class HostControllerIntegrationTest : IntegrationTestSupport() {
                     .andExpect(jsonPath("$.content.length()").value(2))
                     .andExpect(jsonPath("$.pageInfo.pageSize").value(2))
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("GET /api/v1/hosts - 로그인 없이 받은 제보의 주최")
+    inner class ReportedHostTests {
+
+        private lateinit var pending: Event
+
+        @BeforeEach
+        fun reportEvent() {
+            pending = TestFixtures.event(
+                title = "승인 전 행사",
+                status = EventStatus.PENDING,
+                statusGroup = EventStatusGroup.PENDING,
+                hosts = listOf(TestFixtures.host(name = "제보에 적힌 주최").also(entityManager::persist), host1),
+            ).also(entityManager::persist)
+            entityManager.persist(
+                TestFixtures.event(title = "승인된 행사", status = EventStatus.ACTIVE, statusGroup = EventStatusGroup.ACTIVE, host = host1)
+            )
+            entityManager.flush()
+            entityManager.clear()
+        }
+
+        private fun hostNames(token: String? = null): List<String> = mockMvc.perform(
+            get("/api/v1/hosts").param("size", "1000").param("field", "NAME").param("sortDirection", "ASC")
+                .apply { token?.let { header("Authorization", it) } }
+        ).andExpect(status().isOk).json()["content"].map { it["name"].textValue() }
+
+        @Test
+        @DisplayName("승인 대기 행사에만 걸린 주최는 공개 목록에 나오지 않고, 관리자에게만 나온다")
+        fun hidesPendingHost() {
+            assertThat(hostNames()).contains("주최기관A", "주최기관B").doesNotContain("제보에 적힌 주최")
+            assertThat(hostNames(authHeader(user.id!!))).doesNotContain("제보에 적힌 주최")
+
+            assertThat(hostNames(adminAuthHeader(user.id!!))).contains("주최기관A", "주최기관B", "제보에 적힌 주최")
+            // 관리자가 본 목록이 캐시에 남아 다른 사람에게 가지 않는다
+            assertThat(hostNames()).doesNotContain("제보에 적힌 주최")
+        }
+
+        @Test
+        @DisplayName("행사를 승인하면 바로 나온다")
+        fun showsHostAfterApproval() {
+            assertThat(hostNames()).doesNotContain("제보에 적힌 주최")
+
+            mockMvc.perform(
+                patch("/api/v1/events/{eventId}/approve", pending.id!!).header("Authorization", adminAuthHeader(user.id!!))
+            ).andExpect(status().isNoContent)
+            entityManager.flush()
+
+            assertThat(hostNames()).contains("제보에 적힌 주최")
         }
     }
 
