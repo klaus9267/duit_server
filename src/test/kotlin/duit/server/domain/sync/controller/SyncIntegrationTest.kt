@@ -120,7 +120,7 @@ class SyncIntegrationTest : CommittedIntegrationTestSupport() {
             sync(
                 phone,
                 changes = """{
-                    "dutyTypes": [${change("k3xq", now, """{"letter":"D1","name":"데이 (응급실)","kind":"DAY","startMinute":390,"endMinute":870}""")}],
+                    "dutyTypes": [${change("k3xq", now, """{"letter":"D1","name":"데이 (응급실)","kind":"DAY","startMinute":390,"endMinute":870,"color":"pink"}""")}],
                     "dutyMonths": [${change("2026-12", now, """{"wishDeadline":"2026-12-10"}""")}],
                     "dutySpaceSettings": [${change("main", now, """{"role":"NURSE","opensFirst":true}""")}]
                 }""",
@@ -129,6 +129,7 @@ class SyncIntegrationTest : CommittedIntegrationTestSupport() {
             val changes = sync(tablet)["changes"]
             assertThat(changes["dutyTypes"].single()["value"]["letter"].textValue()).isEqualTo("D1")
             assertThat(changes["dutyTypes"].single()["value"]["startMinute"].intValue()).isEqualTo(390)
+            assertThat(changes["dutyTypes"].single()["value"]["color"].textValue()).isEqualTo("pink")
             assertThat(changes["dutyMonths"].single()["value"]).isEqualTo(json("""{"wishDeadline":"2026-12-10"}"""))
             assertThat(changes["dutySpaceSettings"].single()["value"]).isEqualTo(json("""{"role":"NURSE","opensFirst":true}"""))
         }
