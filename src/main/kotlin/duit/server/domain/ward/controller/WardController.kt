@@ -3,7 +3,6 @@ package duit.server.domain.ward.controller
 import duit.server.application.common.RequireAuth
 import duit.server.application.security.ClientIpResolver
 import duit.server.domain.ward.dto.MyWardResponse
-import duit.server.domain.ward.dto.WardApplyRequest
 import duit.server.domain.ward.dto.WardCodeRequest
 import duit.server.domain.ward.dto.WardCreateRequest
 import duit.server.domain.ward.dto.WardJoinRequestBody
@@ -30,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController
 
 @RestController
 @RequestMapping("api/v1/wards")
-@Tag(name = "Ward", description = "병동 만들기, 초대로 들어가기, 들어가고 싶다고 하기")
+@Tag(name = "Ward", description = "병동 만들기, 초대로 들어가기")
 class WardController(
     private val wardEntryService: WardEntryService,
     private val wardInviteService: WardInviteService,
@@ -40,7 +39,7 @@ class WardController(
     @PostMapping
     @Operation(
         summary = "병동 만들기",
-        description = "만든 사람이 병동을 맡는다. 같은 병동이 이미 있으면 409 (code 가 WARD_ALREADY_EXISTS), 다른 병동에 들어가 있어도 409. " +
+        description = "만든 사람이 병동을 맡는다. 같은 이름의 병동이 있어도 따로 만들어진다. 다른 병동에 들어가 있으면 409. " +
             "이미 만들어 들어가 있는 병동이면 그대로 답하므로, 응답을 받지 못했으면 다시 보내도 된다",
     )
     @RequireAuth
@@ -48,7 +47,11 @@ class WardController(
     fun createWard(@Valid @RequestBody request: WardCreateRequest): MyWardResponse = wardEntryService.create(request)
 
     @GetMapping("/lookup")
-    @Operation(summary = "그 이름의 병동이 이미 있는지", description = "빈칸과 대소문자는 보지 않고 견준다. 있으면 새로 만드는 대신 들어가기를 요청한다")
+    @Operation(
+        summary = "내가 들어가 있는 병동인지",
+        description = "남의 병동은 있어도 없는 병동과 똑같이 답한다. 2027-01-02 전에 나간 앱만 부른다",
+        deprecated = true,
+    )
     @RequireAuth
     @ResponseStatus(HttpStatus.OK)
     fun lookUpWard(
@@ -57,15 +60,6 @@ class WardController(
         @Parameter(description = "병동 이름", example = "71병동")
         @RequestParam name: String,
     ): WardLookupResponse = wardEntryService.lookUp(hospital, name)
-
-    @PostMapping("/join-requests")
-    @Operation(
-        summary = "초대 없이 들어가기 요청하기",
-        description = "병동을 맡은 사람이 확인하면 들어가고 알림이 온다. 다른 병동에 해 둔 요청은 거둔다. 없는 병동이면 404",
-    )
-    @RequireAuth
-    @ResponseStatus(HttpStatus.OK)
-    fun applyToWard(@Valid @RequestBody request: WardApplyRequest): MyWardResponse = wardEntryService.apply(request)
 
     @PostMapping("/find")
     @Operation(

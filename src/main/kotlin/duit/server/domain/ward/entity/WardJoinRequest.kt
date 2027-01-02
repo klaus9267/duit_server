@@ -54,7 +54,7 @@ class WardJoinRequest(
     var visibility: WardVisibility = visibility
         protected set
 
-    /** 초대를 받고 한 요청. false 면 병동 이름으로 찾아와 한 요청이라, 병동 사람의 이름을 알려 주지 않는다 */
+    /** 초대를 받고 한 요청. false 면 2027-01-02 전에 병동 이름으로 찾아와 한 요청이라, 병동 사람의 이름을 알려 주지 않는다 */
     @Column(nullable = false)
     var invited: Boolean = invited
         protected set
@@ -79,10 +79,10 @@ class WardJoinRequest(
 
     fun isWaiting(now: LocalDateTime): Boolean = status == WardJoinRequestStatus.WAITING && requestedAt > now - OPEN_FOR
 
-    fun requestAgain(name: String, visibility: WardVisibility, invited: Boolean, now: LocalDateTime) {
+    fun requestAgain(name: String, visibility: WardVisibility, now: LocalDateTime) {
         this.name = name
         this.visibility = visibility
-        this.invited = invited
+        invited = true
         requestedAt = now
         status = WardJoinRequestStatus.WAITING
     }

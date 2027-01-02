@@ -15,7 +15,6 @@ import java.time.temporal.ChronoUnit
 @Table(
     name = "wards",
     uniqueConstraints = [
-        UniqueConstraint(name = "uk_wards_name_key", columnNames = ["name_key"]),
         UniqueConstraint(name = "uk_wards_invite_code", columnNames = ["invite_code"]),
         UniqueConstraint(name = "uk_wards_invite_token", columnNames = ["invite_token"]),
     ],
@@ -40,10 +39,9 @@ class Ward(
     @Column(nullable = false, updatable = false)
     val createdAt: LocalDateTime,
 ) {
-    /** 같은 병동을 또 만들지 않게 하는 값 ([nameKeyOf]). 오래 혼자 있던 병동은 새로 만드는 사람에게 이름을 내주고 null 이 된다 */
-    @Column(length = NAME_KEY_LENGTH)
-    var nameKey: String? = nameKeyOf(hospital, name)
-        protected set
+    /** 빈칸과 대소문자만 다른 이름은 같은 병동이다 */
+    fun isCalled(hospital: String, name: String): Boolean =
+        this.hospital.compact() == hospital.compact() && this.name.compact() == name.compact()
 
     companion object {
         /** 앱은 20자까지 받는다 */
@@ -52,10 +50,6 @@ class Ward(
         /** 앱은 12자까지 받는다 */
         const val NAME_LENGTH = 20
         const val MIN_NAME_LENGTH = 2
-        const val NAME_KEY_LENGTH = HOSPITAL_LENGTH + 1 + NAME_LENGTH
-
-        /** 빈칸과 대소문자만 다른 이름은 같은 병동이다 */
-        fun nameKeyOf(hospital: String, name: String): String = "${hospital.compact()}|${name.compact()}"
 
         private fun String.compact() = filterNot(Char::isWhitespace).lowercase()
     }

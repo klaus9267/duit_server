@@ -37,25 +37,6 @@ data class WardCreateRequest(
     val openUpload: Boolean = true,
 )
 
-@Schema(description = "이미 있는 병동에 들어가고 싶다고 하기")
-data class WardApplyRequest(
-    @field:NotBlank(message = "병원 이름을 적어 주세요")
-    @field:Schema(example = "가나대학교병원")
-    val hospital: String,
-
-    @field:NotBlank(message = "병동 이름을 적어 주세요")
-    @field:Schema(example = "71병동")
-    val name: String,
-
-    @field:NotBlank(message = "이름을 적어 주세요")
-    @field:Size(max = WardPerson.NAME_LENGTH, message = "이름이 너무 깁니다")
-    @field:Schema(description = NAME_DESCRIPTION, example = NAME_EXAMPLE)
-    val myName: String,
-
-    @field:Schema(description = VISIBILITY_DESCRIPTION)
-    val visibility: WardVisibility = WardVisibility.JOINED_MONTH,
-)
-
 data class WardJoinRequestBody(
     @field:NotBlank(message = "이름을 적어 주세요")
     @field:Size(max = WardPerson.NAME_LENGTH, message = "이름이 너무 깁니다")

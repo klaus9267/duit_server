@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpMethod.DELETE
 import org.springframework.http.HttpMethod.GET
 import org.springframework.http.HttpMethod.POST
+import org.springframework.http.HttpMethod.PUT
 import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.time.LocalDateTime
@@ -163,7 +164,8 @@ class WardMemberIntegrationTest : CommittedIntegrationTestSupport() {
     @Test
     fun `아무도 없는 병동, 1년 넘은 근무표와 거기에만 있던 사람, 답이 없던 요청을 지운다`() {
         val yujin = createUser("유진")
-        ward.apply(yujin, myName = "최유진").andExpect(status().isOk)
+        call(PUT, "/api/v1/ward/rules", yerin, mapOf("approvalRequired" to true, "openUpload" to true)).andExpect(status().isOk)
+        ward.join(token, yujin, "최유진").andExpect(status().isOk)
         val later = LocalDateTime.now().plusMonths(14)
 
         wardCleanupService.deleteUnused(later)

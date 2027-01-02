@@ -154,7 +154,7 @@ class Event(...) {
 | UserBlock | user_blocks | X (〃) | 없음 | ManyToOne(User `user`, User `blocked`, 둘 다 `ON DELETE CASCADE`). 차단 |
 | Meetup, MeetupGuest | meetups, meetup_guests | X | 없음 | 친구에게 그날 볼지 물어본 것이나 적어 둔 약속과, 부른 친구의 답. UNIQUE(user_id, meet_on). 부른 친구는 `friendships` 를 가리켜 친구를 끊으면 함께 지워진다. 날짜가 지나면 지운다 |
 | UserReport | user_reports | X (〃) | handle() | ManyToOne(User? `reporter`, `ON DELETE SET NULL`), ManyToOne(User `reported`, `ON DELETE CASCADE`). 사람 신고. `reported_name` = 신고할 때 보인 이름 |
-| Ward | wards | X (〃) | 없음 | 병동 (V32). `rules`(`WardRules`), `invite`(`WardInvite`). UNIQUE(name_key) = 빈칸과 대소문자를 뺀 병원·병동 이름. 병동을 바꾸는 요청은 이 행을 먼저 잠근다 (`WardTransaction`) |
+| Ward | wards | X (〃) | 없음 | 병동 (V32). `rules`(`WardRules`), `invite`(`WardInvite`). 같은 이름의 병동이 여럿일 수 있다 (`name_key` 열은 이제 쓰지 않는다). 병동을 바꾸는 요청은 이 행을 먼저 잠근다 (`WardTransaction`) |
 | WardMember | ward_members | X (`joined_at` 직접 지정) | canUpload(), visibleFrom() | ManyToOne(Ward), ManyToOne(User) 둘 다 `ON DELETE CASCADE`. UNIQUE(user_id) = 한 사람은 한 병동. 앱은 이 행의 id 로 사람을 가리킨다. 병동을 맡은 사람은 `List<WardMember>.owner()` 로 찾는다 (맡은 사람이 탈퇴했으면 가장 먼저 들어온 사람) |
 | WardPerson | ward_people | X | 없음 | ManyToOne(Ward, `ON DELETE CASCADE`), OneToOne(WardMember? `member`, `ON DELETE CASCADE`). 근무표에 적힌 사람. 가린 이름과 해시만 있다. 들어온 사람이 나가면 이 행과 근무표의 그 줄도 지워진다 |
 | WardJoinRequest | ward_join_requests | X (`requested_at` 직접 지정) | isWaiting(), requestAgain(), decline(), expel(), takeNotice() | ManyToOne(Ward), ManyToOne(User) 둘 다 `ON DELETE CASCADE`. 거두거나 거절해도 남아 알림이 되풀이되지 않게 한다. `guarded` 면 확인 없이 들어오는 병동이어도 확인을 거친다 |

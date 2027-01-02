@@ -48,7 +48,7 @@ api/v{version}/{resource}
 | CalendarFeedController | `api/v1/calendar-feed` | v1 | 4 | `{token}/duit.ics` 만 공개 |
 | UserReportController | `api/v1/user-reports` | v1 | 1 | 전부 |
 | AdminUserReportController | `api/v1/admin/user-reports` | v1 | 2 | 관리자 전용 |
-| WardController | `api/v1/wards` | v1 | 7 | 전부 (`find` 와 `open` 의 보기만 공개) |
+| WardController | `api/v1/wards` | v1 | 6 | 전부 (`find` 와 `open` 의 보기만 공개) |
 | MyWardController | `api/v1/ward` | v1 | 13 | 전부 |
 | WardRosterController | `api/v1/ward/rosters` | v1 | 3 | 전부 |
 | BookmarkController | `api/v1/bookmarks` | v1 | 2 | 전부 |
@@ -491,7 +491,6 @@ fun createEvent(
 | PLUS_LINKED_TO_OTHER | 409 | "다른 듀잇 계정에서 쓰고 있는 구독이에요." | ApiException, 구독 등록 |
 | PLUS_STORE_UNAVAILABLE | 503 | "스토어에 구독을 확인하지 못했어요…" | ApiException, 구독 등록 (Discord 알림 없음) |
 | FEATURE_NOT_READY | 503 | "아직 준비하고 있어요…" | ApiException, 서버에 그 기능의 키가 아직 없음 (Discord 알림 없음) |
-| WARD_ALREADY_EXISTS | 409 | "이미 있는 병동이에요…" | ApiException, 같은 이름의 병동 만들기 |
 | ASSISTANT_UNAVAILABLE · ASSISTANT_PAUSED · ASSISTANT_OVERLOADED | 503 | "앗.. 지금은 요청을 처리할 수 없어요…" 등 사용자에게 그대로 보일 문구 (+ `Retry-After`) | AssistantException (Discord 알림 없음) |
 | ASSISTANT_DAILY_LIMIT | 429 | 오늘 대화를 모두 씀 | AssistantException |
 | ASSISTANT_BUSY | 409 | 앞 질문에 답하는 중 | AssistantException |

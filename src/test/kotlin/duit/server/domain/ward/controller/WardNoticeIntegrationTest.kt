@@ -37,7 +37,7 @@ class WardNoticeIntegrationTest : CommittedIntegrationTestSupport() {
         ward.join(token, harin, "김하린").andExpect(status().isOk)
         call(DELETE, "/api/v1/ward/request", harin).andExpect(status().isNoContent)
         ward.join(token, harin, "김하린").andExpect(status().isOk)
-        ward.apply(createUser(), myName = "최유진").andExpect(status().isOk)
+        ward.join(token, createUser(), "최유진").andExpect(status().isOk)
 
         assertNotices(
             yerin, AlarmType.WARD_JOIN_REQUEST, "/ward",

@@ -44,9 +44,6 @@ class WardClient(
     fun join(token: String, userId: Long, name: String, visibility: String = "JOINED_MONTH"): ResultActions =
         call(POST, "/api/v1/wards/open/$token/join", userId, mapOf("name" to name, "visibility" to visibility))
 
-    fun apply(userId: Long, name: String = "72병동", myName: String = "최유진"): ResultActions =
-        call(POST, "/api/v1/wards/join-requests", userId, mapOf("hospital" to hospital, "name" to name, "myName" to myName))
-
     fun mine(userId: Long): JsonNode = call(GET, "/api/v1/ward", userId, null).andExpect(status().isOk).json()
 
     /** @param rows 이름마다 1일부터의 근무 종류 ID. `D E - O` 처럼 띄어 쓰고 빈 날은 `-` 로 적는다 */

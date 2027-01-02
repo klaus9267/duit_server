@@ -52,40 +52,28 @@ class WardEntryIntegrationTest : CommittedIntegrationTestSupport() {
             assertThat(ward.create(yerin).andExpect(status().isCreated).json()["ward"]).isEqualTo(created)
         }
 
+        @Test
+        fun `같은 이름의 병동이 있어도 알려 주지 않고 따로 만든다`() {
+            ward.open(yerin)
+
+            assertThat(lookUp(harin, "72병동")).isEqualTo(lookUp(harin, "71병동"))
+            assertThat(lookUp(harin, "72병동")["exists"].booleanValue()).isFalse()
+
+            val created = ward.create(harin, name = " 72 병동 ", myName = "김하린").andExpect(status().isCreated).json()["ward"]
+            assertThat(created["members"].single()["name"].textValue()).isEqualTo("김하린")
+            assertThat(ward.mine(yerin)["ward"]["members"].single()["name"].textValue()).isEqualTo("강예린")
+        }
+
         @ParameterizedTest(name = "‘{0}’")
         @ValueSource(strings = ["72병동", " 72 병동 "])
-        fun `빈칸만 다른 이름이면 같은 병동이라 새로 만들지 못하고, 몇 명이 있는지 안다`(name: String) {
+        fun `내가 들어가 있는 병동인지는 빈칸을 빼고 견준다`(name: String) {
             ward.open(yerin)
 
-            val found = lookUp(harin, name)
-            ward.create(harin, name = name).andExpect(status().isConflict).andExpect(jsonPath("$.code").value("WARD_ALREADY_EXISTS"))
+            val found = lookUp(yerin, name)
 
-            assertThat(found["exists"].booleanValue()).isTrue()
+            assertThat(found["joined"].booleanValue()).isTrue()
             assertThat(found["memberCount"].intValue()).isEqualTo(1)
-            assertThat(found["joined"].booleanValue()).isFalse()
-            assertThat(lookUp(yerin, name)["joined"].booleanValue()).isTrue()
-            assertThat(lookUp(harin, "71병동")["exists"].booleanValue()).isFalse()
-        }
-
-        @Test
-        fun `오래 혼자 있던 병동은 이름을 내준다`() {
-            ward.open(yerin)
-            age("UPDATE wards SET created_at = :time WHERE hospital = :hospital", LocalDateTime.now().minusDays(8))
-
-            assertThat(lookUp(harin, "72병동")["exists"].booleanValue()).isFalse()
-            ward.create(harin, myName = "김하린").andExpect(status().isCreated)
-
-            // 앞의 병동은 이름만 내주고 그대로 남는다
-            assertThat(ward.mine(yerin)["ward"]["members"].single()["name"].textValue()).isEqualTo("강예린")
-            assertThat(lookUp(yerin, "72병동")["joined"].booleanValue()).isFalse()
-        }
-
-        @Test
-        fun `둘 이상 있는 병동은 오래돼도 이름을 지킨다`() {
-            ward.join(ward.open(yerin), harin, "김하린").andExpect(status().isOk)
-            age("UPDATE wards SET created_at = :time WHERE hospital = :hospital", LocalDateTime.now().minusDays(800))
-
-            ward.create(createUser()).andExpect(status().isConflict)
+            assertThat(lookUp(yerin, "71병동")["joined"].booleanValue()).isFalse()
         }
 
         @Test
@@ -243,7 +231,8 @@ class WardEntryIntegrationTest : CommittedIntegrationTestSupport() {
         fun `병동을 맡은 사람만 받거나 거절한다`() {
             val token = ward.open(yerin)
             val yujin = createUser("유진").also { ward.join(token, it, "최유진").andExpect(status().isOk) }
-            ward.apply(harin, myName = "김하린").andExpect(status().isOk)
+            askFirst(yerin)
+            ward.join(token, harin, "김하린").andExpect(status().isOk)
             val request = ward.mine(yerin)["ward"]["requests"].single()
 
             assertThat(ward.mine(yujin)["ward"]["requests"]).isEmpty()
@@ -253,12 +242,13 @@ class WardEntryIntegrationTest : CommittedIntegrationTestSupport() {
 
         @Test
         fun `거절된 사람은 이름을 고쳐 다시 요청할 수 있지만, 그 뒤로는 늘 확인을 거친다`() {
-            val token = ward.open(yerin)
-            ward.apply(harin, myName = "김아린").andExpect(status().isOk)
+            val token = ward.open(yerin, approvalRequired = true)
+            ward.join(token, harin, "김아린").andExpect(status().isOk)
             repeat(2) { decline(yerin, ward.mine(yerin)["ward"]["requests"].firstOrNull() ?: return@repeat).andExpect(status().isNoContent) }
 
             assertThat(ward.mine(harin)["request"]["declined"].booleanValue()).isTrue()
             assertThat(ward.mine(yerin)["ward"]["requests"]).isEmpty()
+            askFirst(yerin, false)
 
             val asked = ward.join(token, harin, "김하린").andExpect(status().isOk).json()
             assertThat(asked["ward"].isNull).isTrue()
@@ -267,25 +257,13 @@ class WardEntryIntegrationTest : CommittedIntegrationTestSupport() {
         }
 
         @Test
-        fun `초대 없이 병동 이름으로 요청하면 병동 사람의 이름을 알려 주지 않는다`() {
-            ward.open(yerin)
-
-            val asked = ward.apply(harin, name = "72 병동").andExpect(status().isOk).json()["request"]
-
-            assertThat(asked["name"].textValue()).isEqualTo("72병동")
-            assertThat(asked["ownerName"].isNull).isTrue()
-            assertThat(ward.mine(yerin)["ward"]["requests"].single()["invited"].booleanValue()).isFalse()
-            ward.apply(harin, name = "없는병동").andExpect(status().isNotFound)
-        }
-
-        @Test
         fun `다른 병동에 요청하면 앞의 요청은 거두고, 스스로 거둘 수도 있다`() {
-            ward.open(yerin)
+            val token = ward.open(yerin, approvalRequired = true)
             val yujin = createUser("유진")
-            ward.create(yujin, name = "71병동", myName = "최유진").andExpect(status().isCreated)
+            val otherToken = ward.open(yujin, myName = "최유진", approvalRequired = true)
 
-            ward.apply(harin, name = "72병동").andExpect(status().isOk)
-            ward.apply(harin, name = "71병동").andExpect(status().isOk)
+            ward.join(token, harin, "김하린").andExpect(status().isOk)
+            ward.join(otherToken, harin, "김하린").andExpect(status().isOk)
             assertThat(ward.mine(yerin)["ward"]["requests"]).isEmpty()
             assertThat(ward.mine(yujin)["ward"]["requests"]).hasSize(1)
 
@@ -301,7 +279,6 @@ class WardEntryIntegrationTest : CommittedIntegrationTestSupport() {
             ward.create(yujin, name = "71병동", myName = "최유진").andExpect(status().isCreated)
 
             ward.join(token, yujin, "최유진").andExpect(status().isConflict)
-            ward.apply(yujin, name = "72병동").andExpect(status().isConflict)
         }
 
         @Test
@@ -343,6 +320,9 @@ class WardEntryIntegrationTest : CommittedIntegrationTestSupport() {
             assertThat(seen["openUpload"].booleanValue()).isFalse()
             assertThat(seen["me"]["canUpload"].booleanValue()).isFalse()
         }
+
+        private fun askFirst(ownerId: Long, isOn: Boolean = true) =
+            call(PUT, "/api/v1/ward/rules", ownerId, mapOf("approvalRequired" to isOn, "openUpload" to true)).andExpect(status().isOk)
 
         private fun accept(userId: Long, request: JsonNode) = call(POST, "/api/v1/ward/requests/${request["id"]}/accept", userId)
 
